@@ -8,7 +8,8 @@ measures distance (ultrasonic), detects impacts (vibration), warns with a buzzer
 over Zigbee (short range) and LoRa Meshtastic (long range). **Warning only: never control brakes or engine.**
 
 **Current graded deliverable: L5 RTE.** It consists of `rte/__init__.py`, `rte/test.py` (the lab's `unit.c`) and
-`docs/rte_api.md`. Anything else is supporting code. Do not add features outside the open-work list (section 9).
+`docs/rte_api.md`. Anything else is supporting code. Do not add features outside the open-work list (section 9). L5 baseline is DONE and must
+stay green: the 26 RTE functions, their tables and `rte/test.py` change only as section 9 says.
 
 Core (must stay small and clean): `mcd`, `ioc`, `sched`, `rte`, `app`, `sdc` links and packets.
 Optional (frozen, fix bugs only): `sim`, `sdc/registry.py`, `web` pages other than the dashboard, kiosk scripts.
@@ -43,7 +44,8 @@ web -> app -> rte -> ioc / sdc / sched -> mcd          sim -> rte, sdc
 | `app` | pure logic: `prx`, `imp`, `alr`, `rpt`, `node` | `rte`, stdlib |
 | `sim` | scripted remote vehicles, device manager | `rte`, `sdc` |
 | `web` | Django dashboard and API | `rte`, `app`, `sim` |
-Nothing imports upward. `tests/test_layers.py` enforces this with `ast`; never weaken it.
+Nothing imports upward. `tests/test_layers.py` enforces this with `ast`; never weaken it. `rte/diag.py` and
+`rte/sim_support.py` are part of `rte` (they may import `ioc`, `sdc`, `sched`, `mcd.config` through the existing rules only).
 Threading: ONE runtime thread (`app/node.py`, 100 ms step) touches hardware. Web views only read signals or enqueue
 a request. Shared state is lock protected.
 
@@ -57,7 +59,8 @@ Name | Description | Parameters (name, type, description, interval) | Return val
 - Adding, renaming or removing an RTE function means updating, in the same commit: the code, its table in
   `docs/rte_api.md`, the function count in that file, and a test in `rte/test.py`.
 - `DocumentationTests` in `rte/test.py` fails if docs and code disagree. Keep it.
-- Simulation hooks for `web` and `sim` live in `rte/sim_support.py` and never start with `RTE_`.
+- Simulation hooks for `web` and `sim` live in `rte/sim_support.py`, diagnostic helpers for `web` in `rte/diag.py` (Prompt 2);
+  neither starts with `RTE_`. The count stays 26 except for the one small change allowed by item L1 (then 27, docs and tests updated).
 
 ## 6. Code conventions
 - Keep existing MCD names (`PCS_vSetOutputGpio`, `USB_u16Write`, `TIM_bHasElapsed`, ...). Adding functions is allowed.
@@ -73,7 +76,7 @@ Name | Description | Parameters (name, type, description, interval) | Return val
 ```
 MCD_SIMULATE=1 python -m mcd.test
 MCD_SIMULATE=1 python -m rte.test                       # L5 unit test
-MCD_SIMULATE=1 DJANGO_DEBUG=1 python manage.py test     # everything (345 tests, 4 hardware tests skipped)
+MCD_SIMULATE=1 DJANGO_DEBUG=1 python manage.py test     # everything (354 tests at last check, 4 hardware tests skipped)
 MCD_HW_TESTS=1 MCD_SIMULATE=0 python -m mcd.test        # on the Pi only, with the wiring connected
 ```
 
@@ -89,28 +92,23 @@ MCD_HW_TESTS=1 MCD_SIMULATE=0 python -m mcd.test        # on the Pi only, with t
    not verified" unless a second XBee exists.
 7. `sudo ./scripts/install-service.sh`; reboot; confirm buzzer and LED are off at boot and after `systemctl stop`.
 
-## 9. Open work (verified in the code; do in this order, one commit each, with tests)
-1. **Replay guard after a sender reboot** (`sdc/packets.py`, `sdc/alert_link.py`). The sequence restarts at 0, so a
-   receiver that saw seq 100 rejects the first ~100 packets of the rebooted sender (checked: 0 of 100 accepted).
-   Add a resync rule (for example: after 3 consecutive rejected packets from one node whose sequence numbers increase,
-   accept and reset the guard) or a boot counter in the packet. Keep the 14-byte format unless a packet-format change
-   is documented in `docs/architecture.md` and tested.
-2. **GPIO chip detection on the Pi 5** (`mcd/pcs.py: _read_chip_label`). The parser takes the first string in what
-   `lgpio.gpio_get_chip_info` returns; if that tuple is `(status, lines, name, label)` it returns the NAME, no chip
-   matches `pinctrl-rp1`, and the code falls back to the first chip. Read the label explicitly (last string of the
-   tuple, or `/sys/class/gpio/gpiochipN/label` first), close the handle that `gpiochip_open` returns, and add a test with
-   both tuple orders. Confirm on the real Pi (section 8, step 2).
-3. **Ultrasonic timing** (`mcd/ultrasonic.py`). The echo is timed by polling from Python; one GIL switch (5 ms) during
-   a read is an error of tens of cm. Preferred: claim ECHO as an alert on both edges and use the kernel timestamps from
-   the lgpio callback. Minimum: median of 3 reads per step. Keep the simulation path and the existing tests.
-4. **Radio connect on start-up** (`rte.RTE_vInit`, `web/apps.py`). `SerialInterface` can block for seconds while Django
-   starts. Connect with a timeout or in the runtime thread; the dashboard must show "connecting".
-5. **Hardware doc fixes** (`docs/hardware.md`): add a 10 kOhm pull-down on the buzzer transistor base (pin state is
-   undefined if the process dies); say that XBee USB adapters with CP210x or CH340 chips are classified as Meshtastic by
-   `config.py`, so `ZIGBEE_PORT` must be set; note SW-420 polarity differs between modules (the code counts rising edges).
-6. **Repo hygiene**: add `docs/Meshtastic_Setup_Guide.docx` to git or ignore it; keep the zip for submission free of
-   `.venv`.
-Do NOT start new features (maps, GPS, more pages, more device types) before 1-3 are done.
+## 9. Work status and open work
+**Done (commits on `fix/l5-hardware-hardening`, tests green, hardware items still need the Pi):**
+1. Replay guard resync after a sender reboot (`fa2204f`). 2. GPIO chip label parsing (`5bc4f31`). 3. Ultrasonic median of 3
+and kernel edge timestamps (`457f650`). 4. Bounded radio connect and "connecting" state (`8826574`). 5. Hardware doc fixes
+(`e3b79e3`). 6. Repo hygiene: `*.docx` and `*.zip` are git-ignored (`98a0b93`).
+Hardware behaviour of 2, 3 and 4 is **not verified** until section 8 is run on the Pi.
+
+**Open work, in this order, each on its own branch from the merged previous one. The full text of each task is in
+`docs/agent_prompts.md` (Prompt 1, 2, 3). Reading that file for the task you were given is allowed; it is the explicit
+permission for the features below. Nothing else may be added.**
+- **Prompt 1, application logic (L1-L5):** "no target" is not a sensor fault; remote-alert rules (beep only on new or
+  escalated alert, hold time, dedup across radios, last 5); readable node names; approach trend (display only);
+  additive `/api/state/` fields. Do NOT change `app/imp.py`.
+- **Prompt 2, diagnostics backend (D1-D8):** log buffer, packet log, sensor history, runtime mode switch, hardware test
+  jobs, system info, query and export endpoints, optional `DASHBOARD_TOKEN`. Needs Prompt 1.
+- **Prompt 3, UI redesign with five tabs.** Needs the API from Prompts 1 and 2.
+Do NOT start anything else (maps, GPS, more pages, more device types).
 
 ## 10. Rules for the agent
 - Work on the current branch. One small commit per open-work item, message `fix(layer): ...` or `docs: ...`.

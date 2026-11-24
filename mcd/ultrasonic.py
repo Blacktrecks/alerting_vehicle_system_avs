@@ -33,11 +33,17 @@ US_TIMEOUT_NS = 30_000_000           # 30 ms (echo of 400 cm = 23.3 ms)
 US_MEDIAN_READS = 3                  # hardware: median of this many echo times, to cut CPU jitter
 _US_PER_CM = 58
 
+# Read status (see US_u8GetLastReadStatus): what kind of measurement the last one was.
+US_READ_VALID = 0                    # a real echo inside the range
+US_READ_NO_TARGET = 1                # no echo / out of range: normal "no target", not a fault
+US_READ_FAULT = 2                    # impossible echo or driver error
+
 _lock = threading.RLock()
 _initialized = False
 _simulated = True
 _sim_distance = US_SIM_DEFAULT_CM    # None = "no echo"
 _last_valid = False
+_last_status = US_READ_NO_TARGET     # before the first measurement: no target yet
 
 # Pin access used by the real measurement; replaceable by tests (see _use_backend).
 # "edge" is the kernel edge wait: callable(pin, timeout_ns) -> timestamp_ns or None.
@@ -106,6 +112,13 @@ def _to_distance_cm(echo_us):
     return cm if US_MIN_CM <= cm <= US_MAX_CM else US_DISTANCE_INVALID
 
 
+def _kernel_edge_available():
+    """True if lgpio can wait for an edge here (the polling loop is the fallback when it cannot)."""
+    lgpio = getattr(pcs, "lgpio", None)
+    wait = getattr(lgpio, "gpio_wait_for_edge", None) if lgpio is not None else None
+    return wait is not None and pcs._handle is not None
+
+
 def _kernel_edge(pin, timeout_ns):
     """Kernel timestamp of the next edge on a pin, or None if lgpio cannot do it here.
 
@@ -127,36 +140,44 @@ def _kernel_edge(pin, timeout_ns):
 
 
 def _measure_echo_us():
-    """One trigger + echo timing on the real pins. Returns the echo high time in us, or None on timeout.
+    """One trigger + echo timing on the real pins. Returns (echo high time in us, read status).
 
-    Uses kernel edge timestamps when available (the polling loop is only a fallback), so the
-    measurement does not depend on how fast Python can read the pin.
+    Status is US_READ_NO_TARGET when nothing answers within the timeout (the normal case on an
+    open road) and US_READ_FAULT when the echo line cannot be a real measurement: already high
+    before the trigger, or still high at the timeout. Uses kernel edge timestamps when available
+    (the polling loop is only a fallback), so the measurement does not depend on how fast Python
+    can read the pin.
     """
     write, read, now = _io["write"], _io["read"], _io["now"]
     trig, echo = config.GPIO_US_TRIG, config.GPIO_US_ECHO
+    edge_fn = _io.get("edge") or (_kernel_edge if _kernel_edge_available() else None)
+    if edge_fn is None and read(echo) == 1:        # cannot be a real echo: the line is stuck high
+        return None, US_READ_FAULT
     write(trig, 0)
     write(trig, 1)
     t0 = now()
     while now() - t0 < US_TRIGGER_PULSE_NS:
         pass
     write(trig, 0)
-    edge_fn = _io.get("edge") or _kernel_edge
+    edge_fn = _io.get("edge") or (_kernel_edge if _kernel_edge_available() else None)
     if edge_fn is not None:
         rise = edge_fn(echo, US_TIMEOUT_NS)
-        if rise is not None:
-            fall = edge_fn(echo, US_TIMEOUT_NS)
-            if fall is not None:
-                return (fall - rise) / 1000.0
-        # No kernel edge available here: fall back to the polling loop.
+        if rise is None:
+            return None, US_READ_NO_TARGET       # no echo inside the timeout: no target
+        fall = edge_fn(echo, US_TIMEOUT_NS)
+        if fall is None:
+            return None, US_READ_FAULT           # echo stuck high until the timeout
+        return (fall - rise) / 1000.0, US_READ_VALID
+    # No kernel edge available here: fall back to the polling loop.
     t0 = now()
     while read(echo) == 0:                       # wait for the rising edge
         if now() - t0 > US_TIMEOUT_NS:
-            return None
+            return None, US_READ_NO_TARGET       # no echo inside the timeout: no target
     rise = now()
     while read(echo) == 1:                       # measure the high time
         if now() - rise > US_TIMEOUT_NS:
-            return None
-    return (now() - rise) / 1000.0
+            return None, US_READ_FAULT           # echo stuck high until the timeout
+    return (now() - rise) / 1000.0, US_READ_VALID
 
 
 def _median(values):
@@ -172,25 +193,41 @@ def US_u16ReadDistanceCm():
     On hardware the echo time is the median of US_MEDIAN_READS measurements, so one jittered
     reading does not move the result. A measurement that gets no echo stops there: the sensor
     is not hammered again. In simulation the simulated value is returned as before.
+
+    The read status (US_u8GetLastReadStatus) separates "no target" from a fault: an impossible
+    echo (already high, or stuck high until the timeout) or a driver exception is FAULT; no echo
+    inside the timeout or a distance out of range is NO_TARGET. A FAULT sample wins over the
+    other samples of the median.
     """
-    global _last_valid
+    global _last_valid, _last_status
     with _lock:
         US_vInit()
-        if _simulated:
-            cm = US_DISTANCE_INVALID if _sim_distance is None else _sim_distance
-            if cm != US_DISTANCE_INVALID and not US_MIN_CM <= cm <= US_MAX_CM:
-                cm = US_DISTANCE_INVALID
-        else:
-            samples = []
-            for _ in range(US_MEDIAN_READS):
-                echo_us = _measure_echo_us()
-                if echo_us is None:
+        try:
+            if _simulated:
+                cm = US_DISTANCE_INVALID if _sim_distance is None else _sim_distance
+                status = US_READ_NO_TARGET
+                if cm != US_DISTANCE_INVALID and not US_MIN_CM <= cm <= US_MAX_CM:
                     cm = US_DISTANCE_INVALID
-                    break
-                samples.append(echo_us)
+                if cm != US_DISTANCE_INVALID:
+                    status = US_READ_VALID
             else:
-                cm = _to_distance_cm(_median(samples))
+                samples = []
+                cm = US_DISTANCE_INVALID
+                status = US_READ_NO_TARGET
+                for _ in range(US_MEDIAN_READS):
+                    echo_us, sample_status = _measure_echo_us()
+                    if echo_us is None:
+                        status = sample_status            # NO_TARGET or FAULT, from this sample
+                        break                             # no echo: do not hammer the sensor again
+                    samples.append(echo_us)
+                else:
+                    cm = _to_distance_cm(_median(samples))
+                    status = US_READ_VALID if cm != US_DISTANCE_INVALID else US_READ_NO_TARGET
+        except Exception:
+            # A driver error is never "no target": it is a sensor fault.
+            cm, status = US_DISTANCE_INVALID, US_READ_FAULT
         _last_valid = cm != US_DISTANCE_INVALID
+        _last_status = status
         return cm
 
 
@@ -198,3 +235,9 @@ def US_bLastReadValid():
     """True if the last measurement was valid (False before the first one)."""
     with _lock:
         return _last_valid
+
+
+def US_u8GetLastReadStatus():
+    """Status of the last measurement: US_READ_VALID, US_READ_NO_TARGET or US_READ_FAULT."""
+    with _lock:
+        return _last_status

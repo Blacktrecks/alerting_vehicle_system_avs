@@ -223,6 +223,18 @@ class DistanceTests(_RteTestCase):
         rte.RTE_u16GetDistanceCm()
         self.assertEqual(rte.RTE_u8GetDistanceSensorStatus(), 1)
 
+    def test_read_status_separates_no_target_from_fault(self):
+        ultrasonic.US_vSimSetDistanceCm(150)
+        rte.RTE_u16GetDistanceCm()
+        self.assertEqual(rte.RTE_u8GetDistanceReadStatus(), rte.RTE_READ_VALID)
+        ultrasonic.US_vSimSetDistanceCm(None)
+        rte.RTE_u16GetDistanceCm()
+        self.assertEqual(rte.RTE_u8GetDistanceReadStatus(), rte.RTE_READ_NO_TARGET)
+        ultrasonic.US_vSimSetDistanceCm(500)
+        rte.RTE_u16GetDistanceCm()
+        self.assertEqual(rte.RTE_u8GetDistanceReadStatus(), rte.RTE_READ_NO_TARGET)
+        self.assertEqual(rte.RTE_u8GetDistanceSensorStatus(), 0)
+
     def test_invalid_constant_is_0xffff(self):
         self.assertEqual(rte.RTE_DISTANCE_INVALID, 0xFFFF)
 
@@ -640,7 +652,7 @@ class DocumentationTests(unittest.TestCase):
             self.assertTrue(inspect.getdoc(getattr(rte, name)), name)
 
     def test_function_set_from_the_requirements(self):
-        self.assertEqual(len(self.public_functions()), 26)
+        self.assertEqual(len(self.public_functions()), 27)
 
     def test_naming_convention(self):
         for name in self.public_functions():

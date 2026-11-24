@@ -87,6 +87,12 @@ from the pin to GND. TRIG may be driven directly from 3.3 V; the sensor accepts 
 Timing note: the driver measures the echo pulse in software, so the result jitters by about +-1-2 cm. Valid range is
 2-400 cm; anything else is reported as invalid.
 
+A sensor that answers nothing (no echo within the timeout, or a target beyond about 4 m) is reported as **no target**,
+not as a fault: on an open road that is the normal state and the alert stays at level 0. A disconnected or broken
+sensor usually looks the same — no target. To check the hardware, put a wall or your hand at about 50 cm and see the
+distance appear; a fault is only reported when the echo line cannot give a real measurement (already high before the
+trigger, or stuck high until the timeout) or the driver raises an error, and only after 3 s of such readings.
+
 ### Buzzer driver
 
 GPIO17 drives the base of an NPN transistor through 1 kOhm. The active buzzer sits between 5 V and the collector; the

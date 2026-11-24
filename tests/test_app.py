@@ -6,6 +6,7 @@ from unittest import mock
 import rte
 from app import alr, imp, node, prx, rpt
 from mcd import config, pcs, tim, ultrasonic, usb
+from mcd.test import FakeSensor
 
 INVALID = rte.RTE_DISTANCE_INVALID
 
@@ -52,33 +53,39 @@ class ProximityTests(unittest.TestCase):
         feed(p, 100, 3)
         self.assertEqual(feed(p, 80, 3, t0=1000)[0], 2)
 
-    def test_invalid_reading_keeps_level_then_falls_back_with_fault(self):
+    def test_no_target_debounces_to_level_0_and_is_not_a_fault(self):
         p = prx.PRX()
         feed(p, 20, 3)
         self.assertEqual(p.level, 3)
-        p.update(INVALID, 1000)
-        self.assertEqual((p.level, p.fault), (3, False))
-        p.update(INVALID, 1999)
-        self.assertEqual((p.level, p.fault), (3, False))
-        p.update(INVALID, 2000)
-        self.assertEqual((p.level, p.fault), (0, True))
+        p.update(INVALID, 1000, prx.RTE_READ_NO_TARGET)
+        self.assertEqual((p.level, p.fault, p.no_target), (3, False, True))
+        p.update(INVALID, 1100, prx.RTE_READ_NO_TARGET)
+        p.update(INVALID, 1200, prx.RTE_READ_NO_TARGET)
+        self.assertEqual((p.level, p.fault, p.no_target), (0, False, True))
 
-    def test_valid_reading_clears_fault(self):
-        p = prx.PRX()
-        p.update(INVALID, 0)
-        p.update(INVALID, 1000)
-        self.assertTrue(p.fault)
-        p.update(200, 1100)
-        self.assertFalse(p.fault)
-
-    def test_short_invalid_gap_does_not_reset_the_hold_timer_forever(self):
+    def test_fault_needs_three_seconds_of_fault_readings(self):
         p = prx.PRX()
         feed(p, 20, 3)
-        p.update(INVALID, 0)
-        p.update(100, 100)                                           # a valid sample restarts the hold time
-        p.update(INVALID, 200)
-        p.update(INVALID, 1100)
+        p.update(INVALID, 0, prx.RTE_READ_FAULT)
+        self.assertEqual((p.level, p.fault, p.no_target), (3, False, False))
+        p.update(INVALID, 2900, prx.RTE_READ_FAULT)
         self.assertFalse(p.fault)
+        p.update(INVALID, 3000, prx.RTE_READ_FAULT)
+        self.assertEqual((p.level, p.fault), (3, True))
+        p.update(200, 3100, prx.RTE_READ_VALID)
+        self.assertFalse(p.fault)
+        self.assertFalse(p.no_target)
+
+    def test_a_no_target_reading_does_not_confirm_a_fault(self):
+        p = prx.PRX()
+        p.update(INVALID, 0, prx.RTE_READ_FAULT)
+        p.update(INVALID, 2900, prx.RTE_READ_FAULT)
+        p.update(INVALID, 3000, prx.RTE_READ_NO_TARGET)             # not a fault: the timer restarts
+        self.assertFalse(p.fault)
+        p.update(INVALID, 6000, prx.RTE_READ_FAULT)
+        self.assertFalse(p.fault)
+        p.update(INVALID, 9000, prx.RTE_READ_FAULT)                 # three seconds of fault readings
+        self.assertTrue(p.fault)
 
 
 class ImpactTests(unittest.TestCase):
@@ -335,18 +342,32 @@ class NodeStepTests(_NodeTestCase):
         self.assertEqual(tx["zigbee"], 6)                            # level 2 from t=200 ms, then every 1 s
         self.assertEqual(tx["mesh"], 2)
 
-    def test_no_echo_falls_back_to_level_0_with_sensor_fault(self):
+    def test_no_echo_falls_back_to_level_0_without_a_fault(self):
         ultrasonic.US_vSimSetDistanceCm(20)
         for t in range(0, 300, 100):
             node.NODE_vStep(t)
         self.assertEqual(node.NODE_tGetStatus()["level"], 3)
-        ultrasonic.US_vSimSetDistanceCm(500)                         # out of range -> invalid
-        for t in range(300, 1500, 100):
+        ultrasonic.US_vSimSetDistanceCm(None)                        # no echo = no target
+        for t in range(300, 600, 100):
             node.NODE_vStep(t)
         status = node.NODE_tGetStatus()
-        self.assertEqual((status["level"], status["sensor_fault"], status["distance_cm"]), (0, True, None))
+        self.assertEqual((status["level"], status["sensor_fault"]), (0, False))
         self.assertEqual(self.pins(), (0, 0))
-        self.assertEqual(node._runtime.rpt.snapshot()["sensor_faults"], 1)
+        self.assertEqual(node._runtime.rpt.snapshot()["sensor_faults"], 0)
+
+    def test_stuck_echo_is_a_fault_after_three_seconds(self):
+        sensor = FakeSensor(echo_us="stuck")
+        ultrasonic._use_backend(sensor.write, sensor.read, sensor.now)
+        try:
+            p = prx.PRX()
+            for t in range(0, 3100, 100):
+                prx.PRX_vStep(p, t)
+            self.assertTrue(p.fault)
+            self.assertFalse(p.no_target)
+            self.assertEqual(p.level, 0)
+        finally:
+            ultrasonic._restore_backend()
+            ultrasonic.US_vSimSetDistanceCm(300)
 
     def test_remote_alert_from_either_radio_is_handled(self):
         for radio, name in (("zigbee", "RTE_tGetZigbeeAlert"), ("mesh", "RTE_tGetMeshAlert")):

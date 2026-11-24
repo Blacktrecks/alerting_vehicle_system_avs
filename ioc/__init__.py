@@ -56,6 +56,11 @@ def IOC_u8GetDistanceStatus():
     return 1 if ultrasonic.US_bLastReadValid() else 0
 
 
+def IOC_u8GetDistanceReadStatus():
+    """Last distance read status: VALID, NO_TARGET or FAULT (see RTE constants)."""
+    return ultrasonic.US_u8GetLastReadStatus()
+
+
 def IOC_u16GetVibrationEdges():
     """Edges counted on all vibration inputs since the previous call (the count is consumed)."""
     pins = config.vibration_pins()

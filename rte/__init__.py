@@ -20,13 +20,16 @@ import os
 import socket
 import threading
 
-from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_u8GetDistanceStatus,
-                 IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
-                 IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
+from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_u8GetDistanceReadStatus,
+                 IOC_u8GetDistanceStatus, IOC_u8GetVibrationState, IOC_u16GetDistanceCm,
+                 IOC_u16GetVibrationEdges, IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
 from sched import (SCHED_bTick1s, SCHED_bTick60s, SCHED_bTick100ms, SCHED_vStart, SCHED_vStop)
 from sdc import MeshtasticLink, ZigbeeLink, node_id_from_name
 
 RTE_DISTANCE_INVALID = IOC_DISTANCE_INVALID      # 0xFFFF: no echo / out of range
+RTE_READ_VALID = 0                               # last read status (see RTE_u8GetDistanceReadStatus)
+RTE_READ_NO_TARGET = 1                           # no echo / out of range: normal, not a fault
+RTE_READ_FAULT = 2                               # impossible echo or driver error
 RTE_KIND_PROXIMITY = 1
 RTE_KIND_IMPACT = 2
 RTE_LEVEL_MAX = 3
@@ -139,6 +142,16 @@ def RTE_u16GetDistanceCm():
 def RTE_u8GetDistanceSensorStatus():
     """1 if the last distance measurement was valid, else 0."""
     return IOC_u8GetDistanceStatus()
+
+
+def RTE_u8GetDistanceReadStatus():
+    """Kind of the last distance measurement: RTE_READ_VALID, RTE_READ_NO_TARGET or RTE_READ_FAULT.
+
+    NO_TARGET (no echo, out of range) is the normal open-road case and is not a fault; FAULT is
+    an echo that cannot be real (already high before the trigger, stuck high until the timeout)
+    or a driver error.
+    """
+    return IOC_u8GetDistanceReadStatus()
 
 
 def RTE_u16GetVibrationEdges():

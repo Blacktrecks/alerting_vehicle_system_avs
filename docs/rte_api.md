@@ -43,7 +43,7 @@ Two kinds of RTE function:
    distance, IMP writes the impact flag, ALR writes the levels, and ALR / RPT / the web views read them, so application
    modules never call each other directly.
 
-Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8). Total: 26 functions.
+Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8). Total: 27 functions.
 
 ## Lifecycle
 
@@ -96,7 +96,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_u16GetDistanceCm` |
-| Description | Performs one ultrasonic measurement and returns the distance. Returns RTE_DISTANCE_INVALID when there is no echo or the target is out of range. |
+| Description | Performs one ultrasonic measurement and returns the distance. Returns RTE_DISTANCE_INVALID when there is no echo or the target is out of range ("no target", not a fault; see `RTE_u8GetDistanceReadStatus`). |
 | Parameters | none |
 | Return value | Type: u16. Distance in cm, or 0xFFFF if invalid. Interval: 2-400, 0xFFFF |
 | Reentrant | Yes |
@@ -109,6 +109,16 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Description | Tells whether the last distance measurement was valid. |
 | Parameters | none |
 | Return value | Type: u8. 1 = last measurement valid, 0 = invalid or none yet. Interval: 0-1 |
+| Reentrant | Yes |
+
+### `RTE_u8GetDistanceReadStatus`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_u8GetDistanceReadStatus` |
+| Description | Tells what kind of measurement the last distance read was: a real echo, "no target" (no echo or out of range, the normal open-road case), or a sensor fault (an echo that cannot be real, or a driver error). A fault is only declared by PRX after 3 s of fault readings. |
+| Parameters | none |
+| Return value | Type: u8. 0 = valid, 1 = no target, 2 = fault. Interval: 0-2 |
 | Reentrant | Yes |
 
 ### `RTE_u16GetVibrationEdges`
@@ -325,7 +335,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 |---|---|
 | Implement the RTE functions for communication between application modules | Signals group: `RTE_vWriteDistanceCm` / `RTE_u16ReadDistanceCm`, `RTE_vWriteAlertLevel` / `RTE_u8ReadAlertLevel`, `RTE_vWriteRemoteAlertLevel` / `RTE_u8ReadRemoteAlertLevel`, `RTE_vWriteImpact` / `RTE_u8ReadImpact` (`rte/__init__.py`, lock-protected store) |
 | Implement the RTE functions for access to the BSW | Lifecycle, BSW outputs, BSW inputs, Timing, LoRa Meshtastic and Zigbee groups, implemented on top of `ioc`, `sdc` and `sched` only |
-| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 26 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
+| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 27 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
 | Binary values and return values in the interval 0-1 | `RTE_vSetBuzzer`, `RTE_vSetLed`, `RTE_vWriteImpact`, status, tick and state getters; tests use the bad values 2, -1, 0.6, True, None, "1" |
 | Invalid parameters are ignored | Every setter / writer / send function; tests `test_invalid_*` and `test_invalid_arguments_return_zero_and_send_nothing` |
 | Every function documented with a table (name, description, parameters, return value, reentrancy) | This file, one table per function; `DocumentationTests` checks that the documented set equals the public functions in code |

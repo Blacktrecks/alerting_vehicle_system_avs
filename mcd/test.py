@@ -425,6 +425,38 @@ class UltrasonicTests(_DriverTestCase):
         self.assertLess(sensor.trig_width_ns, 100_000)
         self.assertEqual(sensor.trig, 0)
 
+    def test_no_echo_is_no_target_status(self):
+        sensor = FakeSensor(echo_us=None)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_NO_TARGET)
+        self.assertGreaterEqual(sensor.t, 30_000 * 1000)     # waited the full 30 ms
+
+    def test_echo_high_before_the_trigger_is_a_fault_status(self):
+        # The fake sensor only answers after a trigger, so check the pre-trigger rule directly
+        # with a clock that advances (a frozen clock would loop forever in the trigger pulse).
+        clock = [0]
+        ultrasonic._use_backend(lambda pin, value: None,
+                                lambda pin: 1 if pin == config.GPIO_US_ECHO else 0,
+                                lambda: clock.__setitem__(0, clock[0] + 1000) or clock[0])
+        try:
+            self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+            self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_FAULT)
+        finally:
+            ultrasonic._restore_backend()
+
+    def test_stuck_echo_until_the_timeout_is_a_fault_status(self):
+        sensor = FakeSensor(echo_us="stuck", delay_us=0)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_FAULT)
+
+    def test_a_real_echo_is_valid_status(self):
+        sensor = FakeSensor(echo_us=100 * 58)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), 100)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_VALID)
+
     def test_echo_too_short_or_too_long_is_invalid(self):
         for echo_us in (58, 20, 401 * 58, 450 * 58):        # 1 cm, 0.3 cm, 401 cm, 450 cm
             self._hw(FakeSensor(echo_us=echo_us))
