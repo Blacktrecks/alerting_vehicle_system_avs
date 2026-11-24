@@ -180,19 +180,60 @@ class AlertPatternTests(unittest.TestCase):
         m.update(0, 0, 1, 50)
         self.assertEqual(m.update(2000, 0, 1, 50)["buzzer"], 0)
 
-    def test_remote_alert_is_two_short_beeps_and_five_seconds_of_led(self):
+    def test_remote_alert_beeps_once_and_holds_2_5_times_the_sender_period(self):
         m = alr.AlertManager()
         m.on_remote(1000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
         beeps = [m.update(1000 + t, 0, 0, INVALID)["buzzer"] for t in range(0, 1000, 50)]
-        self.assertEqual(beeps[:3], [1, 1, 1])                       # 0-150 ms on
+        self.assertEqual(beeps[:3], [1, 1, 1])                       # first beep: 0-150 ms on
         self.assertEqual(beeps[3:6], [0, 0, 0])
-        self.assertEqual(beeps[6:9], [1, 1, 1])                      # second beep 300-450 ms
+        self.assertEqual(beeps[6:9], [1, 1, 1])                      # second beep: 300-450 ms on
         self.assertEqual(beeps[9:], [0] * 11)
-        self.assertEqual(m.update(5999, 0, 0, INVALID)["led"], 1)
-        self.assertEqual(m.update(6000, 0, 0, INVALID)["led"], 0)
-        self.assertEqual(m.remote_level(5999), 2)
-        self.assertEqual(m.remote_level(6000), 0)
+        # mesh sender period is 5 s -> hold until 1000 + 12.5 s = 13500 ms
+        self.assertEqual(m.update(13499, 0, 0, INVALID)["led"], 1)
+        self.assertEqual(m.update(13500, 0, 0, INVALID)["led"], 0)
+        self.assertEqual(m.remote_level(13499), 2)
+        self.assertEqual(m.remote_level(13500), 0)
         self.assertEqual(m.last_remote["radio"], "mesh")
+
+    def test_a_repeated_packet_does_not_beep_again(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "zigbee")
+        self.assertEqual(m.update(0, 0, 0, INVALID)["buzzer"], 1)
+        m.on_remote(1500, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 2}, "zigbee")
+        self.assertEqual(m.update(1500, 0, 0, INVALID)["buzzer"], 0)   # same alert: no new beep
+        self.assertEqual(len(m.remote_alerts), 1)
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 3}, "zigbee")
+        self.assertEqual(len(m.remote_alerts), 2)                      # after 2 s it is a new alert
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 3}, "zigbee")
+        self.assertEqual(len(m.remote_alerts), 2)                      # after 2 s it is a new alert
+
+    def test_an_escalation_beeps_again(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 7, "kind": 1, "level": 1, "distance_cm": 90, "seq": 1}, "zigbee")
+        self.assertEqual(m.update(0, 0, 0, INVALID)["buzzer"], 1)
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 3, "distance_cm": 20, "seq": 2}, "zigbee")
+        self.assertEqual(m.update(4000, 0, 0, INVALID)["buzzer"], 1)   # higher level -> new beep
+        m.on_remote(6000, {"node": 7, "kind": 2, "level": 3, "distance_cm": 0, "seq": 3}, "zigbee")
+        self.assertEqual(m.update(6000, 0, 0, INVALID)["buzzer"], 1)   # impact kind -> new beep
+        self.assertEqual(len(m.remote_alerts), 3)
+
+    def test_the_same_alert_on_both_radios_within_two_seconds_counts_once(self):
+        m = alr.AlertManager()
+        alert = {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}
+        m.on_remote(1000, alert, "mesh")
+        m.on_remote(1500, dict(alert, seq=2), "zigbee")
+        self.assertEqual(len(m.remote_alerts), 1)
+        self.assertEqual(m.remote_alerts[0]["radio"], "mesh")
+
+    def test_the_last_five_remote_alerts_are_kept(self):
+        m = alr.AlertManager()
+        for i in range(7):
+            m.on_remote(i * 3000, {"node": 7, "kind": 1, "level": i % 4, "distance_cm": 100, "seq": i}, "mesh")
+        self.assertEqual(len(m.remote_alerts), 5)
+        self.assertEqual([a["level"] for a in m.remote_alerts], [2, 1, 0, 3, 2])   # newest first
+        m.update(21000, 0, 0, INVALID)
+        self.assertEqual(m.remote_alerts[0]["age_s"], 3.0)             # newest alert arrived at 18000
+        self.assertEqual(m.remote_alerts[-1]["age_s"], 15.0)
 
     def test_remote_clear_message_does_not_beep(self):
         m = alr.AlertManager()
@@ -487,13 +528,14 @@ class PulseAndStatusTests(_NodeTestCase):
         node.NODE_vClearPulses()
         self.assertEqual(self.pins(), (0, 0))
 
-    def test_remote_alert_stops_counting_as_active_after_five_seconds(self):
+    def test_remote_alert_stops_counting_as_active_after_the_hold(self):
         m = alr.AlertManager()
-        m.on_remote(0, {"node": 1, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
+        m.on_remote(0, {"node": 1, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "zigbee")
         m.update(100, 0, 0, 300)
         self.assertTrue(m.active)
-        m.update(5000, 0, 0, 300)
+        m.update(2500, 0, 0, 300)          # zigbee hold = 2.5 s
         self.assertFalse(m.active)
+        self.assertEqual(len(m.remote_alerts), 1)   # the history outlives the alert
 
     def test_status_reports_edges_and_live_counters(self):
         pcs.PCS_vSimInjectEdges(config.GPIO_VIB[0], 2)

@@ -183,6 +183,7 @@ def NODE_tGetStatus():
             "led": r.led,
             "impact": r.impact,
             "sensor_fault": r.prx.fault,
+            "remote_alerts": [dict(a) for a in r.alr.remote_alerts],
             "last_remote_alert": dict(r.alr.last_remote) if r.alr.last_remote else None,
             "report": r.last_report,
             "counters": r.rpt.snapshot(),

@@ -2,7 +2,10 @@
 
 Patterns: level 1 = 200 ms on / 800 ms off, level 2 = 200 / 300, level 3 = continuous.
 Impact = 2 s continuous buzzer + rapid LED flashing. A remote alert = two short beeps and the LED on
-for 5 s. Radio alerts are sent while level >= 2 or an impact is active, Zigbee at most once per
+for its hold time (2.5 x the sender period of the radio it arrived on: zigbee 2.5 s, mesh/LoRa 12.5 s).
+A beep sounds only for a NEW alert or an ESCALATION (higher level, or kind impact), not for every packet.
+The same (node, kind, level) seen within 2 s on both radios counts as one alert. The last 5 remote
+alerts are kept. Radio alerts are sent while level >= 2 or an impact is active, Zigbee at most once per
 1 s and Meshtastic at most once per 5 s (LoRa airtime is scarce).
 
 ``AlertManager`` is pure logic (explicit time, returns actions); ``ALR_vStep`` does the RTE I/O.
@@ -17,7 +20,9 @@ ALR_LEVEL_PATTERNS_MS = {1: (200, 1000), 2: (200, 500)}     # level: (on time, p
 ALR_IMPACT_BUZZER_MS = 2000
 ALR_IMPACT_LED_TOGGLE_MS = 100
 ALR_REMOTE_BEEP_MS = 150                                    # two beeps: on, off, on, off, each 150 ms
-ALR_REMOTE_LED_MS = 5000
+ALR_REMOTE_HOLD_MS = {"zigbee": 2500, "mesh": 12500}        # 2.5 x the sender period of each radio
+ALR_DEDUP_WINDOW_MS = 2000                                  # same (node, kind, level) on both radios = one alert
+ALR_REMOTE_HISTORY = 5                                      # last remote alerts kept
 ALR_TX_PERIOD_MS = {"zigbee": 1000, "mesh": 5000}
 ALR_RX_DRAIN_MAX = 8
 
@@ -28,34 +33,57 @@ class AlertManager:
         self._level_since = 0
         self._impact_prev = 0
         self._impact_start = None
-        self._remote_start = None
-        self._remote_led_until = -1
+        self._remote_beep_start = None
+        self._remote_hold_until = -1
         self._remote_level = 0
+        self.remote_alerts = []                            # last ALR_REMOTE_HISTORY alerts, newest first
         self.last_remote = None
         self._last_tx = dict.fromkeys(ALR_TX_PERIOD_MS)
         self._now_ms = 0
 
     def on_remote(self, now_ms, alert, radio):
-        """Register a valid alert received from another node over ``radio``."""
-        level = alert["level"]
-        self.last_remote = {"radio": radio, "received_ms": now_ms, **alert}
-        if level >= 1 or alert["kind"] == RTE_KIND_IMPACT:
-            self._remote_start = now_ms
-            self._remote_led_until = now_ms + ALR_REMOTE_LED_MS
-            self._remote_level = max(level, 1)
+        """Register a valid alert received from another node over ``radio``.
+
+        The same (node, kind, level) within ALR_DEDUP_WINDOW_MS counts as one alert: no history entry,
+        no beep. A beep sounds only for a new alert or an escalation (higher level, or kind impact).
+        """
+        entry = {"radio": radio, "received_ms": now_ms, "age_s": 0.0,
+                "node": alert["node"], "kind": alert["kind"], "level": alert["level"],
+                "distance_cm": alert["distance_cm"], "seq": alert.get("seq")}
+        self.last_remote = entry
+        if any(a["node"] == entry["node"] and a["kind"] == entry["kind"] and
+               a["level"] == entry["level"] and now_ms - a["received_ms"] < ALR_DEDUP_WINDOW_MS
+               for a in self.remote_alerts):
+            return
+        self.remote_alerts.insert(0, entry)
+        del self.remote_alerts[ALR_REMOTE_HISTORY:]
+        if alert["level"] >= 1 or alert["kind"] == RTE_KIND_IMPACT:
+            escalated = (self._remote_level == 0 or alert["level"] > self._remote_level
+                         or alert["kind"] == RTE_KIND_IMPACT)
+            if escalated:
+                self._remote_beep_start = now_ms
+            self._remote_level = alert["level"]
+            self._remote_hold_until = now_ms + ALR_REMOTE_HOLD_MS[radio]
 
     def remote_level(self, now_ms):
-        return self._remote_level if now_ms < self._remote_led_until else 0
+        return self._remote_level if now_ms < self._remote_hold_until else 0
 
     def _remote_beep(self, now_ms):
-        if self._remote_start is None:
+        if self._remote_beep_start is None:
             return 0
-        step = (now_ms - self._remote_start) // ALR_REMOTE_BEEP_MS
+        step = (now_ms - self._remote_beep_start) // ALR_REMOTE_BEEP_MS
         return 1 if 0 <= step < 4 and step % 2 == 0 else 0
 
     def update(self, now_ms, level, impact, distance_cm):
-        """Compute outputs. Returns ``{"buzzer", "led", "send": [(radio, kind, level, distance_cm)]}``."""
+        """Compute outputs. Returns ``{"buzzer", "led", "send": [(radio, kind, level, distance_cm)]}``.
+
+        The remote alert history is refreshed here so that ``age_s`` follows the node clock.
+        """
         self._now_ms = now_ms
+        for a in self.remote_alerts:
+            a["age_s"] = round((now_ms - a["received_ms"]) / 1000.0, 1)
+        if self.last_remote is not None:
+            self.last_remote["age_s"] = round((now_ms - self.last_remote["received_ms"]) / 1000.0, 1)
         if level != self._level:
             self._level, self._level_since = level, now_ms
         if impact and not self._impact_prev:
@@ -74,7 +102,7 @@ class AlertManager:
             local = 0
 
         buzzer = 1 if (impact_on or local or self._remote_beep(now_ms)) else 0
-        led = 1 if (impact_led or local or now_ms < self._remote_led_until) else 0
+        led = 1 if (impact_led or local or now_ms < self._remote_hold_until) else 0
 
         send = []
         if level >= 2 or impact_on:
@@ -88,7 +116,7 @@ class AlertManager:
 
     @property
     def active(self):
-        return bool(self._level >= 1 or self._impact_prev or self._now_ms < self._remote_led_until)
+        return bool(self._level >= 1 or self._impact_prev or self._now_ms < self._remote_hold_until)
 
 
 _SENDERS = {"zigbee": RTE_u16SendZigbeeAlert, "mesh": RTE_u16SendMeshAlert}
