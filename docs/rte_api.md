@@ -43,7 +43,7 @@ Two kinds of RTE function:
    distance, IMP writes the impact flag, ALR writes the levels, and ALR / RPT / the web views read them, so application
    modules never call each other directly.
 
-Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8). Total: 27 functions.
+Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8), Mode (2). Total: 31 functions.
 
 ## Lifecycle
 
@@ -265,6 +265,28 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoR
 | Description | Same contract as RTE_tGetMeshAlert, over Zigbee (frames are resynchronized after garbage or split reads). |
 | Parameters | none |
 | Return value | Type: t. dict {node, kind, level, distance_cm, seq}, or None. Interval: node u32, kind 1-2, level 0-3, distance_cm u16, seq 0-255 |
+| Reentrant | Yes |
+
+## Mode
+
+### `RTE_vSetMode`
+
+| | |
+|---|---|
+| Name | `RTE_vSetMode` |
+| Description | Set the runtime simulation-mode override (D4). Invalid mode is ignored; None clears the override and the environment decides again. The boot mode stays `MCD_SIMULATE`. |
+| Parameters | `mode`: `"auto"`, `"sim"` or `"hw"`, or None |
+| Return value | Type: v (none) |
+| Reentrant | Yes |
+
+### `RTE_tModeState`
+
+| | |
+|---|---|
+| Name | `RTE_tModeState` |
+| Description | Mode, its source (`"runtime"` or `"env"`) and the state of every subsystem: `sensors`, `meshtastic`, `zigbee`, each with `state` (`real`, `simulated` or `offline`) and a `reason`. In hardware mode nothing falls back to simulation silently. |
+| Parameters | none |
+| Return value | Type: t (dict). `{"mode", "source", "subsystems": {name: {"state", "reason"}}}` |
 | Reentrant | Yes |
 
 ## Signals (virtual functional bus)

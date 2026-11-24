@@ -6,18 +6,47 @@ import os
 #                exist, otherwise simulation (running on a PC);
 #                "1": forced simulation; "0": forced hardware (error if missing).
 SIM_ENV = "MCD_SIMULATE"
+VALID_MODES = ("auto", "sim", "hw")
+_SIM_VALUES = ("1", "true", "yes", "on", "sim")
+_HW_VALUES = ("0", "false", "no", "off", "hw")
+_mode_override = None
+
+
+def set_mode_override(mode):
+    """Runtime mode override (D4); None clears it. os.environ is never mutated."""
+    global _mode_override
+    if mode is None:
+        _mode_override = None
+        return None
+    value = str(mode).strip().lower()
+    if value not in VALID_MODES:
+        raise ValueError("invalid mode: %r" % (mode,))
+    _mode_override = value
+    return value
+
+
+def mode_source():
+    """Where the mode comes from now: "runtime" or "env"."""
+    return "runtime" if _mode_override else "env"
 
 
 def simulation_mode():
-    return os.environ.get(SIM_ENV, "auto").strip().lower()
+    return _mode_override or os.environ.get(SIM_ENV, "auto").strip().lower()
+
+
+def forces_simulation():
+    return simulation_mode() in _SIM_VALUES
+
+
+def forces_hardware():
+    return simulation_mode() in _HW_VALUES
 
 
 def use_simulation(hw_available):
     """Decide whether a driver runs in simulation."""
-    mode = simulation_mode()
-    if mode in ("1", "true", "yes", "on"):
+    if forces_simulation():
         return True
-    if mode in ("0", "false", "no", "off"):
+    if forces_hardware():
         return False
     return not hw_available
 

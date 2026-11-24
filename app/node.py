@@ -13,7 +13,8 @@ import diag
 
 from rte import (RTE_DISTANCE_INVALID, RTE_tLastMeasurement, RTE_tPinLevels,
                  RTE_u8GetDistanceReadStatus, RTE_u8GetTick60s, RTE_u8GetTick100ms,
-                 RTE_u8GetVibrationState, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit)
+                 RTE_u8GetVibrationState, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit,
+                 RTE_tModeState, RTE_vSetMode)
 
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
@@ -148,7 +149,10 @@ def _loop(stop):
                     _runtime.log("step error: %s" % exc)
             stop.wait(0.01)
     finally:
-        ALR_vShutdown()
+        # Only when the thread really stopped: a switch deinitializes the RTE before this thread
+        # wakes up, and outputs written after that would hit real hardware (D4).
+        if stop.is_set():
+            ALR_vShutdown()
 
 
 def NODE_vStart():
@@ -206,6 +210,52 @@ def NODE_vClearPulses():
 def NODE_bAlertActive():
     """True while a real alert is active (used to refuse manual buzzer/LED tests)."""
     return _runtime.alr.active
+
+
+def NODE_tModeState():
+    """Mode, its source and the per-subsystem state for the dashboard (D4)."""
+    state = RTE_tModeState()
+    state["runtime_running"] = NODE_bIsRunning()
+    state["alert_active"] = NODE_bAlertActive()
+    return state
+
+
+def NODE_tSwitchMode(mode, confirm=False):
+    """Switch Sim/HW/Auto at runtime (D4). Refused while a real alert is active.
+
+    The runtime must be stopped by the caller: the switch applies the new mode and reports the
+    per-subsystem state. If the hardware cannot start, the previous mode is restored and the
+    reason is returned. Not persistent: the boot mode stays ``MCD_SIMULATE``.
+    """
+    if not confirm:
+        return {"ok": False, "error": "confirm must be true"}
+    value = str(mode).strip().lower()
+    if value not in ("auto", "sim", "hw"):
+        return {"ok": False, "error": "mode must be auto, sim or hw"}
+    if NODE_bAlertActive():
+        return {"ok": False, "error": "a real alert is active: clear it before switching mode"}
+    if NODE_bIsRunning():
+        return {"ok": False, "error": "the runtime must be stopped before switching mode"}
+    before = RTE_tModeState()
+    RTE_vSetMode(value)
+    try:
+        RTE_vInit()
+    except Exception as exc:
+        reason = str(exc)
+        RTE_vSetMode(before["mode"] if before["source"] == "runtime" else None)
+        try:
+            RTE_vInit()
+        except Exception:
+            pass
+        state = RTE_tModeState()
+        return {"ok": False, "error": "hardware could not start: %s" % reason, "rolled_back": True,
+                "previous": before["mode"], "mode": state["mode"], "source": state["source"],
+                "subsystems": state["subsystems"]}
+    state = RTE_tModeState()
+    diag.DIAG_vLog("mode switch %s -> %s (%s)" % (before["mode"], state["mode"], state["source"]),
+                   "INFO", "node")
+    return {"ok": True, "previous": before["mode"], "mode": state["mode"], "source": state["source"],
+            "subsystems": state["subsystems"]}
 
 
 def NODE_tGetStatus():

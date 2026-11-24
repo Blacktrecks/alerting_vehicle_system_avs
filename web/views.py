@@ -117,3 +117,11 @@ def api_devices_add(request):
 @require_POST
 def api_device_action(request, device_id, action):
     return _json(api.device_action(device_id, action, api.parse_confirm(_params(request).get("confirm"))))
+
+
+def api_mode(request):
+    """GET /api/mode/ and POST /api/mode/ with {mode, confirm: true} (D4)."""
+    if request.method == "POST":
+        p = _params(request)
+        return _json(api.set_mode(p.get("mode", ""), api.parse_confirm(p.get("confirm"))))
+    return _json(api.mode_state())

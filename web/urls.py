@@ -11,6 +11,7 @@ urlpatterns = [
     path("sim/distance/", views.api_sim_distance, name="api_sim_distance"),
     path("sim/vibration/", views.api_sim_vibration, name="api_sim_vibration"),
     path("sim/remote-alert/", views.api_sim_remote_alert, name="api_sim_remote_alert"),
+    path("mode/", views.api_mode, name="api_mode"),
     path("tests/", views.api_tests_list, name="api_tests_list"),
     path("tests/run/", views.api_tests_run, name="api_tests_run"),
     path("devices/", views.api_devices, name="api_devices"),

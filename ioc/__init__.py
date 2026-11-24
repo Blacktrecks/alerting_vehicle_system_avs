@@ -61,6 +61,39 @@ def IOC_u8GetDistanceReadStatus():
     return ultrasonic.US_u8GetLastReadStatus()
 
 
+def IOC_mode_forces_simulation():
+    """True when the mode itself forces simulation, whatever the hardware is (D4)."""
+    return config.forces_simulation()
+
+
+def IOC_vSetMode(mode):
+    """Runtime simulation-mode override (D4). Invalid mode is ignored; None clears the override."""
+    try:
+        config.set_mode_override(mode)
+    except ValueError:
+        pass
+
+
+def IOC_tModeState():
+    """Mode, its source and the sensors subsystem state (D4).
+
+    In Hardware mode nothing falls back silently: a part that cannot run is reported ``offline``
+    with the reason. ``{"mode", "source", "subsystems": {"sensors": {"state", "reason"}}}``.
+    """
+    mode = config.simulation_mode()
+    hw_reason = pcs.hw_reason()
+    if config.forces_simulation():
+        state, reason = "simulated", "mode forces simulation"
+    elif hw_reason is None:
+        state, reason = "real", "lgpio and a GPIO chip are present"
+    elif config.forces_hardware():
+        state, reason = "offline", hw_reason
+    else:
+        state, reason = "simulated", "hardware not available (%s)" % hw_reason
+    return {"mode": mode, "source": config.mode_source(),
+            "subsystems": {"sensors": {"state": state, "reason": reason}}}
+
+
 def IOC_tLastMeasurement():
     """Echo time in us and measurement time in ms of the last distance read (diagnostics history, D3)."""
     return ultrasonic.US_tLastMeasurement()

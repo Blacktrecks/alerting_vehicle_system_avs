@@ -35,8 +35,22 @@ _edge_lock = threading.Lock()
 _edges = {}                  # pin -> {"count", "last_ns", "mode", "cb", "thread", "stop"}
 
 
+def hw_reason():
+    """Why the real GPIO driver cannot run here, or None when it can (D4)."""
+    if lgpio is None:
+        return "lgpio not installed"
+    if not glob.glob("/dev/gpiochip*"):
+        return "no GPIO chip found"
+    return None
+
+
+def hw_available():
+    """True when the real GPIO driver can run here (D4 reports the reason per subsystem)."""
+    return hw_reason() is None
+
+
 def _hw_available():
-    return lgpio is not None and bool(glob.glob("/dev/gpiochip*"))
+    return hw_available()
 
 
 def _is_valid_pin(pin):

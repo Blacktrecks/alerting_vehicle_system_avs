@@ -652,7 +652,7 @@ class DocumentationTests(unittest.TestCase):
             self.assertTrue(inspect.getdoc(getattr(rte, name)), name)
 
     def test_function_set_from_the_requirements(self):
-        self.assertEqual(len(self.public_functions()), 29)
+        self.assertEqual(len(self.public_functions()), 31)   # 29 from L4 + the D4 mode functions
 
     def test_naming_convention(self):
         for name in self.public_functions():

@@ -124,6 +124,19 @@ def outputs_off():
     return 200, {"ok": True}
 
 
+def mode_state():
+    """GET /api/mode/ (D4): mode, source and the per-subsystem state."""
+    return 200, {"ok": True, **node.NODE_tModeState()}
+
+
+def set_mode(mode, confirm):
+    """POST /api/mode/ with {mode, confirm: true} (D4): stop, switch, start again."""
+    node.NODE_vStop()
+    result = node.NODE_tSwitchMode(mode, confirm)
+    node.NODE_vStart()
+    return (200, result) if result.get("ok") else (409, result)
+
+
 def distance_read():
     """Latest ultrasonic measurement taken by the runtime thread."""
     if not node.NODE_bIsRunning():

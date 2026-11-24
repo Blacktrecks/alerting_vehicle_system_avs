@@ -20,10 +20,11 @@ import os
 import socket
 import threading
 
-from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_tLastMeasurement,
-                 IOC_tPinLevels, IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
+from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
+                 IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
+                 IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
                  IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
-                 IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
+                 IOC_vDeinit, IOC_vInit, IOC_vSetMode, IOC_vSetOutputPort)
 from sched import (SCHED_bTick1s, SCHED_bTick60s, SCHED_bTick100ms, SCHED_vStart, SCHED_vStop)
 from sdc import MeshtasticLink, ZigbeeLink, node_id_from_name
 
@@ -93,6 +94,36 @@ def RTE_vInit():
         _zigbee.connect()
         _signals.update(_SIGNAL_DEFAULTS)
         _initialized = True
+
+
+def RTE_vSetMode(mode):
+    """Set the runtime simulation-mode override (D4). Invalid mode is ignored; None clears it."""
+    IOC_vSetMode(mode)
+
+
+def _link_mode_state(link):
+    """State of one radio link for D4: real, simulated or offline, with the reason."""
+    if link is None:
+        return {"state": "offline", "reason": "link not initialized"}
+    info = link.info()
+    error = info.get("error")
+    if info.get("simulated"):
+        reason = error or ("mode forces simulation" if IOC_mode_forces_simulation()
+                           else "hardware not available (auto)")
+        return {"state": "simulated", "reason": reason}
+    if info.get("connected") or info.get("state") == "connected":
+        return {"state": "real", "reason": "device on %s" % (info.get("port") or info.get("host"))}
+    return {"state": "offline", "reason": error or "no device found"}
+
+
+def RTE_tModeState():
+    """Mode, its source and the per-subsystem state for the dashboard (D4)."""
+    base = IOC_tModeState()
+    with _state_lock:
+        subsystems = dict(base["subsystems"])
+        for key, link in (("meshtastic", _mesh), ("zigbee", _zigbee)):
+            subsystems[key] = _link_mode_state(link)
+    return {"mode": base["mode"], "source": base["source"], "subsystems": subsystems}
 
 
 def RTE_vDeinit():
