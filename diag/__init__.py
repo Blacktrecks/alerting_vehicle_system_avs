@@ -27,8 +27,9 @@ LOG_KEEP_FILES = 3               # how many rotated files are kept (prompt D1: x
 LOG_RING_MAX = 2000              # last records kept in memory (the API reads these)
 LOG_FILE_NAME = "avs.log"        # prompt D1: the rotating file is logs/avs.log
 
-RING_MAX = {"packets": 500, "sensor": 600, "vibration": 300, "events": LOG_RING_MAX}
+RING_MAX = {"packets": 500, "sensor": 6000, "vibration": 600, "events": LOG_RING_MAX}
 VIBRATION_BUCKET_S = 1           # one bucket per second for the vibration history
+SENSOR_HISTORY_S = 600           # D3: 10 minutes of samples at 100 ms per step
 
 DIAG_TOKEN_ENV = "DASHBOARD_TOKEN"
 
@@ -41,7 +42,8 @@ def data_dir():
 
 _rings = {name: collections.deque(maxlen=RING_MAX[name]) for name in RING_MAX}
 _step_time = {"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0}
-_SLOW_STEP_MS = 500.0            # a step slower than this is counted as a slow step
+_SLOW_STEP_MS = 100.0            # D3: a step slower than its nominal 100 ms is a slow step
+_pins = {}                       # cached pin snapshot (D3), refreshed by the runtime thread
 
 log = logging.getLogger("avs.diag")
 _root = logging.getLogger()
@@ -231,6 +233,18 @@ def DIAG_lVibration(limit=RING_MAX["vibration"]):
     return list(reversed(list(_rings["vibration"])[-limit:]))
 
 
+def DIAG_vRecordPinSnapshot(levels):
+    """Cache the level of every GPIO pin (D3). Called by the runtime thread, read by /api/system/."""
+    _pins.clear()
+    _pins.update(levels)
+    return dict(_pins)
+
+
+def DIAG_tPins():
+    """Cached pin snapshot: signal name -> level (PCS_PIN_INVALID for an invalid pin)."""
+    return dict(_pins)
+
+
 def DIAG_vRecordStepTime(duration_ms):
     """Duration of one runtime step; a step slower than SLOW_STEP_MS is counted (D3)."""
     _step_time["last_ms"] = round(duration_ms, 1)
@@ -251,6 +265,7 @@ def DIAG_vReset():
         ring.clear()
     _next_id = 0
     _step_time.update({"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0})
+    _pins.clear()
 
 
 # ----------------------------------------------------------------------------- exports (D7)
@@ -282,7 +297,7 @@ def export_jsonl(kind, limit=200):
 CSV_COLUMNS = {
     "events": ("id", "time", "level", "logger", "message"),
     "packets": ("id", "time", "radio", "direction", "source", "dest", "portnum", "size", "result", "raw_hex"),
-    "sensor": ("time", "distance_cm", "valid", "status", "level"),
+    "sensor": ("time", "distance_cm", "valid", "status", "level", "echo_us", "measure_ms"),
     "vibration": ("time", "edges", "state"),
 }
 

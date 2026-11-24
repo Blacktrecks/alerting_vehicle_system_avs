@@ -11,8 +11,9 @@ from collections import deque
 
 import diag
 
-from rte import (RTE_DISTANCE_INVALID, RTE_u8GetTick60s, RTE_u8GetTick100ms, RTE_u16ReadDistanceCm,
-                 RTE_vDeinit, RTE_vInit)
+from rte import (RTE_DISTANCE_INVALID, RTE_tLastMeasurement, RTE_tPinLevels,
+                 RTE_u8GetDistanceReadStatus, RTE_u8GetTick60s, RTE_u8GetTick100ms,
+                 RTE_u8GetVibrationState, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit)
 
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
@@ -48,6 +49,9 @@ class NodeRuntime:
         self._fault_prev = False
         self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
         self.pulses = {}                 # output name -> end time (ms) of a manual test pulse
+        self._bucket_edges = 0            # D3 vibration bucket: edges counted in the current second
+        self._bucket_started_ms = 0
+        self._edges_seen = 0
 
     def log(self, text, level="INFO"):
         """One event for the dashboard, and the same line as a real log record (D1)."""
@@ -56,6 +60,7 @@ class NodeRuntime:
         return entry
 
     def step(self, now_ms):
+        started = time.monotonic()
         old_level = self.level
         self.level = PRX_vStep(self.prx, now_ms)
         self.distance_cm = RTE_u16ReadDistanceCm()
@@ -69,6 +74,8 @@ class NodeRuntime:
         elif self._fault_prev and not self.prx.fault:
             self.log("sensor recovered")
         self._fault_prev = self.prx.fault
+
+        self._record_history(now_ms, valid)
 
         if IMP_vStep(self.imp, now_ms):
             self.rpt.add_impact()
@@ -94,6 +101,27 @@ class NodeRuntime:
             self.log("report: %d samples, max level %d, %d impacts" % (
                 self.last_report["samples"], self.last_report["max_level"], self.last_report["impacts"]))
         self.steps += 1
+        diag.DIAG_vRecordStepTime((time.monotonic() - started) * 1000.0)
+
+    def _record_history(self, now_ms, valid):
+        """Sensor history and pin snapshot (D3). Display only: it never changes level, buzzer or LED."""
+        info = RTE_tLastMeasurement()
+        diag.DIAG_vRecordSensor({
+            "distance_cm": self.distance_cm,
+            "valid": 1 if valid else 0,
+            "status": RTE_u8GetDistanceReadStatus(),
+            "level": self.level,
+            "echo_us": info["echo_us"],
+            "measure_ms": info["measure_ms"],
+        })
+        diag.DIAG_vRecordPinSnapshot(RTE_tPinLevels())
+        edges = self.imp.edges_total - self._edges_seen
+        self._edges_seen = self.imp.edges_total
+        if now_ms - self._bucket_started_ms >= diag.VIBRATION_BUCKET_S * 1000:
+            diag.DIAG_vRecordVibration(self._bucket_edges, RTE_u8GetVibrationState())
+            self._bucket_edges = 0
+            self._bucket_started_ms = now_ms
+        self._bucket_edges += edges
 
 
 def _now_ms():

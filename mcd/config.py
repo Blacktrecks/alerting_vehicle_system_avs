@@ -43,6 +43,14 @@ def vibration_pins():
     return tuple(GPIO_VIB)
 
 
+def pin_number(label):
+    """BCM GPIO number of a PIN_TABLE label such as "GPIO17 (pin 11)"; None for a non-GPIO row."""
+    text = str(label)
+    if not text.startswith("GPIO"):
+        return None
+    return int(text[4:].split(" ")[0])
+
+
 # --------------------------------------------------------------------- USB
 USB_CH_ZIGBEE = 0         # XBee3 through a USB adapter
 USB_CH_MESHTASTIC = 1     # Meshtastic modem (Heltec WiFi LoRa 32 V3)

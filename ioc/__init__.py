@@ -61,6 +61,23 @@ def IOC_u8GetDistanceReadStatus():
     return ultrasonic.US_u8GetLastReadStatus()
 
 
+def IOC_tLastMeasurement():
+    """Echo time in us and measurement time in ms of the last distance read (diagnostics history, D3)."""
+    return ultrasonic.US_tLastMeasurement()
+
+
+def IOC_tPinLevels():
+    """Level of every GPIO pin in config.PIN_TABLE (the diagnostics pin snapshot, D3); non-GPIO
+    rows are skipped."""
+    levels = {}
+    for row in config.PIN_TABLE:
+        pin = config.pin_number(row["pin"])
+        if pin is None:
+            continue
+        levels[row["signal_name"]] = pcs.PCS_u8GetGpio(pin)
+    return levels
+
+
 def IOC_u16GetVibrationEdges():
     """Edges counted on all vibration inputs since the previous call (the count is consumed)."""
     pins = config.vibration_pins()

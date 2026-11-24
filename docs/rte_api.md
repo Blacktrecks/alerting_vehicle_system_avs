@@ -121,6 +121,26 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoR
 | Return value | Type: u8. 0 = valid, 1 = no target, 2 = fault. Interval: 0-2 |
 | Reentrant | Yes |
 
+### `RTE_tLastMeasurement`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_tLastMeasurement` |
+| Description | Details of the last distance measurement for the diagnostics history: echo high time in us (None when there was no echo) and how long the measurement took, in ms. Read-only, it never changes the alert level. |
+| Parameters | none |
+| Return value | Type: t. dict with `echo_us` (float or None) and `measure_ms` (float) |
+| Reentrant | Yes |
+
+### `RTE_tPinLevels`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_tPinLevels` |
+| Description | Level of every GPIO pin in the pin table, for the cached diagnostics snapshot. Read-only. |
+| Parameters | none |
+| Return value | Type: t. dict signal name -> level (u8); invalid pins read as 0xFF |
+| Reentrant | Yes |
+
 ### `RTE_u16GetVibrationEdges`
 
 | Field | Value |

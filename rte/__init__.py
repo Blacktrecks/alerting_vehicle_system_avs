@@ -20,9 +20,10 @@ import os
 import socket
 import threading
 
-from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_u8GetDistanceReadStatus,
-                 IOC_u8GetDistanceStatus, IOC_u8GetVibrationState, IOC_u16GetDistanceCm,
-                 IOC_u16GetVibrationEdges, IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
+from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_tLastMeasurement,
+                 IOC_tPinLevels, IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
+                 IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
+                 IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
 from sched import (SCHED_bTick1s, SCHED_bTick60s, SCHED_bTick100ms, SCHED_vStart, SCHED_vStop)
 from sdc import MeshtasticLink, ZigbeeLink, node_id_from_name
 
@@ -241,6 +242,16 @@ def RTE_tGetZigbeeAlert():
 
 
 # ------------------------------------------------------- signals (virtual functional bus)
+def RTE_tLastMeasurement():
+    """Echo high time in us and measurement time in ms of the last distance read (D3 history)."""
+    return IOC_tLastMeasurement()
+
+
+def RTE_tPinLevels():
+    """Level of every GPIO pin of the pin table, for the cached diagnostics snapshot (D3)."""
+    return IOC_tPinLevels()
+
+
 def _write_signal(name, value):
     with _sig_lock:
         _signals[name] = value

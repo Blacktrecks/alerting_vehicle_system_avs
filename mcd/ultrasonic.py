@@ -187,6 +187,10 @@ def _median(values):
     return ordered[len(ordered) // 2]
 
 
+_last_echo_us = None
+_last_measure_ms = 0.0
+
+
 def US_u16ReadDistanceCm():
     """Distance in cm (2-400) or US_DISTANCE_INVALID (no echo / out of range).
 
@@ -199,9 +203,11 @@ def US_u16ReadDistanceCm():
     inside the timeout or a distance out of range is NO_TARGET. A FAULT sample wins over the
     other samples of the median.
     """
-    global _last_valid, _last_status
+    global _last_valid, _last_status, _last_echo_us, _last_measure_ms
     with _lock:
         US_vInit()
+        started = _io["now"]()
+        echo_us = None
         try:
             if _simulated:
                 cm = US_DISTANCE_INVALID if _sim_distance is None else _sim_distance
@@ -210,24 +216,28 @@ def US_u16ReadDistanceCm():
                     cm = US_DISTANCE_INVALID
                 if cm != US_DISTANCE_INVALID:
                     status = US_READ_VALID
+                    echo_us = cm * _US_PER_CM
             else:
                 samples = []
                 cm = US_DISTANCE_INVALID
                 status = US_READ_NO_TARGET
                 for _ in range(US_MEDIAN_READS):
-                    echo_us, sample_status = _measure_echo_us()
-                    if echo_us is None:
+                    sample_us, sample_status = _measure_echo_us()
+                    if sample_us is None:
                         status = sample_status            # NO_TARGET or FAULT, from this sample
                         break                             # no echo: do not hammer the sensor again
-                    samples.append(echo_us)
+                    samples.append(sample_us)
                 else:
-                    cm = _to_distance_cm(_median(samples))
+                    echo_us = _median(samples)
+                    cm = _to_distance_cm(echo_us)
                     status = US_READ_VALID if cm != US_DISTANCE_INVALID else US_READ_NO_TARGET
         except Exception:
             # A driver error is never "no target": it is a sensor fault.
-            cm, status = US_DISTANCE_INVALID, US_READ_FAULT
+            cm, status, echo_us = US_DISTANCE_INVALID, US_READ_FAULT, None
         _last_valid = cm != US_DISTANCE_INVALID
         _last_status = status
+        _last_echo_us = echo_us
+        _last_measure_ms = round((_io["now"]() - started) / 1_000_000.0, 1)
         return cm
 
 
@@ -241,3 +251,10 @@ def US_u8GetLastReadStatus():
     """Status of the last measurement: US_READ_VALID, US_READ_NO_TARGET or US_READ_FAULT."""
     with _lock:
         return _last_status
+
+
+def US_tLastMeasurement():
+    """Details of the last measurement for the diagnostics history (D3): echo high time in us
+    (None when there was no echo) and how long the measurement took, in ms."""
+    with _lock:
+        return {"echo_us": _last_echo_us, "measure_ms": _last_measure_ms}

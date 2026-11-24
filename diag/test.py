@@ -122,11 +122,18 @@ class RingTests(DiagTestBase):
         self.assertEqual([r["id"] for r in diag.DIAG_lPackets(direction="rx")], [2])
 
     def test_sensor_history_is_bounded_to_10_minutes(self):
-        self.assertEqual(diag.RING_MAX["sensor"], 600)          # 10 min at one sample per second
+        self.assertEqual(diag.RING_MAX["sensor"], 6000)        # 10 min at one sample per 100 ms step
         for i in range(diag.RING_MAX["sensor"] + 30):
             diag.DIAG_vRecordSensor({"time": i, "distance_cm": 100, "valid": True,
                                      "status": "valid", "level": 1})
         self.assertEqual(len(diag.DIAG_lSensor()), diag.RING_MAX["sensor"])
+
+    def test_sensor_entry_keeps_echo_and_measure_times(self):
+        diag.DIAG_vRecordSensor({"distance_cm": 42, "valid": True, "status": "valid", "level": 1,
+                                 "echo_us": 2436.0, "measure_ms": 12.4})
+        row = diag.DIAG_lSensor()[0]
+        self.assertEqual((row["echo_us"], row["measure_ms"]), (2436.0, 12.4))
+        self.assertIn("echo_us", diag.CSV_COLUMNS["sensor"])
 
     def test_vibration_buckets_are_one_per_second(self):
         for i in range(diag.RING_MAX["vibration"] + 10):
@@ -137,11 +144,19 @@ class RingTests(DiagTestBase):
 
     def test_step_time_and_slow_steps(self):
         diag.DIAG_vRecordStepTime(12.5)
+        diag.DIAG_vRecordStepTime(120.0)
         diag.DIAG_vRecordStepTime(700.0)
         stats = diag.DIAG_tStepTime()
         self.assertEqual(stats["last_ms"], 700.0)
         self.assertEqual(stats["max_ms"], 700.0)
-        self.assertEqual(stats["slow_steps"], 1)
+        self.assertEqual(stats["slow_steps"], 2)          # D3: slower than the nominal 100 ms
+        self.assertEqual(diag._SLOW_STEP_MS, 100.0)
+
+    def test_pin_snapshot_cache(self):
+        diag.DIAG_vRecordPinSnapshot({"BUZZER": 1, "LED": 0})
+        self.assertEqual(diag.DIAG_tPins(), {"BUZZER": 1, "LED": 0})
+        diag.DIAG_vReset()
+        self.assertEqual(diag.DIAG_tPins(), {})
 
     def test_export_formats(self):
         diag.DIAG_vLog("hello, world")
