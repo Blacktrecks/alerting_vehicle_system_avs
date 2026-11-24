@@ -89,6 +89,40 @@ class ProximityTests(unittest.TestCase):
         p.update(INVALID, 9000, prx.RTE_READ_FAULT)                 # three seconds of fault readings
         self.assertTrue(p.fault)
 
+    def test_trend_is_display_only(self):
+        p = prx.PRX()
+        for i, d in enumerate((120, 100, 85, 70)):
+            p.update(d, 100 + i * 100)
+        self.assertEqual(p.trend["state"], "closing")
+        self.assertLess(p.trend["cm_per_s"], 0)
+        # The trend must not move the level: three samples at 70 cm confirm level 1, nothing more.
+        self.assertEqual(p.level, 1)
+
+    def test_trend_states_and_window(self):
+        self.assertEqual(prx.PRX_trend([(t, 100) for t in (0, 100, 200)], 200),
+                         {"state": "steady", "cm_per_s": 0.0})
+        closing = prx.PRX_trend([(0, 100), (500, 90), (1000, 80)], 1000)
+        self.assertEqual(closing["state"], "closing")
+        self.assertAlmostEqual(closing["cm_per_s"], -20.0)
+        receding = prx.PRX_trend([(0, 100), (500, 110), (1000, 120)], 1000)
+        self.assertEqual(receding["state"], "receding")
+        # Only the last 1 s counts: a sample older than the window does not make it closing.
+        self.assertEqual(prx.PRX_trend([(0, 10), (100, 10), (900, 100), (1000, 100)], 1000),
+                         {"state": "receding", "cm_per_s": 98.8})   # window = the last two samples
+        self.assertEqual(prx.PRX_trend([(0, 10), (100, 10), (1000, 10)], 1000),
+                         {"state": "steady", "cm_per_s": 0.0})      # window = the last two samples
+        # Fewer than two samples: no trend yet.
+        self.assertEqual(prx.PRX_trend([(1000, 60)], 1000), {"state": "steady", "cm_per_s": 0.0})
+
+    def test_no_target_and_fault_samples_are_not_in_the_trend(self):
+        p = prx.PRX()
+        for i, d in enumerate((100, 95, 90, INVALID, 90, 88)):
+            p.update(d, 1000 + i * 100)
+        self.assertEqual(len(p.samples), 5)          # the invalid sample is not kept
+        self.assertEqual(p.trend["state"], "closing")
+        p.update(INVALID, 1600, prx.RTE_READ_FAULT)
+        self.assertEqual(len(p.samples), 5)
+
 
 class NameTests(unittest.TestCase):
     def test_known_ids_show_their_names(self):

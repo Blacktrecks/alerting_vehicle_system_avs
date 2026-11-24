@@ -10,18 +10,15 @@
 - [ ] **T2** L2 remote alerts
   - check: tests/test_app.py passes with new ALR tests
     - evidence: commit `f4f8d36`
-- [~] **T3** L3 node names
+- [x] **T3** L3 node names
   - check: name mapping test passes
-- [ ] **T4** L4 approach trend
+    - evidence: commit `8848fae`
+- [~] **T4** L4 approach trend
   - check: pure-function tests pass, level/buzzer/LED unchanged
 - [ ] **T5** L5 api/state fields
   - check: manage.py test fully green, tests per new field
 
 ## Log
-- 2026-11-24 11:39 task T2 added: L2 remote alerts
-- 2026-11-24 11:39 task T3 added: L3 node names
-- 2026-11-24 11:39 task T4 added: L4 approach trend
-- 2026-11-24 11:39 task T5 added: L5 api/state fields
 - 2026-11-24 11:51 1 -> doing
 - 2026-11-24 11:59 1 -> blocked: stuck after three tries: you repeated the same action (run: 
 - 2026-11-24 12:11 1 -> doing: Blocker was re-reading loops, not a real obstacle; design co
@@ -33,3 +30,7 @@
 - 2026-11-24 13:27 2 report written
 - 2026-11-24 13:27 3 -> doing
 - 2026-11-24 13:28 T2 evidence: commit f4f8d36
+- 2026-11-24 13:38 3 report written
+- 2026-11-24 13:38 T3 evidence: commit 8848fae
+- 2026-11-24 13:38 3 -> done
+- 2026-11-24 13:38 4 -> doing
