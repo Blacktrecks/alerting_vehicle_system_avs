@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 
 from app import node
+from app.names import APP_node_name
 from rte import (RTE_u8GetMeshStatus, RTE_u8GetZigbeeStatus, RTE_u8ReadAlertLevel,
                  RTE_u8ReadRemoteAlertLevel, RTE_u16ReadDistanceCm, RTE_u16SendMeshText,
                  RTE_u16SendZigbeeAlert)
@@ -43,6 +44,7 @@ def _err(status, message):
 def _link_state(info):
     return {"connected": bool(info.get("connected")), "state": info.get("state") or "disconnected",
             "simulated": info.get("simulated"), "node_id": info.get("node_id"),
+            "node_name": APP_node_name(info.get("node_id")) if info.get("node_id") is not None else None,
             "stats": info.get("stats", {}), "error": info.get("error")}
 
 

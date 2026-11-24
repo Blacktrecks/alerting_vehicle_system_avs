@@ -30,7 +30,7 @@ onState(function (s) {
 
   const remote = document.getElementById("remote");
   const r = s.last_remote_alert;
-  remote.textContent = r ? ("node " + r.node + " via " + r.radio + ": " + (r.kind === 2 ? "impact" : "proximity") +
+  remote.textContent = r ? ((r.name || ("node " + r.node)) + " via " + r.radio + ": " + (r.kind === 2 ? "impact" : "proximity") +
     ", level " + r.level + ", " + r.distance_cm + " cm, " + r.age_s + " s ago") : "None received";
   remote.classList.toggle("alert", s.remote_level > 0);
 

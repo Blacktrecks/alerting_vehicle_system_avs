@@ -48,7 +48,7 @@ async function load() {
   const vehicles = document.getElementById("vehicles");
   vehicles.replaceChildren();
   r.data.vehicles.forEach(function (v) {
-    vehicles.appendChild(linkRow(v.name + " " + v.board, v, "node " + v.node_id));
+    vehicles.appendChild(linkRow(v.name + " " + v.board, v, (v.node_name || ("node " + v.node_id))));
   });
   const list = document.getElementById("devices");
   list.replaceChildren();

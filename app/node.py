@@ -14,6 +14,7 @@ from rte import (RTE_DISTANCE_INVALID, RTE_u8GetTick60s, RTE_u8GetTick100ms, RTE
 
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
+from .names import APP_node_name
 from .prx import PRX, PRX_vStep
 from .rpt import RPT
 
@@ -70,8 +71,8 @@ class NodeRuntime:
 
         def on_rx(radio, alert):
             self.rpt.add_rx(radio)
-            self.log("remote alert via %s: node %s kind %d level %d" % (
-                radio, alert["node"], alert["kind"], alert["level"]))
+            self.log("remote alert via %s: %s kind %d level %d" % (
+                radio, APP_node_name(alert["node"]), alert["kind"], alert["level"]))
 
         if self.alr.active:                                 # a real alert always wins over a test pulse
             self.pulses.clear()

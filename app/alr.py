@@ -16,6 +16,8 @@ from rte import (RTE_KIND_IMPACT, RTE_KIND_PROXIMITY, RTE_tGetMeshAlert, RTE_tGe
                  RTE_u16SendMeshAlert, RTE_u16SendZigbeeAlert, RTE_vSetBuzzer, RTE_vSetLed,
                  RTE_vWriteRemoteAlertLevel)
 
+from .names import APP_node_name
+
 ALR_LEVEL_PATTERNS_MS = {1: (200, 1000), 2: (200, 500)}     # level: (on time, period)
 ALR_IMPACT_BUZZER_MS = 2000
 ALR_IMPACT_LED_TOGGLE_MS = 100
@@ -48,7 +50,8 @@ class AlertManager:
         no beep. A beep sounds only for a new alert or an escalation (higher level, or kind impact).
         """
         entry = {"radio": radio, "received_ms": now_ms, "age_s": 0.0,
-                "node": alert["node"], "kind": alert["kind"], "level": alert["level"],
+                "node": alert["node"], "name": APP_node_name(alert["node"]),
+                "kind": alert["kind"], "level": alert["level"],
                 "distance_cm": alert["distance_cm"], "seq": alert.get("seq")}
         self.last_remote = entry
         if any(a["node"] == entry["node"] and a["kind"] == entry["kind"] and

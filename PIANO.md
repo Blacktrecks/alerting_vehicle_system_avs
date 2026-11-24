@@ -7,9 +7,10 @@
   - check: rte.test green + new tests fail-before/pass-after
   - note: stuck after three tries: you repeated the same action (run: grep -n 'PRX_INVALID_HOLD_MS' tests/test_app.py app/node.py web/api.py; sed -n '10,25p' tests/test_app.py; echo '=== ultrasonic 148-162 ===') three times. Hypotheses tried; needs a different idea or the owner.
     - evidence: commit `8c2f446`
-- [~] **T2** L2 remote alerts
+- [ ] **T2** L2 remote alerts
   - check: tests/test_app.py passes with new ALR tests
-- [ ] **T3** L3 node names
+    - evidence: commit `f4f8d36`
+- [~] **T3** L3 node names
   - check: name mapping test passes
 - [ ] **T4** L4 approach trend
   - check: pure-function tests pass, level/buzzer/LED unchanged
@@ -17,8 +18,6 @@
   - check: manage.py test fully green, tests per new field
 
 ## Log
-- 2026-11-24 11:39 goal G1 added: Implement Prompt 1 (L1-L5) on branch fix/prompt1-app-logic, 
-- 2026-11-24 11:39 task T1 added: L1 no-target vs fault
 - 2026-11-24 11:39 task T2 added: L2 remote alerts
 - 2026-11-24 11:39 task T3 added: L3 node names
 - 2026-11-24 11:39 task T4 added: L4 approach trend
@@ -31,3 +30,6 @@
 - 2026-11-24 13:08 T1 evidence: commit 8c2f446
 - 2026-11-24 13:08 1 -> done
 - 2026-11-24 13:08 2 -> doing
+- 2026-11-24 13:27 2 report written
+- 2026-11-24 13:27 3 -> doing
+- 2026-11-24 13:28 T2 evidence: commit f4f8d36

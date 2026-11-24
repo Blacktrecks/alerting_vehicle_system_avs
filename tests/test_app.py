@@ -5,6 +5,8 @@ from unittest import mock
 
 import rte
 from app import alr, imp, node, prx, rpt
+from app.names import APP_node_name
+from sdc import node_id_from_name
 from mcd import config, pcs, tim, ultrasonic, usb
 from mcd.test import FakeSensor
 
@@ -86,6 +88,31 @@ class ProximityTests(unittest.TestCase):
         self.assertFalse(p.fault)
         p.update(INVALID, 9000, prx.RTE_READ_FAULT)                 # three seconds of fault readings
         self.assertTrue(p.fault)
+
+
+class NameTests(unittest.TestCase):
+    def test_known_ids_show_their_names(self):
+        self.assertEqual(APP_node_name(node_id_from_name("vehicle-V2")), "V2")
+        self.assertEqual(APP_node_name(node_id_from_name("vehicle-V3")), "V3")
+
+    def test_an_unknown_id_shows_as_hex(self):
+        self.assertEqual(APP_node_name(0x1234ABCD), "node 0x1234abcd")
+
+    def test_simulation_environment_ids_are_known(self):
+        with mock.patch.dict(os.environ, {"SIM_V2_NODE_ID": "0x11223344"}):
+            self.assertEqual(APP_node_name(0x11223344), "V2")
+
+    def test_remote_alert_entries_carry_the_readable_name(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": node_id_from_name("vehicle-V3"), "kind": 1, "level": 2,
+                        "distance_cm": 40, "seq": 1}, "mesh")
+        self.assertEqual(m.last_remote["name"], "V3")
+
+    def test_names_do_not_change_the_level_or_the_outputs(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 0x1234ABCD, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
+        self.assertEqual(m.remote_level(1000), 2)
+        self.assertEqual(m.update(1000, 0, 0, INVALID)["led"], 1)
 
 
 class ImpactTests(unittest.TestCase):
