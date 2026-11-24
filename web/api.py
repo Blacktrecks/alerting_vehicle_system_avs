@@ -41,37 +41,49 @@ def _err(status, message):
 
 
 # ----------------------------------------------------------------------------- state
-def _link_state(info):
+def _link_state(info, last_rx_age_s=None):
     return {"connected": bool(info.get("connected")), "state": info.get("state") or "disconnected",
             "simulated": info.get("simulated"), "node_id": info.get("node_id"),
             "node_name": APP_node_name(info.get("node_id")) if info.get("node_id") is not None else None,
-            "stats": info.get("stats", {}), "error": info.get("error")}
+            "stats": info.get("stats", {}), "error": info.get("error"),
+            "last_rx_age_s": last_rx_age_s}
+
+
+def _age_s(received_ms, now_ms):
+    return None if received_ms is None else round(max(0, now_ms - received_ms) / 1000.0, 1)
 
 
 def state():
     """Everything the dashboard shows, in one JSON document (polled every 500 ms)."""
     status = node.NODE_tGetStatus()
     radios = devices.radio_info()
-    mesh = _link_state(radios["meshtastic"])
-    zigbee = _link_state(radios["zigbee"])
+    now_ms = int(time.monotonic() * 1000)
+    mesh = _link_state(radios["meshtastic"], _age_s(status["last_rx_ms"].get("mesh"), now_ms))
+    zigbee = _link_state(radios["zigbee"], _age_s(status["last_rx_ms"].get("zigbee"), now_ms))
     mesh["connected"] = bool(RTE_u8GetMeshStatus())
     zigbee["connected"] = bool(RTE_u8GetZigbeeStatus())
     sensors_simulated = bool(SIM_bSensorsSimulated())
     remote = status["last_remote_alert"]
     if remote:
-        remote["age_s"] = round(max(0, int(time.monotonic() * 1000) - remote.pop("received_ms")) / 1000, 1)
+        remote["age_s"] = _age_s(remote.pop("received_ms"), now_ms)
+    alerts = [dict(a) for a in status["remote_alerts"]][:5]
+    for a in alerts:
+        a["age_s"] = _age_s(a.pop("received_ms"), now_ms)
     events = node.NODE_lGetEvents()[-EVENTS_IN_STATE:]
     return {
         "time": time.time(),
         "running": status["running"],
         "distance_cm": status["distance_cm"],
         "sensor_fault": status["sensor_fault"],
+        "no_target": status["no_target"],
+        "trend": status["trend"],
         "level": status["level"],
         "buzzer": status["buzzer"],
         "led": status["led"],
         "impact": status["impact"],
         "remote_level": RTE_u8ReadRemoteAlertLevel(),
         "last_remote_alert": remote,
+        "remote_alerts": alerts,
         "mesh": mesh,
         "zigbee": zigbee,
         "simulation": {
@@ -85,6 +97,7 @@ def state():
         "impacts_total": status["impacts_total"],
         "report": status["report"],
         "events": events,
+        "server_time": time.time(),
     }
 
 

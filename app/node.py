@@ -44,6 +44,7 @@ class NodeRuntime:
         self.led = 0
         self.steps = 0
         self._fault_prev = False
+        self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
         self.pulses = {}                 # output name -> end time (ms) of a manual test pulse
 
     def log(self, text):
@@ -70,6 +71,7 @@ class NodeRuntime:
         self.impact = 1 if self.imp.active(now_ms) else 0
 
         def on_rx(radio, alert):
+            self.last_rx_ms[radio] = now_ms
             self.rpt.add_rx(radio)
             self.log("remote alert via %s: %s kind %d level %d" % (
                 radio, APP_node_name(alert["node"]), alert["kind"], alert["level"]))
@@ -184,12 +186,15 @@ def NODE_tGetStatus():
             "led": r.led,
             "impact": r.impact,
             "sensor_fault": r.prx.fault,
+            "no_target": r.prx.no_target,
+            "trend": dict(r.prx.trend),
             "remote_alerts": [dict(a) for a in r.alr.remote_alerts],
             "last_remote_alert": dict(r.alr.last_remote) if r.alr.last_remote else None,
             "report": r.last_report,
             "counters": r.rpt.snapshot(),
             "vibration_edges_total": r.imp.edges_total,
             "impacts_total": r.imp.total,
+            "last_rx_ms": dict(r.last_rx_ms),
             "steps": r.steps,
             "running": NODE_bIsRunning(),
         }
