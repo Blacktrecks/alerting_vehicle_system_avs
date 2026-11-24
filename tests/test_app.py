@@ -3,6 +3,7 @@ import os
 import unittest
 from unittest import mock
 
+import diag
 import rte
 from app import alr, imp, node, prx, rpt
 from app.names import APP_node_name
@@ -493,6 +494,19 @@ class NodeStepTests(_NodeTestCase):
         self.assertEqual(status["last_remote_alert"]["node"], 5)
         self.assertEqual(node._runtime.rpt.snapshot()["rx"]["zigbee"], 1)
         self.assertTrue(any("remote alert" in e["text"] for e in node.NODE_lGetEvents()))
+
+    def test_events_are_real_log_records_with_the_project_level(self):
+        """D1: NODE events go to the log ring (id, time, level, logger, message), not only to a list."""
+        diag.setup_logging()
+        ultrasonic.US_vSimSetDistanceCm(20)
+        for t in range(0, 400, 100):          # three consecutive samples are needed to raise the level
+            node.NODE_vStep(t)
+        rows = diag.DIAG_lEvents()
+        self.assertTrue(rows)
+        self.assertEqual(set(rows[0]), {"id", "time", "level", "logger", "message"})
+        self.assertEqual(rows[0]["message"], "level 0 -> 3")      # the level change is a WARNING event
+        self.assertEqual(rows[0]["level"], "WARNING")
+        self.assertTrue(any(e["text"] == "level 0 -> 3" for e in node.NODE_lGetEvents()))
 
     def test_report_is_published_on_the_60s_tick(self):
         clock = [0.0]

@@ -13,6 +13,8 @@ class WebConfig(AppConfig):
     verbose_name = "Web dashboard"
 
     def ready(self):
+        import diag
+        diag.setup_logging()                    # D1: the rotating log file and the record ring
         if not should_start_runtime(sys.argv, os.environ):
             return
         from app import node

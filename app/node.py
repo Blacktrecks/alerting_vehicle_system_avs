@@ -9,6 +9,8 @@ import threading
 import time
 from collections import deque
 
+import diag
+
 from rte import (RTE_DISTANCE_INVALID, RTE_u8GetTick60s, RTE_u8GetTick100ms, RTE_u16ReadDistanceCm,
                  RTE_vDeinit, RTE_vInit)
 
@@ -47,8 +49,11 @@ class NodeRuntime:
         self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
         self.pulses = {}                 # output name -> end time (ms) of a manual test pulse
 
-    def log(self, text):
+    def log(self, text, level="INFO"):
+        """One event for the dashboard, and the same line as a real log record (D1)."""
+        entry = diag.DIAG_vLog(text, level)
         self.events.append({"time": time.time(), "text": text})
+        return entry
 
     def step(self, now_ms):
         old_level = self.level
@@ -57,17 +62,17 @@ class NodeRuntime:
         valid = self.distance_cm != RTE_DISTANCE_INVALID
         self.rpt.add_sample(self.distance_cm, self.level, valid)
         if self.level != old_level:
-            self.log("level %d -> %d" % (old_level, self.level))
+            self.log("level %d -> %d" % (old_level, self.level), "WARNING" if self.level else "INFO")
         if self.prx.fault and not self._fault_prev:
             self.rpt.add_fault()
-            self.log("sensor fault")
+            self.log("sensor fault", "WARNING")
         elif self._fault_prev and not self.prx.fault:
             self.log("sensor recovered")
         self._fault_prev = self.prx.fault
 
         if IMP_vStep(self.imp, now_ms):
             self.rpt.add_impact()
-            self.log("impact detected")
+            self.log("impact detected", "WARNING")
         self.impact = 1 if self.imp.active(now_ms) else 0
 
         def on_rx(radio, alert):

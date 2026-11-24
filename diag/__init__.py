@@ -1,0 +1,328 @@
+"""DIAG: the diagnostics backend. In-memory rings + rotating files, read by the web API.
+
+Only ``diag`` may write to ``data/logs/`` and ``data/rings/`` (AGENTS.md section 4). It does not
+import any other project layer; the layers that want to record something call a DIAG function:
+
+    app/node.py   -> DIAG_vLog(...)            every event, INFO or WARNING
+    sdc/packets.py-> DIAG_vRecordPacket(...)   one packet in the ring
+    sched         -> DIAG_vRecordStepTime(...)  step duration and slow steps
+
+The rings are bounded deques (never grow past their limit), so memory stays flat on a long run.
+Files rotate: ``LOG_MAX_BYTES`` per file, ``LOG_KEEP_FILES`` kept, oldest dropped.
+
+Access control lives in the web layer, not here: ``DIAG_TOKEN_ENV = "DASHBOARD_TOKEN"`` is the name
+of the environment variable the views use (see D8).
+"""
+
+import collections
+import json
+import logging
+import logging.handlers
+import os
+from datetime import datetime, timezone
+
+# ------------------------------------------------------------------ configuration
+LOG_MAX_BYTES = 1_000_000        # size of one log file before it rotates (prompt D1: 1 MB)
+LOG_KEEP_FILES = 3               # how many rotated files are kept (prompt D1: x 3)
+LOG_RING_MAX = 2000              # last records kept in memory (the API reads these)
+LOG_FILE_NAME = "avs.log"        # prompt D1: the rotating file is logs/avs.log
+
+RING_MAX = {"packets": 500, "sensor": 600, "vibration": 300, "events": LOG_RING_MAX}
+VIBRATION_BUCKET_S = 1           # one bucket per second for the vibration history
+
+DIAG_TOKEN_ENV = "DASHBOARD_TOKEN"
+
+DATA_DIR = os.environ.get("AVS_DATA_DIR", "data")
+
+
+def data_dir():
+    """The data dir of the running process, read at call time so a test can point it elsewhere."""
+    return os.environ.get("AVS_DATA_DIR", DATA_DIR)
+
+_rings = {name: collections.deque(maxlen=RING_MAX[name]) for name in RING_MAX}
+_step_time = {"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0}
+_SLOW_STEP_MS = 500.0            # a step slower than this is counted as a slow step
+
+log = logging.getLogger("avs.diag")
+_root = logging.getLogger()
+_next_id = 0
+
+
+def _next_event_id():
+    global _next_id
+    _next_id += 1
+    return _next_id
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ----------------------------------------------------------------------------- paths
+def _logs_dir():
+    return os.path.join(data_dir(), "logs")
+
+
+def _rings_dir():
+    return os.path.join(data_dir(), "rings")
+
+
+def log_files():
+    """Current log file plus the rotated ones, newest first."""
+    if not os.path.isdir(_logs_dir()):
+        return []
+    names = [n for n in os.listdir(_logs_dir()) if n.startswith(LOG_FILE_NAME)]
+    return _sorted_rotations(names)
+
+
+def _sorted_rotations(names):
+    def key(name):
+        suffix = name[len(LOG_FILE_NAME):].lstrip(".")
+        return (int(suffix) if suffix.isdigit() else 0, name)
+    return sorted(names, key=key, reverse=True)
+
+
+# ----------------------------------------------------------------------------- logging (D1)
+def setup_logging():
+    """Attach the rotating file handler (and the memory ring it fills) to the root logger.
+
+    Every project logger propagates here, so one handler keeps the last LOG_RING_MAX records of all
+    of them. Nothing is printed on the console: the handler only writes the rotating file. Safe to
+    call twice: the handler is added once. Called from ``web/apps.py`` when Django starts. Returns
+    the handler, so a test can remove it again.
+    """
+    if getattr(_root, "_avs_diag", False):
+        handler = _root._avs_diag_handler
+        if handler not in _root.handlers:
+            _root.addHandler(handler)
+        return handler
+    os.makedirs(_logs_dir(), exist_ok=True)
+    handler = _RotatingFileHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    _root.addHandler(handler)
+    _root.setLevel(logging.INFO)
+    _root._avs_diag = True
+    _root._avs_diag_handler = handler
+    return handler
+
+
+class _RotatingFileHandler(logging.FileHandler):
+    """FileHandler that rotates at LOG_MAX_BYTES and keeps LOG_KEEP_FILES files."""
+
+    def __init__(self, path=None):
+        super().__init__(path or os.path.join(_logs_dir(), LOG_FILE_NAME), encoding="utf-8")
+        self.start_path = self.baseFilename
+        self.ring = _rings["events"]
+
+    def emit(self, record):
+        try:
+            entry = {"id": _next_event_id(), "time": _now_iso(), "level": record.levelname,
+                     "logger": record.name, "message": record.getMessage()}
+            self.ring.append(entry)
+            if len(self.ring) > LOG_RING_MAX:
+                del self.ring[:len(self.ring) - LOG_RING_MAX]
+            if os.path.exists(self.baseFilename) and os.path.getsize(self.baseFilename) >= LOG_MAX_BYTES:
+                self._rotate()
+            super().emit(record)
+        except Exception:                 # logging must never break the runtime
+            pass
+
+    def _rotate(self):
+        base = self.start_path
+        for i in range(LOG_KEEP_FILES, 0, -1):                # the oldest rotated file is dropped
+            src = "%s.%d" % (base, i)
+            if os.path.exists(src):
+                target = "%s.%d" % (base, i + 1)
+                if i == LOG_KEEP_FILES:
+                    os.remove(src)                            # more than LOG_KEEP_FILES backups
+                else:
+                    os.replace(src, target)
+        os.replace(base, base + ".1")
+        self.close()
+        self.stream = open(base, "a", encoding="utf-8")
+        self.baseFilename = os.path.abspath(base)
+
+
+def DIAG_vLog(text, level="INFO", logger=None):
+    """Record one line: the memory ring and the rotating file. Called by every layer."""
+    target = log if logger is None else logging.getLogger(logger)
+    target.log(logging.getLevelName(level), text)
+    return _rings["events"][-1] if _rings["events"] else None
+
+
+def DIAG_vSetLevel(level):
+    """Change the level of the project loggers at runtime (D1: INFO / DEBUG)."""
+    levelno = logging.getLevelName(level) if isinstance(level, str) else int(level)
+    _root.setLevel(levelno)
+    log.setLevel(levelno)
+    return levelno
+
+
+def DIAG_tLevel():
+    return logging.getLevelName(_root.level)
+
+
+def DIAG_lEvents(limit=LOG_RING_MAX, level=None, logger=None, q=None, since_id=None):
+    """Recent recorded lines, newest first.
+
+    Filters: ``level`` (INFO or WARNING), ``logger`` (the project logger name), ``q`` (substring of the
+    message), ``since_id`` (only records with a bigger id). The dashboard's level filter uses
+    ``level="WARNING"`` and still works, so these are additive.
+    """
+    entries = list(_rings["events"])
+    if level:
+        entries = [e for e in entries if e["level"] == level]
+    if logger:
+        entries = [e for e in entries if e["logger"] == logger]
+    if q:
+        needle = q.lower()
+        entries = [e for e in entries if needle in e["message"].lower()]
+    if since_id is not None:
+        entries = [e for e in entries if e["id"] > int(since_id)]
+    return list(reversed(entries[-limit:]))
+
+
+# ----------------------------------------------------------------------------- rings
+def _record(name, entry):
+    _rings[name].append(entry)
+    return entry
+
+
+def DIAG_vRecordPacket(entry):
+    """One packet in the ring (D2): TX or RX, with the result of the send or the decode."""
+    return _record("packets", entry)
+
+
+def DIAG_lPackets(limit=RING_MAX["packets"], radio=None, direction=None):
+    entries = list(_rings["packets"])
+    if radio:
+        entries = [e for e in entries if e.get("radio") == radio]
+    if direction:
+        entries = [e for e in entries if e.get("direction") == direction]
+    return list(reversed(entries[-limit:]))
+
+
+def DIAG_vRecordSensor(entry):
+    """One sensor sample in the history (D3)."""
+    return _record("sensor", entry)
+
+
+def DIAG_lSensor(limit=RING_MAX["sensor"]):
+    return list(reversed(list(_rings["sensor"])[-limit:]))
+
+
+def DIAG_vRecordVibration(edge_count, state, now_s=None):
+    """One 1 s bucket of the vibration history (D3)."""
+    bucket = {"time": datetime.now(timezone.utc).isoformat() if now_s is None else now_s,
+             "edges": edge_count, "state": state}
+    return _record("vibration", bucket)
+
+
+def DIAG_lVibration(limit=RING_MAX["vibration"]):
+    return list(reversed(list(_rings["vibration"])[-limit:]))
+
+
+def DIAG_vRecordStepTime(duration_ms):
+    """Duration of one runtime step; a step slower than SLOW_STEP_MS is counted (D3)."""
+    _step_time["last_ms"] = round(duration_ms, 1)
+    _step_time["max_ms"] = max(_step_time["max_ms"], _step_time["last_ms"])
+    if duration_ms > _SLOW_STEP_MS:
+        _step_time["slow_steps"] += 1
+    return _step_time
+
+
+def DIAG_tStepTime():
+    return dict(_step_time)
+
+
+def DIAG_vReset():
+    """Empty the rings (used by the tests and by the dashboard's clear action)."""
+    global _next_id
+    for ring in _rings.values():
+        ring.clear()
+    _next_id = 0
+    _step_time.update({"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0})
+
+
+# ----------------------------------------------------------------------------- exports (D7)
+def DIAG_tQuery(kind, limit=200, level=None, radio=None, direction=None):
+    """Rows of one ring as dicts: events, packets, sensor, vibration."""
+    if kind == "events":
+        return DIAG_lEvents(limit, level)
+    if kind == "packets":
+        return DIAG_lPackets(limit, radio, direction)
+    if kind == "sensor":
+        return DIAG_lSensor(limit)
+    if kind == "vibration":
+        return DIAG_lVibration(limit)
+    return []
+
+
+def export_text(kind, limit=200):
+    """Plain text lines, newest first."""
+    rows = DIAG_tQuery(kind, limit)
+    if kind == "events":
+        return "\n".join("%s %s %s %s" % (r["time"], r["level"], r["logger"], r["message"]) for r in rows)
+    return "\n".join(json.dumps(r, sort_keys=True) for r in rows)
+
+
+def export_jsonl(kind, limit=200):
+    return "\n".join(json.dumps(r, sort_keys=True) for r in DIAG_tQuery(kind, limit))
+
+
+CSV_COLUMNS = {
+    "events": ("id", "time", "level", "logger", "message"),
+    "packets": ("id", "time", "radio", "direction", "source", "dest", "portnum", "size", "result", "raw_hex"),
+    "sensor": ("time", "distance_cm", "valid", "status", "level"),
+    "vibration": ("time", "edges", "state"),
+}
+
+
+def export_csv(kind, limit=200):
+    columns = CSV_COLUMNS[kind]
+    rows = DIAG_tQuery(kind, limit)
+    out = [",".join(columns)]
+    for row in rows:
+        out.append(",".join(_csv_value(row.get(column, "")) for column in columns))
+    return "\n".join(out)
+
+
+def _csv_value(value):
+    text = str(value)
+    if any(c in text for c in (",", '"', "\n")):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def export_zip(kinds=("events", "packets", "sensor", "vibration"), limit=200):
+    """One zip with a CSV per kind; returns bytes."""
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for kind in kinds:
+            archive.writestr("%s.csv" % kind, export_csv(kind, limit))
+    return buffer.getvalue()
+
+
+def read_log_file(name, limit=LOG_RING_MAX):
+    """Lines of one rotated log file (the current one is also readable through the ring)."""
+    path = os.path.join(_logs_dir(), name)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        lines = handle.read().splitlines()
+    return lines[-limit:]
+
+
+def redact(text, secrets=None):
+    """Replace every known secret value in ``text`` by a marker (D6). Never returns the value."""
+    for value in secrets or ():
+        if value and str(value) in text:
+            text = text.replace(str(value), "[redacted]")
+    return text
+
+
+def ring_stats():
+    return {name: len(ring) for name, ring in _rings.items()}

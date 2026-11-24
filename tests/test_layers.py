@@ -14,9 +14,10 @@ ALLOWED = {
     "sdc": {"mcd"},
     "sched": {"mcd"},
     "rte": {"ioc", "sdc", "sched"},
-    "app": {"rte"},
+    "app": {"rte", "diag"},
     "sim": {"rte", "sdc"},
-    "web": {"rte", "app", "sim"},
+    "web": {"rte", "app", "sim", "diag"},
+    "diag": set(),
 }
 NO_DJANGO = {"mcd", "ioc", "sdc", "sched", "rte", "app", "sim"}
 
@@ -69,7 +70,7 @@ class LayerRuleTests(unittest.TestCase):
         for path in layer_files("app", skip_tests=False):
             checked += 1
             for module, line in imported_modules(path):
-                ok = module in STDLIB or module in ("rte", "app")
+                ok = module in STDLIB or module in ALLOWED["app"]
                 self.assertTrue(ok, "%s:%d imports %s" % (os.path.relpath(path, ROOT), line, module))
         self.assertGreaterEqual(checked, 6)
 
