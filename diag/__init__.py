@@ -54,6 +54,11 @@ def _next_event_id():
     return _next_id
 
 
+def next_record_id():
+    """Shared id counter for the rings (D2 packets, D3 sensor and vibration)."""
+    return _next_event_id()
+
+
 def _now_iso():
     return datetime.now(timezone.utc).isoformat()
 
@@ -184,7 +189,11 @@ def DIAG_lEvents(limit=LOG_RING_MAX, level=None, logger=None, q=None, since_id=N
 
 # ----------------------------------------------------------------------------- rings
 def _record(name, entry):
+    entry.setdefault("id", next_record_id())
+    entry.setdefault("time", _now_iso())
     _rings[name].append(entry)
+    if len(_rings[name]) > RING_MAX[name]:
+        del _rings[name][:len(_rings[name]) - RING_MAX[name]]
     return entry
 
 

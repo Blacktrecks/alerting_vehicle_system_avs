@@ -15,6 +15,8 @@ from __future__ import annotations
 import threading
 from collections import deque
 
+import diag
+
 from .packets import BadSignatureError, PacketError, ReplayGuard, decode_alert, encode_alert
 
 _MAX_QUEUE = 64
@@ -46,6 +48,10 @@ class AlertLinkMixin:
         """Sign and send an alert. Returns bytes put on the link, 0 on invalid args or no link."""
         with self._alert_lock:
             if not self.is_connected():
+                diag.DIAG_vRecordPacket({"radio": getattr(self, "name", "link"), "direction": "tx",
+                                         "source": "0x%08x" % self._node_id, "dest": "broadcast",
+                                         "portnum": None, "size": 0, "result": "no link", "raw_hex": "",
+                                         "decoded": {"kind": kind, "level": level, "distance_cm": distance_cm}})
                 return 0
             seq = (self._seq + 1) & 0xFF
             try:
@@ -54,8 +60,16 @@ class AlertLinkMixin:
                 return 0
             try:
                 sent = int(self._send_wire(payload))
-            except Exception:
+            except Exception as error:
                 sent = 0
+                result = "error: %s" % error
+            else:
+                result = "ok" if sent > 0 else "not sent"
+            diag.DIAG_vRecordPacket({"radio": getattr(self, "name", "link"), "direction": "tx",
+                                     "source": "0x%08x" % self._node_id, "dest": "broadcast",
+                                     "portnum": None, "size": len(payload), "result": result,
+                                     "raw_hex": payload.hex(), "decoded": {"seq": seq, "kind": kind,
+                                          "level": level, "distance_cm": distance_cm}})
             if sent > 0:
                 self._seq = seq
                 self._stats["tx"] += 1
@@ -88,16 +102,26 @@ class AlertLinkMixin:
         if not events:
             return
         for payload in self._rx_frames(events):
+            entry = {"radio": getattr(self, "name", "link"), "direction": "rx",
+                     "source": ", ".join(sorted({str(e.get("source") or e.get("from")) for e in events})),
+                     "dest": "0x%08x" % self._node_id,
+                     "portnum": events[0].get("portnum") if events else None,
+                     "size": len(payload), "raw_hex": payload.hex()}
             try:
                 alert = decode_alert(payload)
-            except BadSignatureError:
+            except BadSignatureError as error:
                 self._stats["rx_bad_signature"] += 1
-                continue
-            except PacketError:
+                entry["result"] = str(error)
+            except PacketError as error:
                 self._stats["rx_bad_format"] += 1
-                continue
-            if not self._guard.accept(alert["node"], alert["seq"]):
-                self._stats["rx_replay"] += 1
-                continue
-            self._stats["rx_ok"] += 1
-            self._alerts.append(alert)
+                entry["result"] = str(error)
+            else:
+                if not self._guard.accept(alert["node"], alert["seq"]):
+                    self._stats["rx_replay"] += 1
+                    entry["result"] = "replay"
+                else:
+                    self._stats["rx_ok"] += 1
+                    entry["result"] = "ok"
+                    entry["decoded"] = alert
+                    self._alerts.append(alert)
+            diag.DIAG_vRecordPacket(entry)

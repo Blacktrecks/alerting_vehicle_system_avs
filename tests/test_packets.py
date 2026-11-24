@@ -3,7 +3,9 @@ import os
 import tempfile
 import time
 import unittest
+from unittest import mock
 
+import diag
 from mcd import config
 from sdc import (ALERT_LEN, BadSignatureError, FrameDecoder, MeshtasticLink, PacketError, ReplayGuard,
                  RESYNC_AFTER_REJECTS, ZigbeeLink, decode_alert, encode_alert, frame_encode, node_id_from_name, validate_replay)
@@ -326,6 +328,79 @@ class _LinkTests:
         link.reset_alerts()
         self.assertIsNone(link.recv_alert())
         self.assertEqual(link.stats()["tx"], 0)
+
+
+class PacketRingTests(_EnvCase):
+    """D2: every TX and RX goes to the bounded packet ring, with the result of the send or the decode."""
+
+    def setUp(self):
+        super().setUp()
+        diag.DIAG_vReset()
+
+    def test_tx_is_recorded_with_the_send_result(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        link.send_alert(1, 2, 80)
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["radio"], rows[0]["direction"], rows[0]["result"]),
+                         ("mesh-test", "tx", "ok"))
+        self.assertEqual(rows[0]["decoded"]["level"], 2)
+
+    def test_not_connected_is_recorded_as_no_link(self):
+        link = MeshtasticLink(name="mesh-test")                 # send_alert returns 0 before the wire
+        self.assertEqual(link.send_alert(1, 1, 10), 0)
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["direction"], rows[0]["result"]), ("tx", "no link"))
+
+    def test_write_error_is_recorded_with_the_reason(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        with mock.patch.object(link, "_send_wire", side_effect=OSError("device gone")):
+            self.assertEqual(link.send_alert(1, 1, 10), 0)
+        row = diag.DIAG_lPackets()[0]
+        self.assertEqual(row["direction"], "tx")
+        self.assertIn("device gone", row["result"])
+
+    def test_bad_signature_and_replay_are_recorded_with_the_reason(self):
+        link = ZigbeeLink(name="zig-test")
+        link.connect()
+        raw = encode_alert(1, 1, 2, 40, NODE)
+        tampered = bytearray(raw)
+        tampered[-1] ^= 0xFF
+        link.transport.inject_rx(frame_encode(bytes(tampered)))
+        link.recv_alert()
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(rows[0]["direction"], "rx")
+        self.assertIn("signature", rows[0]["result"])
+        link.transport.inject_rx(frame_encode(raw))            # the guard only tracks accepted packets
+        link.recv_alert()
+        self.assertEqual(diag.DIAG_lPackets()[0]["result"], "ok")
+        link.transport.inject_rx(frame_encode(raw))            # the same packet again
+        link.recv_alert()
+        rows = diag.DIAG_lPackets()                           # newest first: [replay, ok, bad signature]
+        self.assertEqual(rows[0]["result"], "replay")
+        self.assertNotIn("decoded", rows[0])                 # nothing was accepted
+        self.assertEqual(rows[2]["result"], "invalid HMAC signature")
+
+    def test_ring_is_bounded_to_500_packets(self):
+        link = ZigbeeLink(name="zig-test")
+        link.connect()
+        for seq in range(1, diag.RING_MAX["packets"] + 30):
+            link.transport.inject_rx(frame_encode(encode_alert(seq & 0xFF, 1, 1, 50, NODE)))
+            link.recv_alert()
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), diag.RING_MAX["packets"])
+        self.assertEqual(diag.ring_stats()["packets"], diag.RING_MAX["packets"])
+
+    def test_ids_and_times_are_filled_by_the_ring(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        link.send_alert(1, 1, 20)
+        row = diag.DIAG_lPackets()[0]
+        self.assertIsInstance(row["id"], int)
+        self.assertTrue(row["time"])
 
 
 class MeshtasticLinkTests(_LinkTests, _EnvCase):
