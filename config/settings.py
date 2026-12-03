@@ -35,7 +35,7 @@ if not SECRET_KEY:
             "or run with DJANGO_DEBUG=1 for local development."
         )
 
-_allowed_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
+_allowed_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver")
 ALLOWED_HOSTS = [host.strip() for host in _allowed_hosts.split(",") if host.strip()]
 
 INSTALLED_APPS = [
