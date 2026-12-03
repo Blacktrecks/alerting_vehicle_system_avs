@@ -72,8 +72,11 @@
   - check: Open a real bundle.zip response with Python zipfile and list its entries; assert each entry has rows.
     - evidence: test `live Client().get('/api/export/bundle.zip/') opened with zipfile: 5 entries, 3 lines each after recording event/packet/s`
 
+## G4 · UI audit clean + commit — active
+*Done when:* Audit at 1280x800, 800x480 and 390x844 reports no element outside its card and no horizontal scroll; full suite green after the edits; commit made.
+
+
 ## Log
-- 2026-12-03 13:54 11 report written
 - 2026-12-03 14:18 task T19 added: Sparkline reads as empty when there is no target (flat top l
 - 2026-12-03 14:21 19 report written
 - 2026-12-03 14:21 T19 evidence: commit 0739258
@@ -88,3 +91,4 @@
 - 2026-12-03 14:24 9 report written
 - 2026-12-03 14:25 goal G3 done
 - 2026-12-03 14:25 goal G2 done
+- 2026-12-03 15:47 goal G4 added: UI audit clean + commit

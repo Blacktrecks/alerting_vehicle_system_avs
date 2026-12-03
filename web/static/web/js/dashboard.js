@@ -54,10 +54,12 @@ function setInd(id, on) {
 }
 
 function drawSparkline() {
-  // No target reads as null: plot them at the bottom so a flat "nothing detected"
+  // No target reads as null: plot them at the baseline so a flat "nothing detected"
   // line is still visible inside the box instead of hugging the top edge.
+  // x spans the box by the points actually held, so a short history is not a stub.
+  const n = Math.max(history.length, 1);
   const points = history.map(function (cm, i) {
-    const x = (i / (HISTORY_POINTS - 1)) * 300;
+    const x = (i / (n - 1)) * 300;
     const y = cm === null ? 56 : 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
     return x.toFixed(1) + "," + y.toFixed(1);
   }).join(" ");
