@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 
+from app import demo
 from app import jobs as JOBS
 from app import node
 from app.names import APP_node_name
@@ -291,6 +292,33 @@ def tests_run(name):
                                       "detail": "job queued in the runtime thread", "data": {}}]}
         return 200, {"results": [immediate]}
     return 200, {"results": [TESTS[name]()]}
+
+
+# ------------------------------------------------------------------------------ demo
+# The demo is a job: the runtime thread advances it one step per tick, so the API only queues it
+# and reports what happened. A request never runs hardware work by itself.
+
+
+def demo_start():
+    if not node.NODE_bIsRunning():
+        return _err(503, "runtime is not running")
+    immediate = node.NODE_bRequestJob("demo")
+    if immediate is None:
+        return 202, {"result": {"name": "demo", "status": "RUNNING",
+                                "detail": "demo queued in the runtime thread", "data": demo.status()}}
+    status = 409 if immediate["status"] == JOBS.REFUSED else 200
+    return status, {"result": immediate}
+
+
+def demo_status():
+    return 200, demo.status()
+
+
+def demo_stop():
+    if not demo.state["running"]:
+        return _err(400, "the demo is not running")
+    result = demo.stop(node.NODE_tRuntime())
+    return 200, {"result": result}
 
 
 # --------------------------------------------------------------------------- devices

@@ -1,50 +1,66 @@
-{% extends 'web/base.html' %}
-{% load static %}
-{% block title %}Dashboard | Proximity and Impact Warning{% endblock %}
+{% extends "web/base.html" %}
+{% block title %}Dashboard — Proximity and Impact Warning{% endblock %}
 {% block content %}
-<section class="grid">
-  <article class="card card-distance">
-    <h2>Distance</h2>
-    <div class="distance"><span id="distance">--</span><small> cm</small></div>
-    <div class="note" id="fault" hidden>SENSOR FAULT: no valid echo</div>
-  </article>
+  <section class="banner card" id="banner" data-state="CLEAR">
+    <svg aria-hidden="true"><use href="#i-alert"/></svg>
+    <span class="word" id="banner-word">CLEAR</span>
+    <span class="num" id="banner-distance">--</span>
+    <span class="small" id="banner-trend"></span>
+  </section>
 
-  <article class="card">
-    <h2>Alert level</h2>
-    <div class="levels" id="levels" aria-label="Alert level">
-      <span data-level="0">0 Clear</span><span data-level="1">1 Caution</span>
-      <span data-level="2">2 Warning</span><span data-level="3">3 Danger</span>
+  <div class="grid">
+    <section class="card card-wide" id="distance-card">
+      <h2>Distance</h2>
+      <p class="distance" id="distance">--<small> cm</small></p>
+      <div class="proximity" id="proximity" aria-label="Proximity scale, 0 to 200 cm">
+        <span class="tick" style="left:15%"><span>30</span></span>
+        <span class="tick" style="left:40%"><span>80</span></span>
+        <span class="tick" style="left:75%"><span>150</span></span>
+        <span class="marker" id="proximity-marker" style="left:0"></span>
+      </div>
+      <svg class="sparkline" id="sparkline" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Last 30 seconds">
+        <polyline id="spark" fill="none" stroke="var(--purple)" stroke-width="1.5" points=""/>
+      </svg>
+      <div class="levels" id="levels">
+        <span data-level="0">CLEAR</span><span data-level="1">CAUTION</span>
+        <span data-level="2">WARNING</span><span data-level="3">DANGER</span>
+      </div>
+    </section>
+
+    <section class="card" id="outputs-card">
+      <h2>Outputs</h2>
+      <div class="indicators">
+        <span class="ind" id="ind-buzzer"><i></i>Buzzer</span>
+        <span class="ind" id="ind-led"><i></i>LED</span>
+        <span class="ind" id="ind-impact"><i></i>Impact latch</span>
+      </div>
+      <p class="small mono" id="counters"></p>
+    </section>
+
+    <section class="card" id="remote-card">
+      <h2>Remote alerts (last 3)</h2>
+      <div id="remote-alerts"><p class="small">None received.</p></div>
+    </section>
+
+    <section class="card" id="log-card">
+      <h2>Recent log lines</h2>
+      <ul class="log" id="last-log"></ul>
+      <p class="toolbar"><a class="btn" href="{% url 'web:logs' %}">Open the Logs tab</a></p>
+    </section>
+  </div>
+
+  <div class="drawer" id="demo-drawer">
+    <h2>Demo</h2>
+    <div class="toolbar">
+      <button type="button" class="btn btn-primary" id="demo-start">Run demo</button>
+      <button type="button" class="btn btn-stop" id="demo-stop">Stop</button>
+      <span class="small mono" id="demo-state">idle</span>
     </div>
-  </article>
-
-  <article class="card">
-    <h2>Outputs</h2>
-    <div class="indicators">
-      <div class="ind" id="ind-buzzer"><i></i>Buzzer</div>
-      <div class="ind" id="ind-led"><i></i>LED</div>
-      <div class="ind ind-impact" id="ind-impact"><i></i>Impact</div>
-    </div>
-  </article>
-
-  <article class="card">
-    <h2>Radios</h2>
-    <div class="radio"><b>LoRa Meshtastic</b> <span class="badge" id="mesh-state">--</span>
-      <span class="badge badge-sim" id="mesh-sim" hidden>SIMULATED</span>
-      <div class="small" id="mesh-stats"></div></div>
-    <div class="radio"><b>Zigbee</b> <span class="badge" id="zigbee-state">--</span>
-      <span class="badge badge-sim" id="zigbee-sim" hidden>SIMULATED</span>
-      <div class="small" id="zigbee-stats"></div></div>
-  </article>
-
-  <article class="card">
-    <h2>Last remote alert</h2>
-    <div id="remote" class="remote">None received</div>
-  </article>
-
-  <article class="card card-wide">
-    <h2>Event log</h2>
-    <ul class="log" id="events"></ul>
-  </article>
-</section>
+    <ol class="log" id="demo-steps"></ol>
+    <p class="small mono" id="demo-summary"></p>
+    <p class="toolbar">
+      <a class="btn" href="/api/export/logs.txt">Download logs.txt</a>
+    </p>
+  </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'web/js/dashboard.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="/static/web/js/dashboard.js"></script>{% endblock %}

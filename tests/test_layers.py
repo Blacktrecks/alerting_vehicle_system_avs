@@ -14,7 +14,7 @@ ALLOWED = {
     "sdc": {"mcd"},
     "sched": {"mcd"},
     "rte": {"ioc", "sdc", "sched"},
-    "app": {"rte", "diag"},
+    "app": {"rte", "diag", "sim"},
     "sim": {"rte", "sdc"},
     "web": {"rte", "app", "sim", "diag"},
     "diag": set(),

@@ -1,42 +1,113 @@
 "use strict";
-function setInd(id, on) { document.getElementById(id).classList.toggle("on", !!on); }
+/* Dashboard tab: banner, big distance, proximity bar, 30 s sparkline, outputs, remote alerts,
+   last log lines, demo drawer. Frontend stays under 120 KB: no chart library, plain SVG. */
 
-function radioLine(link) {
-  const st = link.stats || {};
-  return "TX " + (st.tx || 0) + "  RX " + (st.rx_ok || 0) +
-    "  bad signature " + (st.rx_bad_signature || 0) + "  replay " + (st.rx_replay || 0);
-}
+const HISTORY_POINTS = 60;                 // 30 s at 2 Hz
+const history = [];
+const MAX_CM = 200;
 
-onState(function (s) {
-  document.getElementById("distance").textContent = s.distance_cm === null ? "--" : s.distance_cm;
-  document.getElementById("fault").hidden = !s.sensor_fault;
-  document.querySelectorAll("#levels span").forEach(function (item) {
-    item.classList.toggle("active", Number(item.dataset.level) === s.level);
+function paint(s) {
+  const word = resolveState(s);
+  const banner = document.getElementById("banner");
+  banner.dataset.state = word;
+  document.getElementById("banner-word").textContent = word;
+  const distance = s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm;
+  document.getElementById("banner-distance").textContent = distance + " cm";
+  document.getElementById("banner-trend").textContent = s.trend || "";
+  document.getElementById("distance").innerHTML = distance + '<small> cm</small>';
+
+  const marker = document.getElementById("proximity-marker");
+  const cm = typeof distance === "number" ? distance : MAX_CM;
+  marker.style.left = Math.min(100, (cm / MAX_CM) * 100) + "%";
+
+  history.push(cm);
+  if (history.length > HISTORY_POINTS) history.shift();
+  drawSparkline();
+
+  document.querySelectorAll("#levels span").forEach(function (node) {
+    node.classList.toggle("active", Number(node.dataset.level) === Number(s.level));
   });
+
   setInd("ind-buzzer", s.buzzer);
   setInd("ind-led", s.led);
   setInd("ind-impact", s.impact);
+  document.getElementById("counters").textContent =
+    "levels " + JSON.stringify(s.counters && s.counters.levels) +
+    " · vibration edges " + (s.vibration_edges_total || 0) +
+    " · impacts " + (s.impacts_total || 0);
 
-  [["mesh", s.mesh], ["zigbee", s.zigbee]].forEach(function (pair) {
-    const state = document.getElementById(pair[0] + "-state");
-    // A link that is still connecting must not look offline: the connect is bounded, so the
-    // request path never waits on a dead radio.
-    const label = pair[1].state || (pair[1].connected ? "connected" : "offline");
-    state.textContent = label;
-    state.className = "badge " + (label === "connecting" ? "badge-warn" : (pair[1].connected ? "badge-ok" : "badge-bad"));
-    document.getElementById(pair[0] + "-sim").hidden = !pair[1].simulated;
-    document.getElementById(pair[0] + "-stats").textContent = radioLine(pair[1]);
+  paintRemote(s);
+  paintLog(s);
+  if (word === "CONNECTION LOST") {
+    document.getElementById("banner-trend").textContent =
+      s.lost_age_s !== null && s.lost_age_s !== undefined ? "last good update " + s.lost_age_s + " s ago" : "";
+  }
+}
+
+function setInd(id, on) {
+  const node = document.getElementById(id);
+  node.classList.toggle("on", Boolean(on));
+}
+
+function drawSparkline() {
+  const points = history.map(function (cm, i) {
+    const x = (i / (HISTORY_POINTS - 1)) * 300;
+    const y = 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
+    return x.toFixed(1) + "," + y.toFixed(1);
+  }).join(" ");
+  document.getElementById("spark").setAttribute("points", points);
+}
+
+function paintRemote(s) {
+  const box = document.getElementById("remote-alerts");
+  box.innerHTML = "";
+  const alerts = s.remote_alerts || [];
+  if (!alerts.length) { box.appendChild(el("p", "None received.", "small")); return; }
+  alerts.slice(0, 3).forEach(function (a) {
+    const row = el("div", "", "remote-row" + (a.age_s !== undefined && a.age_s < 30 ? " fresh" : " expired"));
+    row.appendChild(el("span", new Date(a.time * 1000).toLocaleTimeString()));
+    row.appendChild(el("span", "level " + a.level, "num"));
+    row.appendChild(el("span", a.source || "remote", "small"));
+    row.appendChild(el("span", a.age_s === undefined ? "" : a.age_s + " s", "small mono"));
+    box.appendChild(row);
   });
+}
 
-  const remote = document.getElementById("remote");
-  const r = s.last_remote_alert;
-  remote.textContent = r ? ((r.name || ("node " + r.node)) + " via " + r.radio + ": " + (r.kind === 2 ? "impact" : "proximity") +
-    ", level " + r.level + ", " + r.distance_cm + " cm, " + r.age_s + " s ago") : "None received";
-  remote.classList.toggle("alert", s.remote_level > 0);
-
-  const list = document.getElementById("events");
-  list.replaceChildren();
-  s.events.slice().reverse().forEach(function (e) {
-    list.appendChild(el("li", new Date(e.time * 1000).toLocaleTimeString() + "  " + e.text));
+function paintLog(s) {
+  const list = document.getElementById("last-log");
+  list.innerHTML = "";
+  (s.events || []).slice(-3).forEach(function (e) {
+    const li = el("li", new Date(e.time * 1000).toLocaleTimeString() + "  " + e.text);
+    list.appendChild(li);
   });
+}
+
+onState(paint);
+
+/* Demo drawer: five scripted steps, run/stop, last run summary. */
+async function demoStatus() {
+  const result = await api("/api/sim/demo/status/");
+  if (!result.ok) return;
+  const box = document.getElementById("demo-steps");
+  box.innerHTML = "";
+  document.getElementById("demo-state").textContent = result.data.running ? "running" : "idle";
+  (result.data.steps || []).forEach(function (step) {
+    box.appendChild(el("li", step.step + "  " + step.time + "  " + step.result, "mono"));
+  });
+  document.getElementById("demo-summary").textContent = result.data.summary || "";
+}
+
+document.getElementById("demo-start").addEventListener("click", async function () {
+  const result = await api("/api/sim/demo/start/", "POST", {});
+  toast(result.ok ? "Demo started" : (result.data.error || "refused"), !result.ok);
+  demoStatus();
 });
+
+document.getElementById("demo-stop").addEventListener("click", async function () {
+  const result = await api("/api/sim/demo/stop/", "POST", {});
+  toast(result.ok ? "Demo stopped" : (result.data.error || "refused"), !result.ok);
+  demoStatus();
+});
+
+demoStatus();
+setInterval(demoStatus, 2000);

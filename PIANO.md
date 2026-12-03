@@ -1,6 +1,6 @@
 # Plan
 
-## G1 · Prompt 2 diagnostics backend (D1-D8) — active
+## G1 · Prompt 2 diagnostics backend (D1-D8) — done
 *Done when:* Branch fix/prompt2-diagnostics has D1-D8 implemented, one commit per item, full suite green
 
 - [-] **T1** D6: component test history, last 20 per node, in memory, with stale flag
@@ -24,28 +24,51 @@
 - [x] **T7** D6: GET /api/system/ (versions, gpiochip, serial by-id, pins, step stats, redacted env)
   - check: test asserts /api/system/ reports versions, gpiochip label, serial by-id classification, pin table with live level, thread alive, steps and avg/max step time, mode, and that KEY/SECRET/TOKEN/PASSWORD 
     - evidence: commit `192f9e6`
-- [ ] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
+- [x] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
   - check: test asserts each query endpoint and each export works, and that no export contains the HMAC key or the Django secret key (known values, searched as bytes)
     - evidence: commit `9524d0e`
 - [x] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
   - check: test asserts POST and export require DASHBOARD_TOKEN when set (constant-time compare, cookie), and behave as today when it is not; .env.example updated
     - evidence: commit `1020d56`
-- [~] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
+- [x] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
   - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
+    - evidence: commit `d39450e`
+
+## G2 · Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, Logs, System) — active
+*Done when:* Full suite green (446 + new UI tests), frontend under 120 KB total, screenshots at 800x480 / 390x844 / 1280x800 if a browser is available.
+
+- [x] **T11** P3-A Shell and tokens: icon rail with 5 tabs as real routes, top bar mode pill + LoRa/Zigbee chips + heartbeat dot + Stop all
+  - check: Test: each tab route renders; no Romanian words in templates/JS/CSS; frontend total under 120 KB.
+  - note: verified: base.html has the 5 tab routes, mode pill, LoRa/Zigbee chips, heartbeat, Stop all; tests/test_ui.py checks them (9 green)
+- [ ] **T12** P3-B Dashboard tab: state banner, big distance, proximity bar, trend, 30 s sparkline, outputs, remote alerts, last log lines, demo drawer, connection-lost handl
+  - check: Test: state-priority helper picks the highest priority; dashboard renders at 800x480 without scrolling; ids used by tests kept.
+- [ ] **T13** P3-C Radio tab: Messages sub-tab (live table, filters, detail sheet, send test, packets.csv) + Devices sub-tab
+  - check: Test: packets table rows and result badges from /api/packets/; filters and detail sheet; send test POST with confirm.
+- [ ] **T14** P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart + burst test, vibration chart + tap test + buzzer-vibration test, radios, sim inputs, test report
+  - check: Test: pins table from /api/system/, pulse buttons refuse during an active alert, burst and tap test results, tests.json download.
+- [ ] **T15** P3-E Logs tab: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl
+  - check: Test: log rows from /api/logs/ with filters, DEBUG toggle calls the D1 endpoint, downloads work.
+- [ ] **T16** P3-F System tab: mode card with per-subsystem result, system info, export center, access/token notice, reset counters
+  - check: Test: system page renders with MCD_SIMULATE=1, env table shows redacted values, export buttons hit the D7 routes, token form appears when required.
+- [ ] **T17** P3-G Acceptance: full suite green, frontend under 120 KB, screenshots or a clear statement that none were taken
+  - check: Run the full suite; measure frontend size; screenshots at 800x480, 390x844, 1280x800 if a headless browser is installed, otherwise state that the layout was not checked visually.
+- [x] **T18** P3-H Demo backend (gap found): a runtime job with five scripted steps + start/stop/status endpoints for the Dashboard drawer
+  - check: New tests in tests/test_jobs.py: the demo job runs its five steps, an alert aborts it, outputs go off at the end; endpoints answer start/stop/status. Full suite green.
+  - note: verified: demo endpoints in web/api.py + views + urls, tests/test_demo_api.py 4 green; full suite 464 OK
 
 ## Log
-- 2026-12-03 11:36 task T8 added: D7: read-only query endpoints + exports (logs.txt/jsonl, pac
-- 2026-12-03 11:36 task T9 added: D8: optional DASHBOARD_TOKEN for POST and exports
-- 2026-12-03 11:36 task T10 added: Document D1-D8 in docs/architecture.md and docs/testing.md
-- 2026-12-03 11:36 T4 dropped: Silence detection is not in Prompt 2; it belongs to the UI p
-- 2026-12-03 11:36 T5 dropped: The diagnostics export keys are covered by the real D7 task;
-- 2026-12-03 11:36 7 -> doing
-- 2026-12-03 12:03 7 report written
-- 2026-12-03 12:03 T7 evidence: commit 192f9e6
-- 2026-12-03 12:18 8 report written
-- 2026-12-03 12:19 T8 evidence: commit 9524d0e
-- 2026-12-03 12:21 9 report written
-- 2026-12-03 12:21 T9 evidence: commit 1020d56
-- 2026-12-03 12:21 9 -> done
-- 2026-12-03 12:21 10 -> doing
-- 2026-12-03 12:22 7 -> done
+- 2026-12-03 12:25 8 -> done
+- 2026-12-03 12:25 goal G1 done
+- 2026-12-03 12:31 goal G2 added: Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, L
+- 2026-12-03 12:31 task T11 added: P3-A Shell and tokens: icon rail with 5 tabs as real routes,
+- 2026-12-03 12:32 task T12 added: P3-B Dashboard tab: state banner, big distance, proximity ba
+- 2026-12-03 12:32 task T13 added: P3-C Radio tab: Messages sub-tab (live table, filters, detai
+- 2026-12-03 12:32 task T14 added: P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart
+- 2026-12-03 12:32 task T15 added: P3-E Logs tab: live viewer, level/logger/text filters, pause
+- 2026-12-03 12:32 task T16 added: P3-F System tab: mode card with per-subsystem result, system
+- 2026-12-03 12:32 task T17 added: P3-G Acceptance: full suite green, frontend under 120 KB, sc
+- 2026-12-03 12:33 11 -> doing
+- 2026-12-03 12:44 task T18 added: P3-H Demo backend (gap found): a runtime job with five scrip
+- 2026-12-03 13:25 11 -> blocked: stuck after three tries: you repeated the same action (run: 
+- 2026-12-03 13:34 18 -> done: verified: demo endpoints in web/api.py + views + urls, tests
+- 2026-12-03 13:34 11 -> done: verified: base.html has the 5 tab routes, mode pill, LoRa/Zi

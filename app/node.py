@@ -210,6 +210,11 @@ def NODE_bRequestJob(name, params=None):
         return None
 
 
+def NODE_tRuntime():
+    """The runtime instance the background thread advances (needed by the demo stop path)."""
+    return _runtime
+
+
 def NODE_tTestResults():
     """Last result of each test job run by the runtime thread (D5)."""
     with _lock:

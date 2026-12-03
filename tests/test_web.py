@@ -381,8 +381,8 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_templates_and_static_files_exist(self):
         names = [os.path.basename(p) for p in self.files()]
-        for expected in ("base.html", "dashboard.html", "devices.html", "simulation.html", "tests.html",
-                         "app.css", "app.js"):
+        for expected in ("base.html", "dashboard.html", "radio.html", "hardware.html", "logs.html",
+                         "system_page.html", "app.css", "app.js", "state_priority.js"):
             self.assertIn(expected, names)
 
     def test_no_romanian_words_or_diacritics(self):

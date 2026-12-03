@@ -1,0 +1,21 @@
+"use strict";
+/* State priority (Prompt 3, testable): the highest-priority state wins the banner.
+   Pure function, no DOM. Exported for node tests and used by dashboard.js. */
+
+const STATE_PRIORITY = ["CONNECTION LOST", "SENSOR FAULT", "IMPACT", "DANGER", "WARNING", "CAUTION", "NO TARGET", "CLEAR"];
+
+function resolveState(s) {
+  if (!s || s.connection_lost) return "CONNECTION LOST";
+  if (s.sensor_fault) return "SENSOR FAULT";
+  if (s.impact) return "IMPACT";
+  const level = Number(s.level || 0);
+  if (level >= 3) return "DANGER";
+  if (level === 2) return "WARNING";
+  if (level === 1) return "CAUTION";
+  if (s.no_target) return "NO TARGET";
+  return "CLEAR";
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { STATE_PRIORITY, resolveState };
+}

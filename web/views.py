@@ -34,17 +34,37 @@ def page_dashboard(request):
 
 @require_GET
 def page_devices(request):
-    return render(request, "web/devices.html", {"page": "devices"})
+    return render(request, "web/radio.html", {"page": "radio", "subtab": "devices"})
 
 
 @require_GET
 def page_simulation(request):
-    return render(request, "web/simulation.html", {"page": "simulation"})
+    return render(request, "web/hardware.html", {"page": "hardware", "subtab": "sim-inputs"})
 
 
 @require_GET
 def page_tests(request):
-    return render(request, "web/tests.html", {"page": "tests"})
+    return render(request, "web/hardware.html", {"page": "hardware", "subtab": "test-report"})
+
+
+@require_GET
+def page_radio(request):
+    return render(request, "web/radio.html", {"page": "radio", "subtab": request.GET.get("sub", "messages")})
+
+
+@require_GET
+def page_hardware(request):
+    return render(request, "web/hardware.html", {"page": "hardware", "subtab": request.GET.get("sub", "bench")})
+
+
+@require_GET
+def page_logs(request):
+    return render(request, "web/logs.html", {"page": "logs"})
+
+
+@require_GET
+def page_system(request):
+    return render(request, "web/system_page.html", {"page": "system"})
 
 
 # ------------------------------------------------------------------------------ API
@@ -134,6 +154,21 @@ def api_tests_list(request):
 @require_POST
 def api_tests_run(request):
     return _json(api.tests_run(str(_params(request).get("name", "all"))))
+
+
+@require_GET
+def api_demo_status(request):
+    return _json(api.demo_status())
+
+
+@require_POST
+def api_demo_start(request):
+    return _json(api.demo_start())
+
+
+@require_POST
+def api_demo_stop(request):
+    return _json(api.demo_stop())
 
 
 @require_GET

@@ -52,7 +52,7 @@ class JobsTests(unittest.TestCase):
         jobs.RTE_u8GetVibrationState = self._level
 
     def test_every_job_is_registered(self):
-        self.assertEqual(sorted(JOBS), ["buzzer_pulse", "buzzer_vibration", "led_pulse",
+        self.assertEqual(sorted(JOBS), ["buzzer_pulse", "buzzer_vibration", "demo", "led_pulse",
                                         "mesh_loopback", "ultrasonic_burst", "vibration_watch",
                                         "zigbee_loopback"])
 

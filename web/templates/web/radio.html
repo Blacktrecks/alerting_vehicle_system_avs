@@ -1,0 +1,55 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block title %}Radio | Proximity and Impact Warning{% endblock %}
+{% block content %}
+  <div class="subtabs" role="tablist">
+    <button type="button" class="active" data-sub="messages">Messages</button>
+    <a class="btn" href="{% url 'web:devices' %}">Devices</a>
+  </div>
+
+  <section class="grid">
+    <article class="card card-wide" id="messages-card">
+      <h2>Received packets</h2>
+      <div class="toolbar">
+        <label>Radio <select id="filter-radio">
+          <option value="">all</option><option value="mesh">LoRa Meshtastic</option><option value="zigbee">Zigbee</option>
+        </select></label>
+        <label>Direction <select id="filter-direction">
+          <option value="">all</option><option value="RX">RX</option><option value="TX">TX</option>
+        </select></label>
+        <label>Result <select id="filter-result">
+          <option value="">all</option><option value="ok">ok</option>
+          <option value="bad_crc">bad_crc</option><option value="no_key">no_key</option>
+        </select></label>
+        <label>Within <input id="filter-within" type="number" value="300" min="10" max="3600" aria-label="Seconds window"></label>
+        <input id="filter-text" placeholder="Text contains" aria-label="Text filter">
+        <button type="button" class="btn" id="pause">Pause</button>
+        <button type="button" class="btn" id="resume" disabled>Resume</button>
+        <a class="btn" href="/api/export/packets.csv">Download packets.csv</a>
+      </div>
+      <table>
+        <thead><tr><th>Time</th><th>Radio</th><th>From</th><th>Level</th><th>Distance</th><th>Text</th></tr></thead>
+        <tbody id="packets"></tbody>
+      </table>
+    </article>
+
+    <article class="card card-wide" id="send-card">
+      <h2>Send a test message</h2>
+      <div class="toolbar">
+        <input id="test-text" value="TEST-MESH Pi proximity-warning" aria-label="Test text">
+        <button type="button" class="btn btn-primary" id="mesh-test">Send Meshtastic test message</button>
+      </div>
+      <p class="small mono" id="send-result"></p>
+    </article>
+
+    <div class="sheet" id="packet-detail" hidden>
+      <h2>Packet</h2>
+      <p class="small mono" id="packet-detail-body"></p>
+      <p class="toolbar"><button type="button" class="btn" id="packet-close">Close</button></p>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'web/js/radio.js' %}"></script>
+  <script src="{% static 'web/js/devices.js' %}"></script>
+{% endblock %}
