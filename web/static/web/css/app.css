@@ -101,6 +101,7 @@ body.lost .distance, body.lost .num, body.lost .proximity .marker { color: var(-
 .proximity .marker { position: absolute; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: var(--purple);
   box-shadow: 0 0 8px var(--glow); }
 .sparkline { width: 100%; height: 60px; }
+.sparkline polyline { stroke-width: 2; }
 .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .levels span { padding: 10px 4px; text-align: center; border-radius: 8px; background: var(--panel2);
   border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
@@ -176,6 +177,9 @@ input[type="range"] { padding: 0; }
   .rail { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .rail-item .label { display: none; }
   .distance { font-size: 44px; }
+  /* Top bar wraps instead of clipping the chips on a phone-width screen. */
+  .topbar { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .chips { flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

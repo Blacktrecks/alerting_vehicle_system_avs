@@ -15,7 +15,9 @@ function paint(s) {
       (s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm);
   document.body.classList.toggle("lost", !!s.connection_lost);
   document.getElementById("banner-distance").textContent = distance + " cm";
-  document.getElementById("banner-trend").textContent = s.trend || "";
+  const trend = typeof s.trend === "string" ? s.trend
+      : (s.trend && s.trend.state !== undefined ? s.trend.state + " " + s.trend.cm_per_s + " cm/s" : "");
+  document.getElementById("banner-trend").textContent = trend;
   document.getElementById("distance").innerHTML = distance + '<small> cm</small>';
 
   const marker = document.getElementById("proximity-marker");
@@ -34,7 +36,7 @@ function paint(s) {
   setInd("ind-led", s.led);
   setInd("ind-impact", s.impact);
   document.getElementById("counters").textContent =
-    "levels " + JSON.stringify(s.counters && s.counters.levels) +
+    "max level " + ((s.counters && s.counters.max_level !== undefined) ? s.counters.max_level : (s.level || 0)) +
     " · vibration edges " + (s.vibration_edges_total || 0) +
     " · impacts " + (s.impacts_total || 0);
 
