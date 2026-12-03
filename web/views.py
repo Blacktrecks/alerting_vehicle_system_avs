@@ -2,11 +2,12 @@
 
 import json
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from . import api
+from . import exports as exporter
 
 
 def _params(request):
@@ -57,6 +58,36 @@ def api_system(request):
     """GET /api/system/ (D6): versions, GPIO chip, serial by-id, pins, step stats, redacted env."""
     from . import system as sysinfo
     return _json((200, sysinfo.system()))
+
+
+@require_GET
+def api_logs(request):
+    """GET /api/logs/ (D7): filtered log query."""
+    return _json(exporter.logs_query(request.GET.dict()))
+
+
+@require_GET
+def api_packets(request):
+    """GET /api/packets/ (D7): filtered packet query."""
+    return _json(exporter.packets_query(request.GET.dict()))
+
+
+@require_GET
+def api_sensor_history(request):
+    """GET /api/sensors/history/ (D7): the last N seconds of samples."""
+    return _json(exporter.sensor_history(request.GET.dict()))
+
+
+@require_GET
+def api_export(request, kind):
+    """GET /api/export/<kind>/ (D7): logs.txt, logs.jsonl, packets.csv, sensors.csv, tests.json,
+    bundle.zip. Each export carries the time/mode/commit header and no secret value."""
+    status, payload = exporter.export(kind, request.GET.dict())
+    if status != 200:
+        return _json((status, payload))
+    response = HttpResponse(payload["body"], content_type=payload["content_type"])
+    response["Content-Disposition"] = 'attachment; filename="%s"' % payload["filename"]
+    return response
 
 
 @require_POST

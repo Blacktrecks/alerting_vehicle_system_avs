@@ -271,29 +271,83 @@ def DIAG_vReset():
 
 
 # ----------------------------------------------------------------------------- exports (D7)
-def DIAG_tQuery(kind, limit=200, level=None, radio=None, direction=None):
-    """Rows of one ring as dicts: events, packets, sensor, vibration."""
+def DIAG_tQuery(kind, limit=200, level=None, logger=None, q=None, since_id=None,
+               radio=None, direction=None, result=None, within_seconds=None):
+    """Rows of one ring as dicts: events, packets, sensor, vibration (D7 filters).
+
+    Packets accept ``radio``, ``direction`` and ``result`` (ok, bad_crc, no_key); events accept
+    ``level``, ``logger``, ``q`` and ``since_id``; ``within_seconds`` keeps only rows whose recorded
+    time is inside the last N seconds.
+    """
     if kind == "events":
-        return DIAG_lEvents(limit, level)
-    if kind == "packets":
-        return DIAG_lPackets(limit, radio, direction)
-    if kind == "sensor":
-        return DIAG_lSensor(limit)
-    if kind == "vibration":
-        return DIAG_lVibration(limit)
-    return []
+        rows = DIAG_lEvents(limit, level, logger, q, since_id)
+    elif kind == "packets":
+        rows = DIAG_lPackets(limit, radio, direction)
+        if result:
+            rows = [e for e in rows if e.get("result") == result]
+    elif kind == "sensor":
+        rows = DIAG_lSensor(limit)
+    elif kind == "vibration":
+        rows = DIAG_lVibration(limit)
+    else:
+        return []
+    if within_seconds is not None:
+        cutoff = datetime.now(timezone.utc).timestamp() - float(within_seconds)
+        kept = []
+        for row in rows:
+            try:
+                stamp = datetime.fromisoformat(str(row.get("time", "")))
+            except ValueError:
+                continue
+            if stamp.timestamp() >= cutoff:
+                kept.append(row)
+        rows = kept
+    return rows
 
 
-def export_text(kind, limit=200):
-    """Plain text lines, newest first."""
+def git_commit():
+    """Short hash of the running checkout from .git/HEAD, or None (used by every export header)."""
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".git")
+    head = os.path.join(root, "HEAD")
+    try:
+        with open(head, encoding="utf-8") as handle:
+            line = handle.read().strip()
+    except OSError:
+        return None
+    if line.startswith("ref: "):
+        ref = os.path.join(root, *line[5:].split("/"))
+        try:
+            with open(ref, encoding="utf-8") as handle:
+                return handle.read().strip()[:7]
+        except OSError:
+            return None
+    return line[:7]
+
+
+def export_meta(mode="", commit=None):
+    """Header every export carries: the time, the mode and the git commit."""
+    return {"exported": _now_iso(), "mode": mode or "", "commit": commit or git_commit()}
+
+
+def export_text(kind, limit=200, meta=None, secrets=None):
+    """Plain text lines, newest first, with the export header and redaction (D7)."""
     rows = DIAG_tQuery(kind, limit)
+    lines = ["# %s %s %s" % (meta["exported"], meta.get("mode", ""), meta.get("commit") or "-")
+             if meta else "# %s" % _now_iso()]
     if kind == "events":
-        return "\n".join("%s %s %s %s" % (r["time"], r["level"], r["logger"], r["message"]) for r in rows)
-    return "\n".join(json.dumps(r, sort_keys=True) for r in rows)
+        lines.extend("%s %s %s %s" % (r["time"], r["level"], r["logger"], redact(r["message"], secrets))
+                     for r in rows)
+    else:
+        lines.extend(json.dumps(r, sort_keys=True) for r in rows)
+    return "\n".join(lines)
 
 
-def export_jsonl(kind, limit=200):
-    return "\n".join(json.dumps(r, sort_keys=True) for r in DIAG_tQuery(kind, limit))
+def export_jsonl(kind, limit=200, meta=None, secrets=None):
+    lines = [json.dumps(meta, sort_keys=True)] if meta else []
+    for row in DIAG_tQuery(kind, limit):
+        row = {key: redact(str(value), secrets) for key, value in row.items()}
+        lines.append(json.dumps(row, sort_keys=True))
+    return "\n".join(lines)
 
 
 CSV_COLUMNS = {
@@ -304,12 +358,13 @@ CSV_COLUMNS = {
 }
 
 
-def export_csv(kind, limit=200):
+def export_csv(kind, limit=200, meta=None, secrets=None):
     columns = CSV_COLUMNS[kind]
-    rows = DIAG_tQuery(kind, limit)
-    out = [",".join(columns)]
+    rows = DIAG_tQuery(kind, limit, level=(meta or {}).get("level"), result=(meta or {}).get("result"))
+    out = ["# %s %s %s" % (meta["exported"], meta.get("mode", ""), meta.get("commit") or "-")] if meta else []
+    out.append(",".join(columns))
     for row in rows:
-        out.append(",".join(_csv_value(row.get(column, "")) for column in columns))
+        out.append(",".join(_csv_value(redact(str(row.get(column, "")), secrets)) for column in columns))
     return "\n".join(out)
 
 
@@ -320,7 +375,7 @@ def _csv_value(value):
     return text
 
 
-def export_zip(kinds=("events", "packets", "sensor", "vibration"), limit=200):
+def export_zip(kinds=("events", "packets", "sensor", "vibration"), limit=200, meta=None, secrets=None):
     """One zip with a CSV per kind; returns bytes."""
     import io
     import zipfile
@@ -328,7 +383,7 @@ def export_zip(kinds=("events", "packets", "sensor", "vibration"), limit=200):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for kind in kinds:
-            archive.writestr("%s.csv" % kind, export_csv(kind, limit))
+            archive.writestr("%s.csv" % kind, export_csv(kind, limit, meta, secrets))
     return buffer.getvalue()
 
 
@@ -343,9 +398,9 @@ def read_log_file(name, limit=LOG_RING_MAX):
 
 
 def redact(text, secrets=None):
-    """Replace every known secret value in ``text`` by a marker (D6). Never returns the value."""
+    """Replace every known secret value in ``text`` by a marker (D6, D7). Never returns the value."""
     for value in secrets or ():
-        if value and str(value) in text:
+        if value and len(str(value)) >= 4 and str(value) in text:
             text = text.replace(str(value), "[redacted]")
     return text
 

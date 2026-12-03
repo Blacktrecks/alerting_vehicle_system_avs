@@ -5,6 +5,10 @@ from . import views
 urlpatterns = [
     path("state/", views.api_state, name="api_state"),
     path("system/", views.api_system, name="api_system"),
+    path("logs/", views.api_logs, name="api_logs"),
+    path("packets/", views.api_packets, name="api_packets"),
+    path("sensors/history/", views.api_sensor_history, name="api_sensor_history"),
+    path("export/<path:kind>/", views.api_export, name="api_export"),
     path("pulse/<str:output>/", views.api_pulse, name="api_pulse"),
     path("outputs/off/", views.api_outputs_off, name="api_outputs_off"),
     path("distance/read/", views.api_distance_read, name="api_distance_read"),

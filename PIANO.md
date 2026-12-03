@@ -23,6 +23,7 @@
   - note: verified: see the report; commit 28fffea
 - [~] **T7** D6: GET /api/system/ (versions, gpiochip, serial by-id, pins, step stats, redacted env)
   - check: test asserts /api/system/ reports versions, gpiochip label, serial by-id classification, pin table with live level, thread alive, steps and avg/max step time, mode, and that KEY/SECRET/TOKEN/PASSWORD 
+    - evidence: commit `192f9e6`
 - [ ] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
   - check: test asserts each query endpoint and each export works, and that no export contains the HMAC key or the Django secret key (known values, searched as bytes)
 - [ ] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
@@ -31,8 +32,6 @@
   - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
 
 ## Log
-- 2026-12-03 10:54 2 -> done: verified: 13 tests in tests/test_jobs.py green, full suite 4
-- 2026-12-03 10:54 task T6 added: Review the D5 diff against the prompt rules
 - 2026-12-03 10:54 6 -> doing
 - 2026-12-03 11:34 6 report written
 - 2026-12-03 11:35 6 -> done: verified: see the report; commit 28fffea
@@ -46,3 +45,5 @@
 - 2026-12-03 11:36 T4 dropped: Silence detection is not in Prompt 2; it belongs to the UI p
 - 2026-12-03 11:36 T5 dropped: The diagnostics export keys are covered by the real D7 task;
 - 2026-12-03 11:36 7 -> doing
+- 2026-12-03 12:03 7 report written
+- 2026-12-03 12:03 T7 evidence: commit 192f9e6
