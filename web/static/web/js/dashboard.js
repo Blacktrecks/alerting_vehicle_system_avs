@@ -11,7 +11,9 @@ function paint(s) {
   const banner = document.getElementById("banner");
   banner.dataset.state = word;
   document.getElementById("banner-word").textContent = word;
-  const distance = s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm;
+  const distance = s.connection_lost ? "--" :
+      (s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm);
+  document.body.classList.toggle("lost", !!s.connection_lost);
   document.getElementById("banner-distance").textContent = distance + " cm";
   document.getElementById("banner-trend").textContent = s.trend || "";
   document.getElementById("distance").innerHTML = distance + '<small> cm</small>';

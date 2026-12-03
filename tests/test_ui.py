@@ -124,7 +124,21 @@ class PageRenderTests(SimpleTestCase):
     def test_demo_endpoints_are_reachable_through_the_client(self):
         response = self.client.get(reverse("api_demo_status"))
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.json()["running"])
+        body = response.json()
+        self.assertEqual(sorted(body), ["running", "started_at", "steps", "summary"])
+        self.assertFalse(body["running"])
+
+    def test_dashboard_js_uses_the_three_demo_endpoints(self):
+        with open(os.path.join(STATIC, "js", "dashboard.js"), encoding="utf-8") as handle:
+            text = handle.read()
+        for path in ("/api/sim/demo/status/", "/api/sim/demo/start/", "/api/sim/demo/stop/"):
+            self.assertIn(path, text, path)
+
+    def test_demo_drawer_exists_in_the_dashboard_template(self):
+        with open(os.path.join(TEMPLATES, "dashboard.html"), encoding="utf-8") as handle:
+            text = handle.read()
+        for element in ("demo-start", "demo-stop", "demo-steps", "demo-summary", "demo-state"):
+            self.assertIn(element, text, element)
 
 
 if __name__ == "__main__":

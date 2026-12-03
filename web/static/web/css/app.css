@@ -87,6 +87,8 @@ h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: upp
 .banner[data-state="DANGER"], .banner[data-state="IMPACT"] { color: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
 .banner[data-state="NO TARGET"] { color: var(--muted); }
 .banner[data-state="SENSOR FAULT"], .banner[data-state="CONNECTION LOST"] { color: var(--danger); }
+/* Connection lost: the last good values stay on screen but are greyed out. */
+body.lost .distance, body.lost .num, body.lost .proximity .marker { color: var(--muted); opacity: .6; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
 /* ---- dashboard ---- */
