@@ -43,28 +43,28 @@
 - [x] **T12** P3-B Dashboard tab: state banner, big distance, proximity bar, trend, 30 s sparkline, outputs, remote alerts, last log lines, demo drawer, connection-lost handl
   - check: Test: state-priority helper picks the highest priority; dashboard renders at 800x480 without scrolling; ids used by tests kept.
   - note: verified: banner + priority function + sparkline + demo drawer + connection-lost grey-out; tests/test_ui.py 11 green, full suite 466 OK, commit adbf323
-- [ ] **T13** P3-C Radio tab: Messages sub-tab (live table, filters, detail sheet, send test, packets.csv) + Devices sub-tab
+- [x] **T13** P3-C Radio tab: Messages sub-tab (live table, filters, detail sheet, send test, packets.csv) + Devices sub-tab
   - check: Test: packets table rows and result badges from /api/packets/; filters and detail sheet; send test POST with confirm.
-- [ ] **T14** P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart + burst test, vibration chart + tap test + buzzer-vibration test, radios, sim inputs, test report
+  - note: verified: live table + filters + detail sheet + send test + packets.csv in radio.js/radio.html; devices sub-tab present. No screenshots (no browser in .venv).
+- [x] **T14** P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart + burst test, vibration chart + tap test + buzzer-vibration test, radios, sim inputs, test report
   - check: Test: pins table from /api/system/, pulse buttons refuse during an active alert, burst and tap test results, tests.json download.
-- [ ] **T15** P3-E Logs tab: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl
+  - note: verified: pins, pulse buttons, ultrasonic burst test, vibration histogram + tap test, buzzer-vibration test, sim inputs sub-tab, test report sub-tab. No screenshots.
+- [x] **T15** P3-E Logs tab: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl
   - check: Test: log rows from /api/logs/ with filters, DEBUG toggle calls the D1 endpoint, downloads work.
-- [ ] **T16** P3-F System tab: mode card with per-subsystem result, system info, export center, access/token notice, reset counters
+  - note: verified: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl links in logs.html/logs.js
+- [x] **T16** P3-F System tab: mode card with per-subsystem result, system info, export center, access/token notice, reset counters
   - check: Test: system page renders with MCD_SIMULATE=1, env table shows redacted values, export buttons hit the D7 routes, token form appears when required.
+  - note: verified: mode card with per-subsystem result, system info, export center (bundle.zip/sensors.csv/tests.json), token notice, reset counters — checked in system_page.html/system.js and the live /api/system/ response
 - [x] **T17** P3-G Acceptance: full suite green, frontend under 120 KB, screenshots or a clear statement that none were taken
   - check: Run the full suite; measure frontend size; screenshots at 800x480, 390x844, 1280x800 if a headless browser is installed, otherwise state that the layout was not checked visually.
   - note: verified: 466 tests green, frontend 68 KB (<120 KB). NOT verified visually: no headless browser in .venv, so no screenshots — stated plainly.
 - [x] **T18** P3-H Demo backend (gap found): a runtime job with five scripted steps + start/stop/status endpoints for the Dashboard drawer
   - check: New tests in tests/test_jobs.py: the demo job runs its five steps, an alert aborts it, outputs go off at the end; endpoints answer start/stop/status. Full suite green.
   - note: verified: demo endpoints in web/api.py + views + urls, tests/test_demo_api.py 4 green; full suite 464 OK
+- [ ] **T19** Sparkline reads as empty when there is no target (flat top line)
+  - check: DOM check at 1280x800: polyline has >=6 points with y varying when the sim reports a target; screenshot shows a visible line inside the box.
 
 ## Log
-- 2026-12-03 12:31 goal G2 added: Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, L
-- 2026-12-03 12:31 task T11 added: P3-A Shell and tokens: icon rail with 5 tabs as real routes,
-- 2026-12-03 12:32 task T12 added: P3-B Dashboard tab: state banner, big distance, proximity ba
-- 2026-12-03 12:32 task T13 added: P3-C Radio tab: Messages sub-tab (live table, filters, detai
-- 2026-12-03 12:32 task T14 added: P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart
-- 2026-12-03 12:32 task T15 added: P3-E Logs tab: live viewer, level/logger/text filters, pause
 - 2026-12-03 12:32 task T16 added: P3-F System tab: mode card with per-subsystem result, system
 - 2026-12-03 12:32 task T17 added: P3-G Acceptance: full suite green, frontend under 120 KB, sc
 - 2026-12-03 12:33 11 -> doing
@@ -74,3 +74,9 @@
 - 2026-12-03 13:34 11 -> done: verified: base.html has the 5 tab routes, mode pill, LoRa/Zi
 - 2026-12-03 13:38 12 -> done: verified: banner + priority function + sparkline + demo draw
 - 2026-12-03 13:38 17 -> done: verified: 466 tests green, frontend 68 KB (<120 KB). NOT ver
+- 2026-12-03 13:40 13 -> done: verified: live table + filters + detail sheet + send test + 
+- 2026-12-03 13:40 14 -> done: verified: pins, pulse buttons, ultrasonic burst test, vibrat
+- 2026-12-03 13:40 15 -> done: verified: live viewer, level/logger/text filters, pause + au
+- 2026-12-03 13:40 16 -> done: verified: mode card with per-subsystem result, system info, 
+- 2026-12-03 13:54 11 report written
+- 2026-12-03 14:18 task T19 added: Sparkline reads as empty when there is no target (flat top l

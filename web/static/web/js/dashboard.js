@@ -4,7 +4,7 @@
 
 const HISTORY_POINTS = 60;                 // 30 s at 2 Hz
 const history = [];
-const MAX_CM = 200;
+const MAX_CM = 400;                        // mcd/ultrasonic.py US_MAX_CM
 
 function paint(s) {
   const word = resolveState(s);
@@ -21,7 +21,7 @@ function paint(s) {
   document.getElementById("distance").innerHTML = distance + '<small> cm</small>';
 
   const marker = document.getElementById("proximity-marker");
-  const cm = typeof distance === "number" ? distance : MAX_CM;
+  const cm = typeof distance === "number" ? distance : null;
   marker.style.left = Math.min(100, (cm / MAX_CM) * 100) + "%";
 
   history.push(cm);
@@ -54,9 +54,11 @@ function setInd(id, on) {
 }
 
 function drawSparkline() {
+  // No target reads as null: plot them at the bottom so a flat "nothing detected"
+  // line is still visible inside the box instead of hugging the top edge.
   const points = history.map(function (cm, i) {
     const x = (i / (HISTORY_POINTS - 1)) * 300;
-    const y = 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
+    const y = cm === null ? 56 : 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
     return x.toFixed(1) + "," + y.toFixed(1);
   }).join(" ");
   document.getElementById("spark").setAttribute("points", points);
