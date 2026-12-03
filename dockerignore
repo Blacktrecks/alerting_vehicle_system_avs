@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+.env
+data
+logs
+reports
+staticfiles
+*.zip
+*.docx
+docs
+PIANO.md
+AGENTS.md

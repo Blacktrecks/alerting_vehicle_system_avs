@@ -18,6 +18,7 @@ from rte import (RTE_DISTANCE_INVALID, RTE_tLastMeasurement, RTE_tPinLevels,
 
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
+from .jobs import JOBS, advance as JOBS_vAdvance, start as JOBS_tStart
 from .names import APP_node_name
 from .prx import PRX, PRX_vStep
 from .rpt import RPT
@@ -53,6 +54,8 @@ class NodeRuntime:
         self._bucket_edges = 0            # D3 vibration bucket: edges counted in the current second
         self._bucket_started_ms = 0
         self._edges_seen = 0
+        self.jobs = {}                    # D5: job name -> generator advanced by the runtime thread
+        self.job_results = {}             # D5: last result of each test job
 
     def log(self, text, level="INFO"):
         """One event for the dashboard, and the same line as a real log record (D1)."""
@@ -62,6 +65,9 @@ class NodeRuntime:
 
     def step(self, now_ms):
         started = time.monotonic()
+        for name, gen in list(self.jobs.items()):
+            if JOBS_vAdvance(gen, self, now_ms) is not None:
+                self.jobs.pop(name, None)
         old_level = self.level
         self.level = PRX_vStep(self.prx, now_ms)
         self.distance_cm = RTE_u16ReadDistanceCm()
@@ -182,6 +188,32 @@ def NODE_vStop():
 
 def NODE_bIsRunning():
     return _thread is not None and _thread.is_alive()
+
+
+def NODE_bRequestJob(name, params=None):
+    """Ask the runtime thread to run one hardware test job (D5).
+
+    Returns the result dict when the job is refused or finished at once, otherwise None: the job
+    then advances one step per runtime tick and its result appears in ``NODE_tTestResults()``.
+    """
+    if name not in JOBS:
+        return {"name": name, "status": "REFUSED", "detail": "unknown test job", "data": {}}
+    with _lock:
+        # One job at a time: the runtime thread advances a single generator.
+        if _runtime.jobs:
+            return {"name": name, "status": "REFUSED",
+                    "detail": "another test job is running: %s" % sorted(_runtime.jobs)[0], "data": {}}
+        outcome = JOBS_tStart(_runtime, name, params)
+        if isinstance(outcome, dict):
+            return outcome
+        _runtime.jobs[name] = outcome
+        return None
+
+
+def NODE_tTestResults():
+    """Last result of each test job run by the runtime thread (D5)."""
+    with _lock:
+        return dict(_runtime.job_results)
 
 
 def NODE_bRequestPulse(output, duration_ms, now_ms=None):

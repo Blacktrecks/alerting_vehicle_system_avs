@@ -34,10 +34,14 @@
   - check: test asserts ring entries with id, time, radio, direction, source/dest, portnum, size, raw hex, decoded fields, result; text messages recorded
   - note: verified: commit ce7292e; tests/test_packets.py PacketRingTests (6 tests) green, full suite 399 tests OK (11 skipped).
     - evidence: commit `ce7292e`
-- [ ] **T9** D3 sensor history, vibration buckets, step time, pin snapshot _(needs T6)_
+- [x] **T9** D3 sensor history, vibration buckets, step time, pin snapshot _(needs T6)_
   - check: test asserts bounded 10 min history, vibration buckets, slow-step counter, pin snapshot
-- [ ] **T10** D4 runtime mode switch (Sim/HW/Auto) + /api/mode/ _(needs T6)_
+  - note: verified: commit be5b4b8, full suite 401 tests OK (11 skipped).
+    - evidence: commit `be5b4b8`
+- [x] **T10** D4 runtime mode switch (Sim/HW/Auto) + /api/mode/ _(needs T6)_
   - check: test: switch refuses while an alert is active, per-subsystem result, no silent fallback in hardware mode
+  - note: commit f804533; verified: full suite green 412 tests / 11 skipped, tests/test_mode.py 11 tests OK
+    - evidence: commit `f804533`
 - [ ] **T11** D5 hardware test jobs in the runtime thread _(needs T6, T9)_
   - check: test: job queue runs one job at a time, alert aborts it, outputs off after each job; refused in simulation where it only makes sense there
 - [ ] **T12** D6 system info endpoint with redaction _(needs T6, T9)_
@@ -50,18 +54,18 @@
   - check: docs/architecture.md and docs/testing.md sections written; full suite green at the end
 
 ## Log
-- 2026-11-24 14:00 task T13 added: D7 query + export endpoints (txt, jsonl, csv, zip)
-- 2026-11-24 14:01 task T14 added: D8 DASHBOARD_TOKEN access control
-- 2026-11-24 14:01 task T15 added: D9 docs: architecture.md + testing.md (endpoints, mode switc
-- 2026-11-24 14:01 6 -> doing
-- 2026-11-24 14:01 6 report written
-- 2026-11-24 14:02 7 -> doing
-- 2026-11-24 14:34 T6 evidence: commit 0ee5ac0
-- 2026-11-24 14:34 7 report written
-- 2026-11-24 14:35 6 report written
 - 2026-11-24 14:45 8 report written
 - 2026-11-24 14:46 6 -> done
 - 2026-11-24 14:46 T7 evidence: commit 693698c
 - 2026-11-24 14:46 7 -> done
 - 2026-11-24 14:46 T8 evidence: commit ce7292e
 - 2026-11-24 14:46 8 -> done: verified: commit ce7292e; tests/test_packets.py PacketRingTe
+- 2026-11-24 15:18 9 report written
+- 2026-11-24 15:18 T9 evidence: commit be5b4b8
+- 2026-11-24 15:18 9 -> done: verified: commit be5b4b8, full suite 401 tests OK (11 skippe
+- 2026-11-24 15:18 10 -> doing
+- 2026-11-24 15:26 10 -> blocked: stuck after three tries: you repeated the same action (run: 
+- 2026-11-24 15:41 10 -> doing: Design settled from the layer test (app may import only rte/
+- 2026-11-24 17:01 10 report written
+- 2026-11-24 17:01 T10 evidence: commit f804533
+- 2026-11-24 17:01 10 -> done: commit f804533; verified: full suite green 412 tests / 11 sk

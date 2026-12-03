@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 
+from app import jobs as JOBS
 from app import node
 from app.names import APP_node_name
 from rte import (RTE_u8GetMeshStatus, RTE_u8GetZigbeeStatus, RTE_u8ReadAlertLevel,
@@ -268,15 +269,27 @@ TESTS = {"buzzer_led": _t_buzzer_led, "ultrasonic": _t_ultrasonic, "vibration": 
 
 
 def tests_list():
-    return 200, {"tests": list(TESTS)}
+    return 200, {"tests": list(TESTS), "jobs": sorted(JOBS.JOBS)}
 
 
 def tests_run(name):
-    """Run one component test, or all of them with ``name == "all"``."""
+    """Run one component test, or all of them with ``name == "all"``.
+
+    A D5 hardware job is not run inside the request: it is handed to the runtime thread and its
+    result appears later in ``test_results()``. The response says so instead of pretending it ran.
+    """
     if name == "all":
         return 200, {"results": [fn() for fn in TESTS.values()]}
     if name not in TESTS:
-        return _err(404, "unknown test")
+        if name not in JOBS.JOBS:
+            return _err(404, "unknown test")
+        if not node.NODE_bIsRunning():
+            return _err(503, "runtime is not running")
+        immediate = node.NODE_bRequestJob(name)
+        if immediate is None:
+            return 202, {"results": [{"name": name, "status": "RUNNING",
+                                      "detail": "job queued in the runtime thread", "data": {}}]}
+        return 200, {"results": [immediate]}
     return 200, {"results": [TESTS[name]()]}
 
 
