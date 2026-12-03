@@ -26,14 +26,13 @@
     - evidence: commit `192f9e6`
 - [ ] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
   - check: test asserts each query endpoint and each export works, and that no export contains the HMAC key or the Django secret key (known values, searched as bytes)
+    - evidence: commit `9524d0e`
 - [ ] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
   - check: test asserts POST and export require DASHBOARD_TOKEN when set (constant-time compare, cookie), and behave as today when it is not; .env.example updated
 - [ ] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
   - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
 
 ## Log
-- 2026-12-03 10:54 6 -> doing
-- 2026-12-03 11:34 6 report written
 - 2026-12-03 11:35 6 -> done: verified: see the report; commit 28fffea
 - 2026-12-03 11:35 1 -> doing
 - 2026-12-03 11:36 T1 dropped: The prompt has no test-history item: Prompt 2 is D1-D8 (D6 =
@@ -47,3 +46,5 @@
 - 2026-12-03 11:36 7 -> doing
 - 2026-12-03 12:03 7 report written
 - 2026-12-03 12:03 T7 evidence: commit 192f9e6
+- 2026-12-03 12:18 8 report written
+- 2026-12-03 12:19 T8 evidence: commit 9524d0e
