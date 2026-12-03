@@ -8,7 +8,21 @@ Run all three from the project folder with the virtual environment active.
 | --- | --- |
 | `MCD_SIMULATE=1 python -m mcd.test` | Drivers: GPIO, ultrasonic (valid range, timeout, thread safety), edge counter and debounce, USB, timers |
 | `MCD_SIMULATE=1 python -m rte.test` | RTE unit test (lab L5): every RTE function, invalid arguments ignored, loopback of both radios, signals under 8 threads, lifecycle |
-| `MCD_SIMULATE=1 python manage.py test` | Everything above plus `ioc`, `sched`, `tests/test_packets.py`, `tests/test_app.py`, `tests/test_layers.py`, `tests/test_web.py` |
+| `MCD_SIMULATE=1 python manage.py test` | Everything above plus `ioc`, `sched`, `tests/test_packets.py`, `tests/test_app.py`, `tests/test_layers.py`, `tests/test_web.py`, and the Prompt 2 diagnostics tests below |
+
+Diagnostics tests (Prompt 2):
+
+| File | What it proves |
+| --- | --- |
+| `diag/test.py` | log ring keeps the last 2000 records, rotation of `logs/avs.log`, runtime level change, redaction of a secret value |
+| `tests/test_layers.py` | `diag` imports no other layer; `web` may not import `mcd` or `sdc` (the chip facts must go through `rte`) |
+| `tests/test_jobs.py` | one job at a time, an active alert aborts a job, outputs off after every job, pulse cap refused, burst read time |
+| `tests/test_system.py` | the D6 snapshot: versions, GPIO chip, serial by-id, pins, step stats, env redacted (`[redacted]`, never a value) |
+| `tests/test_exports.py` | query filters (level/logger/q/since_id/result/within), export header with time/mode/commit, and that no export — text or inside the zip — contains a known secret |
+| `tests/test_auth.py` | open when `DASHBOARD_TOKEN` is empty; POST and export return 401 without it; wrong token refused; cookie flow; read-only queries stay open; the token value is never returned |
+
+Run them with: `MCD_SIMULATE=1 DJANGO_DEBUG=1 ./.venv/bin/python manage.py test` (446 tests, 4 skipped on a machine
+without lgpio).
 
 Also run `python manage.py check` (needs `DJANGO_DEBUG=1` or a `DJANGO_SECRET_KEY`).
 

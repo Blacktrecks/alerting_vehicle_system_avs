@@ -21,23 +21,19 @@
 - [x] **T6** Review the D5 diff against the prompt rules
   - check: review_diff on the D5 change: generator cannot block, no new DB table, additive API keys only
   - note: verified: see the report; commit 28fffea
-- [~] **T7** D6: GET /api/system/ (versions, gpiochip, serial by-id, pins, step stats, redacted env)
+- [x] **T7** D6: GET /api/system/ (versions, gpiochip, serial by-id, pins, step stats, redacted env)
   - check: test asserts /api/system/ reports versions, gpiochip label, serial by-id classification, pin table with live level, thread alive, steps and avg/max step time, mode, and that KEY/SECRET/TOKEN/PASSWORD 
     - evidence: commit `192f9e6`
 - [ ] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
   - check: test asserts each query endpoint and each export works, and that no export contains the HMAC key or the Django secret key (known values, searched as bytes)
     - evidence: commit `9524d0e`
-- [ ] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
+- [x] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
   - check: test asserts POST and export require DASHBOARD_TOKEN when set (constant-time compare, cookie), and behave as today when it is not; .env.example updated
-- [ ] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
+    - evidence: commit `1020d56`
+- [~] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
   - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
 
 ## Log
-- 2026-12-03 11:35 6 -> done: verified: see the report; commit 28fffea
-- 2026-12-03 11:35 1 -> doing
-- 2026-12-03 11:36 T1 dropped: The prompt has no test-history item: Prompt 2 is D1-D8 (D6 =
-- 2026-12-03 11:36 T3 dropped: Renumbered: D7 is the query and export endpoints, not a stal
-- 2026-12-03 11:36 task T7 added: D6: GET /api/system/ (versions, gpiochip, serial by-id, pins
 - 2026-12-03 11:36 task T8 added: D7: read-only query endpoints + exports (logs.txt/jsonl, pac
 - 2026-12-03 11:36 task T9 added: D8: optional DASHBOARD_TOKEN for POST and exports
 - 2026-12-03 11:36 task T10 added: Document D1-D8 in docs/architecture.md and docs/testing.md
@@ -48,3 +44,8 @@
 - 2026-12-03 12:03 T7 evidence: commit 192f9e6
 - 2026-12-03 12:18 8 report written
 - 2026-12-03 12:19 T8 evidence: commit 9524d0e
+- 2026-12-03 12:21 9 report written
+- 2026-12-03 12:21 T9 evidence: commit 1020d56
+- 2026-12-03 12:21 9 -> done
+- 2026-12-03 12:21 10 -> doing
+- 2026-12-03 12:22 7 -> done

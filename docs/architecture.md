@@ -138,3 +138,11 @@ identically.
   `simulated: true`. Zigbee scripted vehicles work only while the Pi's Zigbee link is simulated.
 - Every simulated part is labelled on the dashboard. No dummy data is shown: before the first measurement the distance is
   empty.
+
+## Diagnostics backend (Prompt 2, D1–D8)
+
+The `diag/` layer keeps bounded in-memory rings plus rotating files under `data/`, and imports no other
+project layer. `web` reaches hardware facts only through `rte`, `app`, `sim` and `diag`: the GPIO chip
+facts come from `RTE_tGpioChip()` (passed from `ioc`), the pin levels from the cached snapshot, the serial
+by-id devices from `sim.devices`. Rings, endpoints, exports, test jobs, mode switch and the optional
+dashboard token are described in [diagnostics.md](diagnostics.md).
