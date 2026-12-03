@@ -34,7 +34,7 @@
   - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
     - evidence: commit `d39450e`
 
-## G2 · Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, Logs, System) — active
+## G2 · Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, Logs, System) — done
 *Done when:* Full suite green (446 + new UI tests), frontend under 120 KB total, screenshots at 800x480 / 390x844 / 1280x800 if a browser is available.
 
 - [x] **T11** P3-A Shell and tokens: icon rail with 5 tabs as real routes, top bar mode pill + LoRa/Zigbee chips + heartbeat dot + Stop all
@@ -61,22 +61,30 @@
 - [x] **T18** P3-H Demo backend (gap found): a runtime job with five scripted steps + start/stop/status endpoints for the Dashboard drawer
   - check: New tests in tests/test_jobs.py: the demo job runs its five steps, an alert aborts it, outputs go off at the end; endpoints answer start/stop/status. Full suite green.
   - note: verified: demo endpoints in web/api.py + views + urls, tests/test_demo_api.py 4 green; full suite 464 OK
-- [ ] **T19** Sparkline reads as empty when there is no target (flat top line)
+- [x] **T19** Sparkline reads as empty when there is no target (flat top line)
   - check: DOM check at 1280x800: polyline has >=6 points with y varying when the sim reports a target; screenshot shows a visible line inside the box.
+    - evidence: commit `0739258`
+
+## G3 · D7 export endpoints — done
+*Done when:* GET /api/export/{logs.jsonl,packets.csv,sensors.csv,tests.json,bundle.zip} answer with real rows; a test asserts no KEY/SECRET/TOKEN/PASSWORD value appears in any export; full suite green.
+
+- [x] **T20** Verify bundle.zip contents from a live response _(needs T8)_
+  - check: Open a real bundle.zip response with Python zipfile and list its entries; assert each entry has rows.
+    - evidence: test `live Client().get('/api/export/bundle.zip/') opened with zipfile: 5 entries, 3 lines each after recording event/packet/s`
 
 ## Log
-- 2026-12-03 12:32 task T16 added: P3-F System tab: mode card with per-subsystem result, system
-- 2026-12-03 12:32 task T17 added: P3-G Acceptance: full suite green, frontend under 120 KB, sc
-- 2026-12-03 12:33 11 -> doing
-- 2026-12-03 12:44 task T18 added: P3-H Demo backend (gap found): a runtime job with five scrip
-- 2026-12-03 13:25 11 -> blocked: stuck after three tries: you repeated the same action (run: 
-- 2026-12-03 13:34 18 -> done: verified: demo endpoints in web/api.py + views + urls, tests
-- 2026-12-03 13:34 11 -> done: verified: base.html has the 5 tab routes, mode pill, LoRa/Zi
-- 2026-12-03 13:38 12 -> done: verified: banner + priority function + sparkline + demo draw
-- 2026-12-03 13:38 17 -> done: verified: 466 tests green, frontend 68 KB (<120 KB). NOT ver
-- 2026-12-03 13:40 13 -> done: verified: live table + filters + detail sheet + send test + 
-- 2026-12-03 13:40 14 -> done: verified: pins, pulse buttons, ultrasonic burst test, vibrat
-- 2026-12-03 13:40 15 -> done: verified: live viewer, level/logger/text filters, pause + au
-- 2026-12-03 13:40 16 -> done: verified: mode card with per-subsystem result, system info, 
 - 2026-12-03 13:54 11 report written
 - 2026-12-03 14:18 task T19 added: Sparkline reads as empty when there is no target (flat top l
+- 2026-12-03 14:21 19 report written
+- 2026-12-03 14:21 T19 evidence: commit 0739258
+- 2026-12-03 14:22 19 -> done
+- 2026-12-03 14:22 8 report written
+- 2026-12-03 14:22 goal G3 added: D7 export endpoints
+- 2026-12-03 14:23 8 report written
+- 2026-12-03 14:23 task T20 added: Verify bundle.zip contents from a live response
+- 2026-12-03 14:23 20 report written
+- 2026-12-03 14:23 T20 evidence: test live Client().get('/api/export/bundle.zi
+- 2026-12-03 14:23 20 -> done
+- 2026-12-03 14:24 9 report written
+- 2026-12-03 14:25 goal G3 done
+- 2026-12-03 14:25 goal G2 done

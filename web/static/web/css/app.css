@@ -46,7 +46,7 @@ body {
 .topbar { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
   border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { font-weight: 700; letter-spacing: .04em; color: var(--purple); }
-.mode-pill { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.mode-pill { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .mode-pill button { min-height: 32px; padding: 4px 12px; border: 0; background: transparent; color: var(--muted);
   font: inherit; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
 .mode-pill button.active { color: var(--text); background: var(--panel2); border: 1px solid var(--purple); }
@@ -72,7 +72,7 @@ body {
   border-left: 1px solid var(--purple); border-top: 1px solid var(--purple); opacity: .6; }
 .card-wide { grid-column: 1 / -1; }
 h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--purple); }
-.small { color: var(--muted); font-size: 12px; }
+.small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ---- state banner ---- */
@@ -121,10 +121,12 @@ body.lost .distance, body.lost .num, body.lost .proximity .marker { color: var(-
 .remote-row.expired { opacity: .5; }
 
 /* ---- tables, logs ---- */
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
-td.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Long mono values (paths, commit hashes) must not push the table past its card. */
+.table-wrap { display: block; overflow-x: auto; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
 .dot.on { background: var(--green); }
 .dot.high { background: var(--purple); }
@@ -142,7 +144,7 @@ td.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .btn:disabled { color: var(--muted); cursor: not-allowed; opacity: .6; }
 .btn-stop { border-color: #6b2029; color: var(--danger); font-weight: 700; }
 .btn-primary { border-color: var(--purple); background: #2a1b45; color: #fff; font-weight: 700; }
-input, select { min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+input, select { min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; width: 100%;
   background: var(--panel2); color: var(--text); font: inherit; }
 input[type="range"] { padding: 0; }
 .subtabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -180,6 +182,14 @@ input[type="range"] { padding: 0; }
   /* Top bar wraps instead of clipping the chips on a phone-width screen. */
   .topbar { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .chips { flex-basis: 100%; }
+  /* Rail labels show on phones too: an icon-only rail is unreadable here. */
+  .rail-item .label { display: block; font-size: 12px; }
+  .rail { flex-wrap: wrap; }
+  /* Five labels do not fit a 390 px rail: they wrap to a second row, inside the border. */
+  .rail-item { flex: 0 0 auto; white-space: nowrap; }
+  input, select { max-width: 100%; }
+  /* Cards must not grow past the screen: long mono values wrap inside them. */
+  .card, .grid > * { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
