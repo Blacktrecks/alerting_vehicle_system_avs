@@ -119,6 +119,27 @@ class JobsTests(unittest.TestCase):
         self.assertEqual(result["data"]["min_cm"], 40)
         self.assertEqual(result["data"]["max_cm"], 75)
         self.assertIn(result["status"], ("PASS", "FAIL"))
+        self.assertEqual(len(result["data"]["read_ms"]), 10)
+        self.assertEqual(result["data"]["read_time_ms"], 900)   # one step per read, 100 ms apart
+
+    def test_a_pulse_never_exceeds_two_seconds(self):
+        jobs.SIM_bSensorsSimulated = lambda: False
+        runtime = FakeRuntime()
+        outcome = jobs.start(runtime, "buzzer_pulse", {"duration_ms": 5000})
+        self.assertEqual(outcome["status"], "REFUSED")          # over the cap: refused, not clamped
+        self.assertFalse(runtime.pulses)                        # nothing was driven
+        gen = jobs.start(runtime, "buzzer_pulse", {"duration_ms": 1500})
+        self.assertTrue(hasattr(gen, "send"))                   # still running: the thread advances it
+        self.assertLessEqual(runtime.pulses["buzzer"], 1500)
+        outcome = None
+        for step in range(20):                                  # one read per step, until the pulse expires
+            now = 100 * (step + 2)
+            if runtime.pulses:                                  # the fake applies the pulse rule
+                runtime.buzzer = 1 if now <= runtime.pulses.get("buzzer", 0) else 0
+            outcome = jobs.advance(gen, runtime, now)
+            if outcome is not None:
+                break
+        self.assertEqual(outcome["status"], "PASS")
 
     def test_vibration_watch_counts_edges_per_second(self):
         jobs.SIM_bSensorsSimulated = lambda: False

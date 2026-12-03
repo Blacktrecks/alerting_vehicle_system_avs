@@ -181,12 +181,17 @@ def ultrasonic_burst(runtime, params):
 
     values = []
     statuses = []
+    read_ms = []
+    started = None
     for _ in range(MAX_STEPS):
-        yield
+        now = yield
         if runtime.alr.active:
             return _abort(runtime, name, {"reads": len(values)})
+        if started is None:
+            started = now
         values.append(RTE_u16ReadDistanceCm())
         statuses.append(RTE_u8GetDistanceReadStatus())
+        read_ms.append(now - started)
         if len(values) >= count:
             break
 
@@ -203,6 +208,8 @@ def ultrasonic_burst(runtime, params):
         "max_cm": max(valid) if valid else None,
         "mean_cm": round(statistics.fmean(valid), 1) if valid else None,
         "stdev_cm": round(statistics.pstdev(valid), 1) if len(valid) > 1 else 0.0,
+        "read_ms": read_ms,
+        "read_time_ms": read_ms[-1] if read_ms else 0,
     }
     status = PASS if valid and data["stdev_cm"] <= 3.0 else FAIL
     detail = "%d valid reads, stdev %.1f cm" % (len(valid), data["stdev_cm"]) if valid else "no valid read"
