@@ -289,6 +289,16 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoR
 | Return value | Type: t (dict). `{"mode", "source", "subsystems": {name: {"state", "reason"}}}` |
 | Reentrant | Yes |
 
+### `RTE_tGpioChip`
+
+| | |
+|---|---|
+| Name | `RTE_tGpioChip` |
+| Description | GPIO chip facts for the system snapshot (D6): chips found under `/dev`, the one in use, its label, and whether hardware is available with the reason. Passed through from IOC because `web` may not import the MCD layer. |
+| Parameters | none |
+| Return value | Type: t (dict). `{"found", "in_use", "label", "available", "reason"}` |
+| Reentrant | Yes |
+
 ## Signals (virtual functional bus)
 
 ### `RTE_vWriteDistanceCm`

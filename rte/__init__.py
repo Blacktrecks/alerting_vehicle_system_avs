@@ -21,7 +21,7 @@ import socket
 import threading
 
 from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
-                 IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
+                 IOC_tGpioChip, IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
                  IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
                  IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
                  IOC_vDeinit, IOC_vInit, IOC_vSetMode, IOC_vSetOutputPort)
@@ -114,6 +114,11 @@ def _link_mode_state(link):
     if info.get("connected") or info.get("state") == "connected":
         return {"state": "real", "reason": "device on %s" % (info.get("port") or info.get("host"))}
     return {"state": "offline", "reason": error or "no device found"}
+
+
+def RTE_tGpioChip():
+    """GPIO chip facts for /api/system/ (D6); web may not import ioc or mcd."""
+    return IOC_tGpioChip()
 
 
 def RTE_tModeState():

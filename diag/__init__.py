@@ -41,7 +41,7 @@ def data_dir():
     return os.environ.get("AVS_DATA_DIR", DATA_DIR)
 
 _rings = {name: collections.deque(maxlen=RING_MAX[name]) for name in RING_MAX}
-_step_time = {"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0}
+_step_time = {"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0, "steps": 0, "total_ms": 0.0}
 _SLOW_STEP_MS = 100.0            # D3: a step slower than its nominal 100 ms is a slow step
 _pins = {}                       # cached pin snapshot (D3), refreshed by the runtime thread
 
@@ -249,6 +249,8 @@ def DIAG_vRecordStepTime(duration_ms):
     """Duration of one runtime step; a step slower than SLOW_STEP_MS is counted (D3)."""
     _step_time["last_ms"] = round(duration_ms, 1)
     _step_time["max_ms"] = max(_step_time["max_ms"], _step_time["last_ms"])
+    _step_time["steps"] += 1
+    _step_time["total_ms"] = round(_step_time["total_ms"] + duration_ms, 1)
     if duration_ms > _SLOW_STEP_MS:
         _step_time["slow_steps"] += 1
     return _step_time
@@ -264,7 +266,7 @@ def DIAG_vReset():
     for ring in _rings.values():
         ring.clear()
     _next_id = 0
-    _step_time.update({"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0})
+    _step_time.update({"last_ms": 0.0, "max_ms": 0.0, "slow_steps": 0, "steps": 0, "total_ms": 0.0})
     _pins.clear()
 
 

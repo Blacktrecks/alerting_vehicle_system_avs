@@ -52,6 +52,13 @@ def api_state(request):
     return _json((200, api.state()))
 
 
+@require_GET
+def api_system(request):
+    """GET /api/system/ (D6): versions, GPIO chip, serial by-id, pins, step stats, redacted env."""
+    from . import system as sysinfo
+    return _json((200, sysinfo.system()))
+
+
 @require_POST
 def api_pulse(request, output):
     return _json(api.pulse(output, _params(request).get("duration_ms")))

@@ -99,6 +99,17 @@ def IOC_tLastMeasurement():
     return ultrasonic.US_tLastMeasurement()
 
 
+def IOC_tGpioChip():
+    """GPIO chip facts for /api/system/ (D6): chips under /dev, the one in use, its label."""
+    import glob
+    found = [int(name[8:]) for name in sorted(glob.glob("/dev/gpiochip*"))
+             if name.startswith("gpiochip") and name[8:].isdigit()]
+    chip = pcs._resolve_gpiochip()
+    return {"found": found, "in_use": chip,
+            "label": pcs._read_chip_label(chip) if chip is not None else None,
+            "available": pcs.hw_available(), "reason": pcs.hw_reason()}
+
+
 def IOC_tPinLevels():
     """Level of every GPIO pin in config.PIN_TABLE (the diagnostics pin snapshot, D3); non-GPIO
     rows are skipped."""
