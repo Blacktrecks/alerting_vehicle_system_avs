@@ -25,6 +25,14 @@ if (subFromUrl && ["bench", "sim-inputs", "test-report"].includes(subFromUrl)) {
   showSub(subFromUrl);
 } else if (window.PAGE_CONTEXT && window.PAGE_CONTEXT.subtab) {
   showSub(window.PAGE_CONTEXT.subtab);
+} else {
+  // Check the current path: /simulation/ and /tests/ render hardware.html with a subtab context.
+  const path = window.location.pathname;
+  if (path === "/simulation/") {
+    showSub("sim-inputs");
+  } else if (path === "/tests/") {
+    showSub("test-report");
+  }
 }
 
 async function loadPins() {
