@@ -76,11 +76,20 @@ with sync_playwright() as p:
     time.sleep(1.5)
     take_screenshots(page, "dashboard_danger")
 
-    # State 3: offline (stop the server)
+    # State 3: offline (stop the server) — acceptance: within 3 s the page shows NO DATA
     server.shutdown()
-    time.sleep(0.5)
-    page.wait_for_timeout(2500)  # wait for stale banner
+    server.server_close()
+    time.sleep(0.3)
+    page.wait_for_timeout(2800)  # poll fails, 2 s stale threshold, banner must be up by 3 s
     take_screenshots(page, "dashboard_offline")
+
+    # State 4: recovery (restart the server) — acceptance: the page recovers by itself
+    server = make_server("127.0.0.1", 8765, app, handler_class=QuietHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    time.sleep(0.5)  # let the server bind
+    page.wait_for_timeout(4500)  # back-off poll (up to 4 s) + "Reconnected" for 3 s
+    take_screenshots(page, "dashboard_recovered")
 
     browser.close()
 

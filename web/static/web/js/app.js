@@ -166,6 +166,7 @@ async function poll() {
       setBanner("loading", "Connecting\u2026");
     }
 
+    /* Keep polling even when hidden so recovery is detected quickly. */
     const backoff = Math.min(POLL_MS * Math.pow(2, consecutiveFailures), BACKOFF_MAX_MS);
     schedulePoll(backoff);
   }
