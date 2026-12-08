@@ -65,33 +65,31 @@
     <article class="card card-wide">
       <h2>Simulated inputs</h2>
       <div class="toolbar">
-        <input id="dist-slider" type="range" min="0" max="1000" value="300" aria-label="Simulated distance">
-        <span class="num mono" id="dist-value">300</span>
-        <button type="button" class="btn btn-primary" id="dist-set">Set distance</button>
+        <input id="dist-slider" type="range" min="0" max="400" value="300" aria-label="Simulated distance in cm">
+        <output id="dist-out">300 cm</output>
+      </div>
+      <div class="toolbar" id="preset-buttons">
+        <!-- Preset buttons built from thresholds_cm API values. -->
       </div>
       <div class="toolbar">
-        <input id="vib-count" type="number" value="4" min="1" max="20" aria-label="Vibration edges">
-        <button type="button" class="btn btn-primary" id="vib-set">Inject vibration edges</button>
+        <input id="vib-slider" type="range" min="1" max="10" value="4" aria-label="Number of edges">
+        <output id="vib-out">4 edges</output>
       </div>
-      <div class="toolbar">
-        <input id="alert-level" type="number" value="3" min="0" max="4" aria-label="Remote alert level">
-        <button type="button" class="btn btn-primary" id="alert-send">Send remote alert</button>
-      </div>
-      <p class="small" id="sim-result"></p>
+      <button type="button" class="btn" id="vib-inject">Inject edges</button>
+      <p class="small">Three or more edges within 300 ms are an impact.</p>
     </article>
   </section>
 
   <section class="grid" id="sub-test-report" hidden>
     <article class="card card-wide">
       <h2>Test report</h2>
+      <p class="warning" id="buzzer-warning" hidden>This sounds the buzzer.</p>
       <div class="toolbar">
         <button type="button" class="btn btn-primary" id="run-all">Run all tests</button>
         <a class="btn" href="/api/export/tests.json">Download tests.json</a>
       </div>
-      <table>
-        <thead><tr><th>Test</th><th>Status</th><th>Detail</th></tr></thead>
-        <tbody id="test-rows"></tbody>
-      </table>
+      <div id="tests" class="rows"></div>
+      <p id="summary" class="small" hidden></p>
     </article>
   </section>
 {% endblock %}
