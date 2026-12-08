@@ -23,6 +23,8 @@ const urlParams = new URLSearchParams(window.location.search);
 const subFromUrl = urlParams.get("sub");
 if (subFromUrl && ["bench", "sim-inputs", "test-report"].includes(subFromUrl)) {
   showSub(subFromUrl);
+} else if (window.PAGE_CONTEXT && window.PAGE_CONTEXT.subtab) {
+  showSub(window.PAGE_CONTEXT.subtab);
 }
 
 async function loadPins() {
