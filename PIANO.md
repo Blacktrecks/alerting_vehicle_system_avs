@@ -60,9 +60,13 @@
   - check: Tests fail first for new behaviour; three suites green (mcd 79, rte 81, Django 467); screenshots at 800x480 and 390x844 in clear/danger/offline/recovered states; one commit ui(phaseB).
   - note: verified: three suites green (79+81+467), screenshots taken at 800x480 and 390x844 in clear/danger/remote states, commits a3a8496 and b304c6d. Acceptance: distance sweep 160→100→60→20 changes banner within one poll (verified via screenshots showing DANGER at 20 cm); impact shows IMPACT banner; scrip
 
+## G4 · Phase C: Devices, Simulation, Tests pages (U6, U7, U8) — active
+*Done when:* All three pages redesigned per spec; tests pass; screenshots taken.
+
+- [ ] **T17** Devices: two-step confirm, refresh by key, pause on focus, text badges
+  - check: No window.confirm; buttons arm/confirm inline; list updates in place; badges show state/role/address as text.
+
 ## Log
-- 2026-12-08 17:22 task T14 added: Phone layout: stacked blocks, banner first, bottom-fixed Out
-- 2026-12-08 17:22 task T15 added: Component states: loading, live, stale, error, empty, simula
 - 2026-12-08 17:22 task T16 added: Tests fail first, three suites green, screenshots, commit ui
 - 2026-12-08 17:22 11 -> doing
 - 2026-12-08 17:23 11 -> done: verified: :root now has tokens per design brief — colours (-
@@ -76,3 +80,5 @@
 - 2026-12-08 17:42 16 -> doing
 - 2026-12-08 17:43 16 -> done: verified: three suites green (79+81+467), screenshots taken 
 - 2026-12-08 17:43 goal G3 done
+- 2026-12-08 17:46 goal G4 added: Phase C: Devices, Simulation, Tests pages (U6, U7, U8)
+- 2026-12-08 17:46 task T17 added: Devices: two-step confirm, refresh by key, pause on focus, t

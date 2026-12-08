@@ -31,8 +31,12 @@ function twoStepAction(id, name, button) {
 
 function deviceRow(d) {
   const row = el("div", undefined, "row");
-  row.append(el("b", d.label || d.id), el("span", d.state || "", "badge"),
-    el("span", (d.role || "") + "  " + (d.address || d.port || ""), "small"));
+  row.dataset.key = d.id; // For refresh by key.
+  row.append(el("b", d.label || d.id));
+  // Text badges: state, role, address (not colour only).
+  row.append(el("span", d.state || "unknown", "badge" + (d.connected ? " badge-ok" : "")));
+  if (d.role) { row.append(el("span", d.role, "badge")); }
+  if (d.address || d.port) { row.append(el("span", d.address || d.port, "badge")); }
   if (d.in_use_by_pi) {
     row.append(el("span", "used by the Pi's own radio", "badge badge-warn"));
     return row;
@@ -53,7 +57,19 @@ function deviceRow(d) {
   return row;
 }
 
+/* Pause refresh while a row button has focus or was pressed in the last 2 s.
+   This prevents the list from refreshing while the user is interacting with it. */
+let lastInteraction = 0;
+document.addEventListener("focusin", function (e) {
+  if (e.target.closest && e.target.closest("#devices .btn")) { lastInteraction = Date.now(); }
+});
+document.addEventListener("click", function (e) {
+  if (e.target.closest && e.target.closest("#devices .btn")) { lastInteraction = Date.now(); }
+}, true);
+
 async function load() {
+  // Pause refresh if user interacted with a device button in the last 2 s.
+  if (Date.now() - lastInteraction < 2000) { return; }
   const r = await api("/api/devices/");
   if (!r.ok) { return; }
   const radios = document.getElementById("radios");
@@ -65,10 +81,32 @@ async function load() {
   r.data.vehicles.forEach(function (v) {
     vehicles.appendChild(linkRow(v.name + " " + v.board, v, (v.node_name || ("node " + v.node_id))));
   });
+  // Refresh devices list by key: update changed rows in place, not replaceChildren.
   const list = document.getElementById("devices");
-  list.replaceChildren();
-  if (!r.data.devices.length) { list.appendChild(el("div", "No saved devices. Plug a board in and press Scan USB.", "small")); }
-  r.data.devices.forEach(function (d) { list.appendChild(deviceRow(d)); });
+  const existing = new Map();
+  Array.from(list.children).forEach(function (row) {
+    if (row.dataset.key) { existing.set(row.dataset.key, row); }
+  });
+  const seen = new Set();
+  r.data.devices.forEach(function (d) {
+    seen.add(d.id);
+    let row = existing.get(d.id);
+    if (!row) {
+      row = deviceRow(d);
+      list.appendChild(row);
+    } else {
+      // Update in place: replace children but keep the row element.
+      const newRow = deviceRow(d);
+      row.replaceWith(newRow);
+    }
+  });
+  // Remove rows that no longer exist.
+  existing.forEach(function (row, key) {
+    if (!seen.has(key)) { row.remove(); }
+  });
+  if (!r.data.devices.length) {
+    list.replaceChildren(el("div", "No saved devices. Plug a board in and press Scan USB.", "small"));
+  }
   const log = document.getElementById("device-log");
   log.replaceChildren();
   r.data.log.slice().reverse().forEach(function (e) {
