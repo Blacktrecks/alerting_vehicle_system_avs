@@ -3,13 +3,13 @@
 Read this file first. Keep changes small. If a rule here conflicts with a request, stop and ask.
 
 ## 1. Purpose and scope
-University project, course "Proiectarea sistemelor incorporate" (labs L1-L5). A vehicle node on a Raspberry Pi
+University project, course "Proiectarea sistemelor incorporate" (labs L1-L6). A vehicle node on a Raspberry Pi
 measures distance (ultrasonic), detects impacts (vibration), warns with a buzzer and an LED, and shares signed alerts
 over Zigbee (short range) and LoRa Meshtastic (long range). **Warning only: never control brakes or engine.**
 
-**Current graded deliverable: L5 RTE.** It consists of `rte/__init__.py`, `rte/test.py` (the lab's `unit.c`) and
-`docs/rte_api.md`. Anything else is supporting code. Do not add features outside the open-work list (section 9). L5 baseline is DONE and must
-stay green: the 26 RTE functions, their tables and `rte/test.py` change only as section 9 says.
+**Current graded deliverable: L6 application layer.** It consists of `app/prx.py`, `app/imp.py`, `app/alr.py`,
+`app/rpt.py`, `app/node.py`, their state machines, and the tests in `tests/test_state_machines.py`. L5 (RTE) is DONE
+and must stay green: the 26 RTE functions, their tables and `rte/test.py` change only as section 9 says.
 
 Core (must stay small and clean): `mcd`, `ioc`, `sched`, `rte`, `app`, `sdc` links and packets.
 Optional (frozen, fix bugs only): `sim`, `sdc/registry.py`, kiosk scripts.

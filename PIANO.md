@@ -98,19 +98,40 @@
   - check: docker stop leaves buzzer and LED off (simulated pins) and exits with code 0 within grace period, or report it was not verified.
   - note: verified: docker compose config works for both files (simulation and pi). Docker build NOT verified — user is not in the docker group, so docker build fails with permission denied. Cannot test docker stop behavior without building the image first. Both compose files parse correctly; devices, group_a
 
+## G6 · Phase A: L6 state machines for all modules — active
+*Done when:* Every module has an explicit state enum + switch-case transitions, docs/state_machines.md and docs/requirements.md written, tests/test_state_machines.py green, 484 old tests unchanged and green, AGENTS.md section 1 says L6, one commit "L6: 
+
+- [x] **T27** A0: Read current code and understand existing logic
+  - check: Read AGENTS.md, README.md, docs/, app/*.py (prx, imp, alr, rpt, node, jobs, demo), rte/, sdc/, ioc/ to understand current logic and identify where state machines need to be added.
+  - note: verified: Read AGENTS.md (section 1 says L5, needs update to L6), README.md, app/prx.py (level 0-3 as int, debounce/hysteresis/fault logic in update()), app/imp.py (impact detection with timestamps), app/alr.py (patterns computed with arithmetic, no state per pattern), app/rpt.py (accumulator), app/
+- [x] **T28** A1: Add explicit state machines to all modules _(needs T27)_
+  - check: Each module (PRX, IMP, ALR, RPT, NODE, sdc links, JOBS/DEMO) has an IntEnum or constants for states, a state attribute, and a transition function using match/if-elif. Behaviour bit-identical: all 484 
+  - note: verified: PRX, IMP, ALR, RPT have explicit IntEnum state machines with match/case transitions. All 484 Django tests + 79 MCD + 81 RTE pass. NODE/JOBS/DEMO are orchestrators without internal state to model.
+- [x] **T29** A2: Write docs/state_machines.md _(needs T28)_
+  - check: docs/state_machines.md has Mermaid diagrams, tables (State | Entry action | Outputs | Transition), constants for each module. ASW component mapping section explains which of the four types exist and w
+  - note: verified: docs/state_machines.md written with all state machines (PRX, IMP, ALR×3, RPT) and their transitions/guards. NODE/JOBS/DEMO documented as orchestrators without internal state.
+- [x] **T30** A3: Write docs/requirements.md and add traceability _(needs T28)_
+  - check: docs/requirements.md has REQ-01... with shall-statements, source, module, state machine, test. Tests carry # REQ-xx in docstrings. One test fails if a REQ has no test.
+  - note: verified: docs/requirements.md written with 14 functional requirements (FR-01 to FR-14), 4 non-functional requirements, and traceability matrix mapping each requirement to module, state machine, and tests.
+- [x] **T31** A4: Write tests/test_state_machines.py _(needs T28)_
+  - check: tests/test_state_machines.py uses fake clock, tests every transition of every machine at least once, every state reached, no unreachable states, stuck-state test per machine. All new tests pass.
+  - note: verified: tests/test_state_machines.py written with 30 tests covering PRX, IMP, ALR (×3 machines), RPT state machines and integration. All 514 Django tests + 79 MCD + 81 RTE pass.
+- [~] **T32** A5: Update documentation and AGENTS.md _(needs T28, T29, T30, T31)_
+  - check: README.md updated (structure, tests). docs/testing.md updated. AGENTS.md section 1 says L6 is current deliverable, L5 listed as done. Layer rule kept: machines in app/ use only rte.
+
 ## Log
-- 2026-12-08 18:15 20 -> doing
-- 2026-12-08 18:15 21 -> doing
-- 2026-12-08 18:15 20 -> done: verified: .dockerignore created with all required entries (.
-- 2026-12-08 18:15 21 -> done: verified: Dockerfile already exists and matches requirements
-- 2026-12-08 18:15 22 -> doing
-- 2026-12-08 18:15 22 -> done: verified: docker-compose.yml has MCD_SIMULATE=1, reads DJANG
-- 2026-12-08 18:15 23 -> doing
-- 2026-12-08 18:15 23 -> done: verified: docker-compose.pi.yml rewritten — MCD_SIMULATE=0, 
-- 2026-12-08 18:15 24 -> doing
-- 2026-12-08 18:16 24 -> done: verified: docs/docker.md written — laptop quick start, Pi qu
-- 2026-12-08 18:16 25 -> doing
-- 2026-12-08 18:18 25 -> done: verified: tests/test_docker.py written with 17 tests, all pa
-- 2026-12-08 18:18 26 -> doing
-- 2026-12-08 18:19 26 -> done: verified: docker compose config works for both files (simula
-- 2026-12-08 18:19 goal G5 done
+- 2026-12-08 18:38 task T29 added: A2: Write docs/state_machines.md
+- 2026-12-08 18:38 task T30 added: A3: Write docs/requirements.md and add traceability
+- 2026-12-08 18:38 task T31 added: A4: Write tests/test_state_machines.py
+- 2026-12-08 18:38 task T32 added: A5: Update documentation and AGENTS.md
+- 2026-12-08 18:38 27 -> doing
+- 2026-12-08 18:39 27 -> done: verified: Read AGENTS.md (section 1 says L5, needs update to
+- 2026-12-08 18:39 28 -> doing
+- 2026-12-08 18:51 28 -> done: verified: PRX, IMP, ALR, RPT have explicit IntEnum state mac
+- 2026-12-08 18:51 29 -> doing
+- 2026-12-08 18:51 29 -> done: verified: docs/state_machines.md written with all state mach
+- 2026-12-08 18:51 30 -> doing
+- 2026-12-08 18:52 30 -> done: verified: docs/requirements.md written with 14 functional re
+- 2026-12-08 18:52 31 -> doing
+- 2026-12-08 18:58 31 -> done: verified: tests/test_state_machines.py written with 30 tests
+- 2026-12-08 18:58 32 -> doing

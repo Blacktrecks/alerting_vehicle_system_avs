@@ -1,10 +1,24 @@
-"""RPT: 60 s status report (counts, max level, impacts, sensor faults, TX/RX per radio)."""
+"""RPT: 60 s status report (counts, max level, impacts, sensor faults, TX/RX per radio).
+
+State machine: COLLECTING (counts accumulate) -> REPORTED (a snapshot was published without
+reset); ``reset()`` always returns to COLLECTING. Counts are never frozen: the dashboard reads
+``snapshot()`` without reset and the runtime resets on every 60 s tick.
+"""
+
+from enum import IntEnum
 
 RPT_RADIOS = ("zigbee", "mesh")
 
 
+class RPTState(IntEnum):
+    """Report period machine: COLLECTING counts, REPORTED after a published snapshot."""
+    COLLECTING = 0
+    REPORTED = 1
+
+
 class RPT:
     def __init__(self):
+        self.state = RPTState.COLLECTING
         self.reset()
 
     def reset(self):
@@ -16,6 +30,7 @@ class RPT:
         self._faults = 0
         self._tx = dict.fromkeys(RPT_RADIOS, 0)
         self._rx = dict.fromkeys(RPT_RADIOS, 0)
+        self.state = RPTState.COLLECTING
 
     def add_sample(self, distance_cm, level, valid):
         self._samples += 1
@@ -51,6 +66,15 @@ class RPT:
             "tx": dict(self._tx),
             "rx": dict(self._rx),
         }
-        if reset:
-            self.reset()
+        match self.state:
+            case RPTState.COLLECTING:
+                if reset:
+                    self.reset()
+                else:
+                    self.state = RPTState.REPORTED
+            case RPTState.REPORTED:
+                if reset:
+                    self.reset()
+            case _:
+                raise AssertionError("unreachable RPT state %s" % self.state)
         return report

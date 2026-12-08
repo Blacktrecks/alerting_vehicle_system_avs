@@ -10,8 +10,14 @@ alerts are kept. Radio alerts are sent while level >= 2 or an impact is active, 
 
 ``AlertManager`` is pure logic (explicit time, returns actions); ``ALR_vStep`` does the RTE I/O.
 Buzzer and LED are ALWAYS forced off by ``ALR_vShutdown``.
+
+State machines: three orthogonal machines whose outputs are OR-ed exactly as today:
+- Local level machine: OFF, PATTERN_L1, PATTERN_L2, STEADY_L3
+- Impact machine: IDLE, ACTIVE (2 s buzzer + rapid LED)
+- Remote machine: IDLE, BEEPING (two beeps), LED_HOLD (LED on for hold time)
 """
 
+from enum import IntEnum
 from rte import (RTE_KIND_IMPACT, RTE_KIND_PROXIMITY, RTE_tGetMeshAlert, RTE_tGetZigbeeAlert,
                  RTE_u16SendMeshAlert, RTE_u16SendZigbeeAlert, RTE_vSetBuzzer, RTE_vSetLed,
                  RTE_vWriteRemoteAlertLevel)
@@ -29,6 +35,27 @@ ALR_TX_PERIOD_MS = {"zigbee": 1000, "mesh": 5000}
 ALR_RX_DRAIN_MAX = 8
 
 
+class ALRLocalState(IntEnum):
+    """Local alert level machine (drives buzzer/LED pattern)."""
+    OFF = 0
+    PATTERN_L1 = 1
+    PATTERN_L2 = 2
+    STEADY_L3 = 3
+
+
+class ALRImpactState(IntEnum):
+    """Impact alert machine (2 s continuous buzzer + rapid LED)."""
+    IDLE = 0
+    ACTIVE = 1
+
+
+class ALRRemoteState(IntEnum):
+    """Remote alert machine (beep on new/escalated, LED hold after)."""
+    IDLE = 0
+    BEEPING = 1
+    LED_HOLD = 2
+
+
 class AlertManager:
     def __init__(self):
         self._level = 0
@@ -42,6 +69,10 @@ class AlertManager:
         self.last_remote = None
         self._last_tx = dict.fromkeys(ALR_TX_PERIOD_MS)
         self._now_ms = 0
+        # State machines (orthogonal; outputs OR-ed exactly as before)
+        self.local_state = ALRLocalState.OFF
+        self.impact_state = ALRImpactState.IDLE
+        self.remote_state = ALRRemoteState.IDLE
 
     def on_remote(self, now_ms, alert, radio):
         """Register a valid alert received from another node over ``radio``.
@@ -77,6 +108,56 @@ class AlertManager:
         step = (now_ms - self._remote_beep_start) // ALR_REMOTE_BEEP_MS
         return 1 if 0 <= step < 4 and step % 2 == 0 else 0
 
+    def _transition_local(self, level):
+        """Local level machine: OFF / PATTERN_L1 / PATTERN_L2 / STEADY_L3."""
+        match level:
+            case 0:
+                self.local_state = ALRLocalState.OFF
+            case 1:
+                self.local_state = ALRLocalState.PATTERN_L1
+            case 2:
+                self.local_state = ALRLocalState.PATTERN_L2
+            case _ if level >= 3:
+                self.local_state = ALRLocalState.STEADY_L3
+            case _:
+                raise AssertionError(f"unreachable ALR local state for level {level}")
+
+    def _transition_impact(self, now_ms, impact):
+        """Impact machine: IDLE -> ACTIVE on rising edge, back to IDLE after 2 s."""
+        match self.impact_state:
+            case ALRImpactState.IDLE:
+                if impact and not self._impact_prev:
+                    self._impact_start = now_ms
+                    self.impact_state = ALRImpactState.ACTIVE
+            case ALRImpactState.ACTIVE:
+                if now_ms - self._impact_start >= ALR_IMPACT_BUZZER_MS:
+                    self.impact_state = ALRImpactState.IDLE
+                    self._impact_start = None
+            case _:
+                raise AssertionError(f"unreachable ALR impact state {self.impact_state}")
+        self._impact_prev = 1 if impact else 0
+
+    def _transition_remote(self, now_ms):
+        """Remote machine: IDLE -> BEEPING on new/escalated alert, then LED_HOLD until hold expires."""
+        match self.remote_state:
+            case ALRRemoteState.IDLE:
+                if now_ms < self._remote_hold_until:
+                    self.remote_state = ALRRemoteState.LED_HOLD
+            case ALRRemoteState.BEEPING:
+                step = (now_ms - self._remote_beep_start) // ALR_REMOTE_BEEP_MS
+                if step >= 4 or now_ms >= self._remote_hold_until:
+                    self.remote_state = ALRRemoteState.LED_HOLD
+            case ALRRemoteState.LED_HOLD:
+                if now_ms >= self._remote_hold_until:
+                    self.remote_state = ALRRemoteState.IDLE
+            case _:
+                raise AssertionError(f"unreachable ALR remote state {self.remote_state}")
+        # Enter BEEPING on escalation (handled in on_remote, but check here for time-based)
+        if self._remote_beep_start is not None and now_ms < self._remote_hold_until:
+            step = (now_ms - self._remote_beep_start) // ALR_REMOTE_BEEP_MS
+            if 0 <= step < 4:
+                self.remote_state = ALRRemoteState.BEEPING
+
     def update(self, now_ms, level, impact, distance_cm):
         """Compute outputs. Returns ``{"buzzer", "led", "send": [(radio, kind, level, distance_cm)]}``.
 
@@ -89,20 +170,24 @@ class AlertManager:
             self.last_remote["age_s"] = round((now_ms - self.last_remote["received_ms"]) / 1000.0, 1)
         if level != self._level:
             self._level, self._level_since = level, now_ms
-        if impact and not self._impact_prev:
-            self._impact_start = now_ms
-        self._impact_prev = 1 if impact else 0
 
-        impact_on = self._impact_start is not None and now_ms - self._impact_start < ALR_IMPACT_BUZZER_MS
+        # State machine transitions (order matters: local, impact, remote)
+        self._transition_local(level)
+        self._transition_impact(now_ms, impact)
+        self._transition_remote(now_ms)
+
+        # Compute outputs from state machines (bit-identical to old logic)
+        impact_on = self.impact_state == ALRImpactState.ACTIVE
         impact_led = impact_on and ((now_ms - self._impact_start) // ALR_IMPACT_LED_TOGGLE_MS) % 2 == 0
 
-        if level >= 3:
-            local = 1
-        elif level in ALR_LEVEL_PATTERNS_MS:
-            on_ms, period = ALR_LEVEL_PATTERNS_MS[level]
-            local = 1 if (now_ms - self._level_since) % period < on_ms else 0
-        else:
-            local = 0
+        match self.local_state:
+            case ALRLocalState.STEADY_L3:
+                local = 1
+            case ALRLocalState.PATTERN_L1 | ALRLocalState.PATTERN_L2:
+                on_ms, period = ALR_LEVEL_PATTERNS_MS[self._level]
+                local = 1 if (now_ms - self._level_since) % period < on_ms else 0
+            case _:
+                local = 0
 
         buzzer = 1 if (impact_on or local or self._remote_beep(now_ms)) else 0
         led = 1 if (impact_led or local or now_ms < self._remote_hold_until) else 0

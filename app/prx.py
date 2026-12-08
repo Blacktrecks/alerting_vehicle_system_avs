@@ -11,9 +11,12 @@ previous level, and the fault flag is raised only after PRX_FAULT_CONFIRM_MS of 
 readings. A fault never looks like "Clear".
 
 ``PRX`` is pure logic (explicit time argument, no I/O); ``PRX_vStep`` is the thin RTE wrapper.
+
+State machine: CLEAR, CAUTION, WARNING, DANGER, SENSOR_FAULT. Transitions use debounce and hysteresis.
 """
 
 from collections import deque
+from enum import IntEnum
 from rte import (RTE_DISTANCE_INVALID, RTE_READ_FAULT, RTE_READ_NO_TARGET, RTE_READ_VALID,
                  RTE_u16GetDistanceCm, RTE_u8GetDistanceReadStatus, RTE_vWriteAlertLevel,
                  RTE_vWriteDistanceCm)
@@ -25,6 +28,15 @@ PRX_FAULT_CONFIRM_MS = 3000
 PRX_TREND_WINDOW_MS = 1000                                  # display only: last 1 s of valid samples
 PRX_TREND_STEADY_CM_PER_S = 2.0
 PRX_TREND_MAX_SAMPLES = 20                                  # 100 ms steps over the window
+
+
+class PRXState(IntEnum):
+    """Explicit state machine for the proximity module."""
+    CLEAR = 0
+    CAUTION = 1
+    WARNING = 2
+    DANGER = 3
+    SENSOR_FAULT = 4
 
 
 def PRX_u8LevelForDistance(distance_cm):
@@ -62,6 +74,7 @@ def PRX_trend(samples, now_ms):
 class PRX:
     def __init__(self):
         self.level = 0
+        self.state = PRXState.CLEAR
         self.fault = False
         self.no_target = False
         self._pending = 0
@@ -77,24 +90,39 @@ class PRX:
         # Leaving the current level needs the distance to clear the threshold by the hysteresis.
         return min(self.level, PRX_u8LevelForDistance(distance_cm - PRX_HYSTERESIS_CM))
 
-    def update(self, distance_cm, now_ms, read_status=RTE_READ_NO_TARGET):
-        """Feed one sample; returns the current level.
+    def _transition(self, distance_cm, now_ms, read_status):
+        """Switch-case state machine: one branch per state, explicit time argument."""
+        match self.state:
+            case PRXState.SENSOR_FAULT:
+                # Entry action: level held, fault flag raised. Stays until a valid reading
+                # debounces back to a level state (a fault never looks like Clear alone).
+                if read_status == RTE_READ_FAULT:
+                    self.no_target = False
+                    return self.level
+                self.fault = False
+                self._fault_since = None
+                self.state = PRXState(self.level)
+                return self._debounce(distance_cm, now_ms)
 
-        ``read_status`` is the RTE read status (VALID, NO_TARGET or FAULT). FAULT holds the
-        level until PRX_FAULT_CONFIRM_MS of fault readings confirm it; NO_TARGET (invalid
-        distance, no fault) debounces to level 0 through the same confirmation as any distance.
-        """
-        if read_status == RTE_READ_FAULT:
-            if self._fault_since is None:
-                self._fault_since = now_ms
-            if now_ms - self._fault_since >= PRX_FAULT_CONFIRM_MS:
-                self.fault = True
-            self.no_target = False
-            return self.level
+            case PRXState.CLEAR | PRXState.CAUTION | PRXState.WARNING | PRXState.DANGER:
+                if read_status == RTE_READ_FAULT:
+                    # Fault timer starts on the first fault reading; level is held meanwhile.
+                    if self._fault_since is None:
+                        self._fault_since = now_ms
+                    if now_ms - self._fault_since >= PRX_FAULT_CONFIRM_MS:
+                        self.fault = True
+                        self.state = PRXState.SENSOR_FAULT
+                    self.no_target = False
+                    return self.level
+                self._fault_since = None
+                self.fault = False
+                return self._debounce(distance_cm, now_ms)
 
-        self._fault_since = None
-        self.fault = False
+            case _:
+                raise AssertionError("unreachable PRX state: %r" % self.state)
 
+    def _debounce(self, distance_cm, now_ms):
+        """Debounce + hysteresis inside a level state; may move to another level state."""
         if distance_cm == RTE_DISTANCE_INVALID:
             self.no_target = True
             candidate = 0
@@ -112,8 +140,18 @@ class PRX:
             self._pending, self._count = candidate, 1
         if candidate != self.level and self._count >= PRX_CONFIRM_SAMPLES:
             self.level = candidate
+            self.state = PRXState(candidate)
             self._pending, self._count = candidate, 0
         return self.level
+
+    def update(self, distance_cm, now_ms, read_status=RTE_READ_NO_TARGET):
+        """Feed one sample; returns the current level.
+
+        ``read_status`` is the RTE read status (VALID, NO_TARGET or FAULT). FAULT holds the
+        level until PRX_FAULT_CONFIRM_MS of fault readings confirm it; NO_TARGET (invalid
+        distance, no fault) debounces to level 0 through the same confirmation as any distance.
+        """
+        return self._transition(distance_cm, now_ms, read_status)
 
 
 def PRX_vStep(prx, now_ms):
