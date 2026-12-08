@@ -120,12 +120,14 @@
   - check: README.md updated (structure, tests). docs/testing.md updated. AGENTS.md section 1 says L6 is current deliverable, L5 listed as done. Layer rule kept: machines in app/ use only rte.
   - note: verified: AGENTS.md section 1 updated to L6 application layer. Commit 2f218d5 with all state machines, docs, tests. All 514 Django + 79 MCD + 81 RTE tests pass.
 
+## G7 · Phase B: UI redesign (modern, clear, easy to use) — active
+*Done when:* All ten problems fixed, tests green, screenshots taken, dashboard answers safety questions in under 3 seconds
+
+- [~] **T33** Phase B: UI redesign (modern, clear, easy to use)
+  - check: All ten problems fixed, tests green, screenshots taken, dashboard answers safety questions in under 3 seconds
+  - note: Reading the current UI files to understand the structure before implementing the redesign. Need to see all templates, CSS, and JS to plan the changes properly.
+
 ## Log
-- 2026-12-08 18:38 task T31 added: A4: Write tests/test_state_machines.py
-- 2026-12-08 18:38 task T32 added: A5: Update documentation and AGENTS.md
-- 2026-12-08 18:38 27 -> doing
-- 2026-12-08 18:39 27 -> done: verified: Read AGENTS.md (section 1 says L5, needs update to
-- 2026-12-08 18:39 28 -> doing
 - 2026-12-08 18:51 28 -> done: verified: PRX, IMP, ALR, RPT have explicit IntEnum state mac
 - 2026-12-08 18:51 29 -> doing
 - 2026-12-08 18:51 29 -> done: verified: docs/state_machines.md written with all state mach
@@ -136,3 +138,8 @@
 - 2026-12-08 18:58 32 -> doing
 - 2026-12-08 18:59 32 -> done: verified: AGENTS.md section 1 updated to L6 application laye
 - 2026-12-08 18:59 goal G6 done
+- 2026-12-08 19:02 goal G7 added: Phase B: UI redesign (modern, clear, easy to use)
+- 2026-12-08 19:03 task T33 added: Phase B: UI redesign (modern, clear, easy to use)
+- 2026-12-08 19:03 33 -> doing
+- 2026-12-08 19:04 33 -> blocked: Reading the current UI files to understand the structure bef
+- 2026-12-08 19:04 33 -> doing

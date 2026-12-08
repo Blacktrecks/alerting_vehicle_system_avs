@@ -35,24 +35,7 @@ if (subFromUrl && ["bench", "sim-inputs", "test-report"].includes(subFromUrl)) {
   }
 }
 
-async function loadPins() {
-  const result = await api("/api/system/");
-  if (!result.ok) return;
-  const body = document.getElementById("pins");
-  body.innerHTML = "";
-  const rows = (result.data.pins || {}).rows || [];
-  const levels = (result.data.pins || {}).levels || {};
-  rows.forEach(function (row) {
-    const tr = el("tr");
-    const pin = row.pin || row.name || row.gpio || "";
-    tr.appendChild(el("td", String(pin), "mono"));
-    tr.appendChild(el("td", row.label || row.net || ""));
-    tr.appendChild(el("td", row.function || row.role || ""));
-    const level = levels[pin];
-    tr.appendChild(el("td", level === undefined ? "-" : String(level), "num"));
-    body.appendChild(tr);
-  });
-}
+
 
 async function runJob(name) {
   const out = document.getElementById(name.replace(/_/g, "-") + "-result");

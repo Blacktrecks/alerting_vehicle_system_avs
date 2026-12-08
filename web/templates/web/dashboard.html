@@ -12,6 +12,11 @@
     <span class="small" id="banner-trend"></span>
   </section>
 
+  <!-- Plain-language status line for screen readers and quick understanding -->
+  <p class="status-line" id="status-line" aria-live="polite" role="status">
+    System ready. No obstacles detected.
+  </p>
+
   <div class="grid">
     <section class="card card-wide" id="distance-card">
       <h2>Distance</h2>
@@ -26,6 +31,13 @@
         <span class="tick" style="left:20%"><span>80</span></span>
         <span class="tick" style="left:37.5%"><span>150</span></span>
         <span class="marker" id="proximity-marker" style="left:0"></span>
+      </div>
+      <div class="distance-labels">
+        <span>0 cm</span>
+        <span>30 cm</span>
+        <span>80 cm</span>
+        <span>150 cm</span>
+        <span>400 cm</span>
       </div>
       <svg class="sparkline" id="sparkline" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Last 30 seconds">
         <polyline id="spark" fill="none" stroke="var(--purple)" stroke-width="1.5" points=""/>

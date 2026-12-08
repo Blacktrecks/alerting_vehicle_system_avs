@@ -179,7 +179,38 @@ td.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; ov
   background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; }
 .btn:hover { border-color: var(--purple); }
 .btn:disabled { color: var(--muted); cursor: not-allowed; opacity: .6; }
-.btn-stop { border-color: #6b2029; color: var(--danger); font-weight: 700; }
+
+/* ---- buttons: neutral stop, not red error ---- */
+.btn-stop { background: var(--surface-2); border: 1px solid var(--line); color: var(--text-muted); }
+.btn-stop:hover { border-color: var(--accent); color: var(--text); }
+
+/* ---- log level colours ---- */
+.log-warning { color: var(--warn); }
+.log-error { color: var(--danger); }
+
+/* ---- empty state message ---- */
+.empty { color: var(--muted); font-style: italic; padding: 12px; text-align: center; }
+
+/* ---- plain-language status line ---- */
+.status-line {
+  margin: 0 0 16px 0;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+/* ---- distance bar labels ---- */
+.distance-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .btn-primary { border-color: var(--purple); background: #2a1b45; color: #fff; font-weight: 700; }
 input, select { min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; width: 100%;
   background: var(--panel2); color: var(--text); font: inherit; }

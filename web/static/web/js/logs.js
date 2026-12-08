@@ -23,10 +23,19 @@ async function loadLog() {
   if (!result.ok) { toast(result.data.error || "log query failed", true); return; }
   const rows = result.data.rows || [];
   const list = document.getElementById("log-lines");
+  
+  /* Show empty state message if no rows */
+  if (rows.length === 0) {
+    list.innerHTML = '<li class="empty">No log entries match the current filters.</li>';
+    return;
+  }
+  
   rows.forEach(function (row) {
     if (seenIds[row.id]) return;
     seenIds[row.id] = true;
-    const li = el("li", row.time + "  " + row.level + "  " + row.logger + "  " + row.message, "new");
+    /* Add level colour class */
+    const levelClass = row.level === "WARNING" ? "log-warning" : row.level === "ERROR" ? "log-error" : "";
+    const li = el("li", row.time + "  " + row.level + "  " + row.logger + "  " + row.message, "new " + levelClass);
     list.appendChild(li);
   });
   if (document.getElementById("autoscroll").checked) { list.scrollTop = list.scrollHeight; }

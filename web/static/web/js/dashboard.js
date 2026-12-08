@@ -12,6 +12,25 @@ function paint(s) {
   banner.dataset.state = word;
   document.getElementById("banner-word").textContent = word;
 
+  /* Plain-language status line for accessibility and quick understanding */
+  const statusLine = document.getElementById("status-line");
+  if (statusLine) {
+    const distance = s.distance_cm !== undefined ? Math.round(s.distance_cm) : null;
+    let statusText = "";
+    if (word === "IMPACT") {
+      statusText = "Impact detected! System locked out.";
+    } else if (word === "DANGER") {
+      statusText = distance !== null ? "Danger: obstacle at " + distance + " cm. Stop immediately." : "Danger: obstacle very close.";
+    } else if (word === "WARNING") {
+      statusText = distance !== null ? "Warning: obstacle at " + distance + " cm. Slow down." : "Warning: obstacle approaching.";
+    } else if (word === "CAUTION") {
+      statusText = distance !== null ? "Caution: obstacle at " + distance + " cm. Stay alert." : "Caution: obstacle in range.";
+    } else {
+      statusText = distance !== null ? "Clear. Nearest obstacle at " + distance + " cm." : "System ready. No obstacles detected.";
+    }
+    statusLine.textContent = statusText;
+  }
+
   /* Level language: icon + word + shape, never colour alone. */
   const info = levelInfo(Number(s.level || 0));
   const iconUse = document.querySelector("#banner-icon use");

@@ -49,11 +49,40 @@ async function paintCounters() {
 
 function paintMode(data) {
   const mode = data.mode || {};
-  document.getElementById("mode-line").textContent = (mode.mode || "-") + " (" + (mode.source || "-") + ")";
+  /* Human-readable mode text instead of raw "1 (env)" */
+  const modeText = mode.mode === "simulation" ? "Simulation" : mode.mode === "hardware" ? "Hardware" : mode.mode || "Unknown";
+  const sourceText = mode.source === "env" ? "from environment" : mode.source === "user" ? "set by user" : mode.source || "";
+  document.getElementById("mode-line").textContent = modeText + (sourceText ? " (" + sourceText + ")" : "");
+  
+  /* Disable HW button with reason if no hardware available */
+  const hwBtn = document.getElementById("to-hw");
+  const simBtn = document.getElementById("to-sim");
+  const subsystems = mode.subsystems || {};
+  let hasRealHardware = false;
+  Object.keys(subsystems).forEach(function (name) {
+    if (subsystems[name].state === "REAL") hasRealHardware = true;
+  });
+  
+  if (!hasRealHardware && mode.mode !== "hardware") {
+    hwBtn.disabled = true;
+    hwBtn.title = "No hardware detected. Check the Hardware tab for details.";
+  } else {
+    hwBtn.disabled = false;
+    hwBtn.title = "";
+  }
+  
+  if (mode.mode === "hardware") {
+    simBtn.disabled = true;
+    simBtn.title = "Already in hardware mode";
+  } else {
+    simBtn.disabled = false;
+    simBtn.title = "";
+  }
+  
   const body = document.getElementById("subsystems");
   body.innerHTML = "";
-  Object.keys(mode.subsystems || {}).forEach(function (name) {
-    const sub = mode.subsystems[name];
+  Object.keys(subsystems).forEach(function (name) {
+    const sub = subsystems[name];
     const tr = el("tr");
     tr.appendChild(el("td", name));
     tr.appendChild(el("td", sub.state, sub.state === "REAL" ? "pass" : (sub.state === "REFUSED" ? "fail" : "")));

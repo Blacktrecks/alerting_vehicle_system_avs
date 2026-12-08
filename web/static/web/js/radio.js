@@ -42,24 +42,7 @@ async function loadPackets() {
   paintTable(shown);
 }
 
-function paintTable(rows) {
-  const body = document.getElementById("packets");
-  const keys = columns(rows);
-  const head = document.querySelector("#messages-card thead tr");
-  head.innerHTML = "";
-  keys.forEach(function (key) { head.appendChild(el("th", key)); });
-  body.innerHTML = "";
-  rows.slice(0, 200).forEach(function (row) {
-    const tr = el("tr", "", "row-click");
-    keys.forEach(function (key) {
-      const value = row[key];
-      tr.appendChild(el("td", value === undefined || value === null ? "" : String(value),
-        typeof value === "number" ? "num" : ""));
-    });
-    tr.addEventListener("click", function () { openDetail(row); });
-    body.appendChild(tr);
-  });
-}
+
 
 function openDetail(row) {
   const sheet = document.getElementById("packet-detail");
