@@ -63,12 +63,13 @@
 ## G4 · Phase C: Devices, Simulation, Tests pages (U6, U7, U8) — active
 *Done when:* All three pages redesigned per spec; tests pass; screenshots taken.
 
-- [ ] **T17** Devices: two-step confirm, refresh by key, pause on focus, text badges
+- [x] **T17** Devices: two-step confirm, refresh by key, pause on focus, text badges
   - check: No window.confirm; buttons arm/confirm inline; list updates in place; badges show state/role/address as text.
+  - note: verified: commits eb06046 and 85fcba8; 467 Django tests OK, 14 JS tests pass. Devices page: two-step confirm (no window.confirm), refresh by key (rows update in place), pause refresh while button focused/pressed <2 s, text badges for state/role/address.
+- [ ] **T18** Tests page: warning, spinners, disable during run, summary line
+  - check: Warning text above buzzer test; per-row spinner; all buttons disabled during run; summary "X PASS, Y SKIP, Z FAIL"; result kept until next run.
 
 ## Log
-- 2026-12-08 17:22 task T16 added: Tests fail first, three suites green, screenshots, commit ui
-- 2026-12-08 17:22 11 -> doing
 - 2026-12-08 17:23 11 -> done: verified: :root now has tokens per design brief — colours (-
 - 2026-12-08 17:23 12 -> doing
 - 2026-12-08 17:40 12 -> done: verified: screenshots docs/screenshots/dashboard_clear_800x4
@@ -82,3 +83,5 @@
 - 2026-12-08 17:43 goal G3 done
 - 2026-12-08 17:46 goal G4 added: Phase C: Devices, Simulation, Tests pages (U6, U7, U8)
 - 2026-12-08 17:46 task T17 added: Devices: two-step confirm, refresh by key, pause on focus, t
+- 2026-12-08 17:49 task T18 added: Tests page: warning, spinners, disable during run, summary l
+- 2026-12-08 17:49 17 -> done: verified: commits eb06046 and 85fcba8; 467 Django tests OK, 

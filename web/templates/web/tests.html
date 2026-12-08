@@ -6,8 +6,10 @@
   <article class="card card-wide">
     <h2>Component tests</h2>
     <p class="small">Each test runs on the real hardware, or on the simulation when a part is simulated.</p>
+    <p class="warning" id="buzzer-warning" hidden>This sounds the buzzer.</p>
     <div class="toolbar"><button type="button" class="btn" id="run-all">Run all</button></div>
     <div id="tests" class="rows"></div>
+    <p id="summary" class="small" hidden></p>
   </article>
 </section>
 {% endblock %}
