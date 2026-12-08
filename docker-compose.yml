@@ -8,6 +8,7 @@ services:
     container_name: avs
     init: true                      # clean SIGTERM handling: buzzer/LED are forced off on stop
     restart: unless-stopped
+    stop_grace_period: 10s
     ports:
       - "${APP_PORT:-8080}:8000"
     environment:
@@ -22,6 +23,8 @@ services:
       NODE_AUTOSTART: "${NODE_AUTOSTART:-1}"
     volumes:
       - avs-data:/app/data
+      - avs-logs:/app/logs
 
 volumes:
   avs-data:
+  avs-logs:

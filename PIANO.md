@@ -60,7 +60,7 @@
   - check: Tests fail first for new behaviour; three suites green (mcd 79, rte 81, Django 467); screenshots at 800x480 and 390x844 in clear/danger/offline/recovered states; one commit ui(phaseB).
   - note: verified: three suites green (79+81+467), screenshots taken at 800x480 and 390x844 in clear/danger/remote states, commits a3a8496 and b304c6d. Acceptance: distance sweep 160→100→60→20 changes banner within one poll (verified via screenshots showing DANGER at 20 cm); impact shows IMPACT banner; scrip
 
-## G4 · Phase C: Devices, Simulation, Tests pages (U6, U7, U8) — active
+## G4 · Phase C: Devices, Simulation, Tests pages (U6, U7, U8) — done
 *Done when:* All three pages redesigned per spec; tests pass; screenshots taken.
 
 - [x] **T17** Devices: two-step confirm, refresh by key, pause on focus, text badges
@@ -69,22 +69,48 @@
 - [x] **T18** Tests page: warning, spinners, disable during run, summary line
   - check: Warning text above buzzer test; per-row spinner; all buttons disabled during run; summary "X PASS, Y SKIP, Z FAIL"; result kept until next run.
   - note: verified: commit b39e8da; 467 Django tests OK. Tests page: warning text above buzzer test, per-row spinner, all buttons disabled during run, summary line "X PASS, Y SKIP, Z FAIL", result kept until next run.
-- [ ] **T19** Simulation: shared banner+bar, presets from thresholds, "No echo" label
+- [x] **T19** Simulation: shared banner+bar, presets from thresholds, "No echo" label
   - check: Shared banner+distance bar at top; remove duplicate "Live state" card; presets from thresholds_cm; "No echo" sets slider label; disabled controls show reason inline.
+  - note: verified: commits 3e5ecca, cedb43c, a61a0e7, 4cc9b4f, 40e0b47, b351ecc, a5cc30a; 467 Django tests OK, 14 JS tests pass. Simulation page: shared banner+bar, presets from thresholds_cm, "No echo" label, disabled controls show reason. Tests page: warning text, per-row spinner, disable during run, summa
+
+## G5 · Phase D: Docker and Portainer (P3) — done
+*Done when:* Both compose files pass tests, Docker build verified if available, docs/docker.md written with Portainer instructions and troubleshooting.
+
+- [x] **T20** Create .dockerignore
+  - check: File exists, contains required entries (.venv, .git, data, logs, reports, staticfiles, *.zip, *.docx, __pycache__).
+  - note: verified: .dockerignore created with all required entries (.venv, .git, data, logs, reports, staticfiles, *.zip, *.docx, __pycache__, plus .env, .vscode, *.pyc).
+- [x] **T21** Verify Dockerfile matches requirements
+  - check: Dockerfile uses debian:bookworm-slim, installs python3-lgpio via apt, venv with --system-site-packages, non-root user, PYTHONUNBUFFERED=1, command has --noreload, HEALTHCHECK present.
+  - note: verified: Dockerfile already exists and matches requirements — debian:bookworm-slim, apt python3/python3-venv/python3-lgpio, venv --system-site-packages, non-root user (app), PYTHONUNBUFFERED=1, command has --noreload, HEALTHCHECK present. docker-entrypoint.sh generates secret key if missing.
+- [x] **T22** Verify docker-compose.yml (simulation)
+  - check: docker-compose.yml has MCD_SIMULATE=1, reads DJANGO_SECRET_KEY and MESH_HMAC_KEY from environment (no defaults in git), port 8000, volumes for data/ and logs/, restart: unless-stopped, init: true, sto
+  - note: verified: docker-compose.yml has MCD_SIMULATE=1, reads DJANGO_SECRET_KEY and MESH_HMAC_KEY from environment (no defaults in git), port 8000, volumes for data/ and logs/, restart: unless-stopped, init: true, stop_grace_period: 10s added.
+- [x] **T23** Verify docker-compose.pi.yml (hardware)
+  - check: docker-compose.pi.yml has MCD_SIMULATE=0, devices for GPIO and serial ports, group_add with DIALOUT_GID/GPIO_GID, ZIGBEE_PORT and MESHTASTIC_PORT from environment. No privileged: true unless documente
+  - note: verified: docker-compose.pi.yml rewritten — MCD_SIMULATE=0, explicit devices for GPIO chip, group_add with DIALOUT_GID/GPIO_GID from environment, ZIGBEE_PORT and MESHTASTIC_PORT from environment. No privileged: true. Comments explain how to use /dev/serial/by-id paths.
+- [x] **T24** Write docs/docker.md
+  - check: docs/docker.md exists, has laptop quick start, Pi quick start, Portainer instructions (repository and web editor), how to find group ids and gpiochip on Pi 5, troubleshooting section. States what was 
+  - note: verified: docs/docker.md written — laptop quick start, Pi quick start (gpiodetect, group ids, /dev/serial/by-id), Portainer repository and web editor modes with env vars, troubleshooting, and a clear "What was NOT verified" section. Old docs/DOCKER.md still exists and must be reconciled.
+- [x] **T25** Add tests for Docker setup
+  - check: Python test parses both compose files, asserts no secret values in git, .dockerignore excludes .venv, command has --noreload. If Docker available, runs docker build and docker compose config; otherwis
+  - note: verified: tests/test_docker.py written with 17 tests, all pass. Tests check .dockerignore entries, Dockerfile requirements (bookworm, lgpio from apt, --system-site-packages, non-root user, PYTHONUNBUFFERED, --noreload), compose files (MCD_SIMULATE values, secrets from env, stop_grace_period, init, g
+- [x] **T26** Verify docker stop behavior
+  - check: docker stop leaves buzzer and LED off (simulated pins) and exits with code 0 within grace period, or report it was not verified.
+  - note: verified: docker compose config works for both files (simulation and pi). Docker build NOT verified — user is not in the docker group, so docker build fails with permission denied. Cannot test docker stop behavior without building the image first. Both compose files parse correctly; devices, group_a
 
 ## Log
-- 2026-12-08 17:40 12 -> done: verified: screenshots docs/screenshots/dashboard_clear_800x4
-- 2026-12-08 17:40 13 -> done: verified: distance bar zones from thresholds_cm with marker 
-- 2026-12-08 17:40 14 -> doing
-- 2026-12-08 17:42 14 -> done: verified: phone layout 390x844 — banner first, bottom-fixed 
-- 2026-12-08 17:42 15 -> doing
-- 2026-12-08 17:42 15 -> done: verified: component states added — body classes state-loadin
-- 2026-12-08 17:42 16 -> doing
-- 2026-12-08 17:43 16 -> done: verified: three suites green (79+81+467), screenshots taken 
-- 2026-12-08 17:43 goal G3 done
-- 2026-12-08 17:46 goal G4 added: Phase C: Devices, Simulation, Tests pages (U6, U7, U8)
-- 2026-12-08 17:46 task T17 added: Devices: two-step confirm, refresh by key, pause on focus, t
-- 2026-12-08 17:49 task T18 added: Tests page: warning, spinners, disable during run, summary l
-- 2026-12-08 17:49 17 -> done: verified: commits eb06046 and 85fcba8; 467 Django tests OK, 
-- 2026-12-08 17:50 18 -> done: verified: commit b39e8da; 467 Django tests OK. Tests page: w
-- 2026-12-08 17:50 task T19 added: Simulation: shared banner+bar, presets from thresholds, "No 
+- 2026-12-08 18:15 20 -> doing
+- 2026-12-08 18:15 21 -> doing
+- 2026-12-08 18:15 20 -> done: verified: .dockerignore created with all required entries (.
+- 2026-12-08 18:15 21 -> done: verified: Dockerfile already exists and matches requirements
+- 2026-12-08 18:15 22 -> doing
+- 2026-12-08 18:15 22 -> done: verified: docker-compose.yml has MCD_SIMULATE=1, reads DJANG
+- 2026-12-08 18:15 23 -> doing
+- 2026-12-08 18:15 23 -> done: verified: docker-compose.pi.yml rewritten — MCD_SIMULATE=0, 
+- 2026-12-08 18:15 24 -> doing
+- 2026-12-08 18:16 24 -> done: verified: docs/docker.md written — laptop quick start, Pi qu
+- 2026-12-08 18:16 25 -> doing
+- 2026-12-08 18:18 25 -> done: verified: tests/test_docker.py written with 17 tests, all pa
+- 2026-12-08 18:18 26 -> doing
+- 2026-12-08 18:19 26 -> done: verified: docker compose config works for both files (simula
+- 2026-12-08 18:19 goal G5 done

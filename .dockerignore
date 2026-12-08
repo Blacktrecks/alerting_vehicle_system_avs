@@ -1,0 +1,12 @@
+.venv/
+.git/
+data/
+logs/
+reports/
+staticfiles/
+*.zip
+*.docx
+__pycache__/
+*.pyc
+.env
+.vscode/

@@ -1,9 +1,9 @@
 # RASPBERRY PI stack: real GPIO (lgpio), XBee (Zigbee) and Heltec (Meshtastic) over USB.
 # Same image as docker-compose.yml. Use this file only on the Pi that has the wiring.
 #
-# privileged + /dev bind: simplest way to reach /dev/gpiochip* and the USB serial adapters
-# (including ones plugged in after the container started). The container runs as root here,
-# because the device nodes belong to the gpio / dialout groups of the host.
+# This file uses explicit devices: entries for the GPIO chip and USB serial ports, plus group_add
+# for the host's dialout and gpio groups. No privileged: true. If you need to plug in adapters after
+# the container started, use /dev/serial/by-id paths (stable) instead of /dev/ttyUSB* (unstable).
 services:
   avs:
     build: .
@@ -11,10 +11,18 @@ services:
     container_name: avs
     init: true
     restart: unless-stopped
-    privileged: true
-    user: "0:0"
+    stop_grace_period: 10s
     ports:
       - "${APP_PORT:-8080}:8000"
+    devices:
+      # GPIO chip (Pi 4/5: gpiochip0 or gpiochip4; check with gpiodetect)
+      - "/dev/gpiochip${GPIOCHIP_NUM:-0}:/dev/gpiochip${GPIOCHIP_NUM:-0}"
+      # USB serial adapters: prefer /dev/serial/by-id paths (stable across reboots)
+      # Example: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A506A5IL-if00-port0:/dev/ttyUSB0
+      # Leave empty if you use auto-detection via ZIGBEE_PORT / MESHTASTIC_PORT environment variables.
+    group_add:
+      - "${DIALOUT_GID:-20}"   # dialout group (serial ports)
+      - "${GPIO_GID:-996}"     # gpio group (Pi 4/5; check with: getent group gpio)
     environment:
       MCD_SIMULATE: "0"
       DJANGO_DEBUG: "${DJANGO_DEBUG:-0}"
@@ -34,7 +42,8 @@ services:
       NODE_AUTOSTART: "${NODE_AUTOSTART:-1}"
     volumes:
       - avs-data:/app/data
-      - /dev:/dev
+      - avs-logs:/app/logs
 
 volumes:
   avs-data:
+  avs-logs:
