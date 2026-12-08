@@ -234,11 +234,24 @@ body.stale .distance, body.stale .num, body.stale .proximity .marker { opacity: 
   input, select { max-width: 100%; }
   /* Cards must not grow past the screen: long mono values wrap inside them. */
   .card, .grid > * { min-width: 0; }
+  /* Phone layout: stacked blocks, banner first, bottom-fixed Outputs off button. */
+  .content { padding-bottom: 72px; }
+  .banner { order: -1; }
+  .btn-outputs-off { position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 30;
+    min-height: 48px; font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .banner, .heartbeat, .drawer, .state-banner { animation: none; transition: none; }
 }
+
+/* ---- component states: loading, live, stale, error, empty, simulated, disabled ---- */
+body.state-loading .card { opacity: .6; }
+body.state-stale .card { opacity: .5; filter: grayscale(.3); }
+body.state-error .card { border-color: var(--danger); }
+body.state-empty .distance { color: var(--muted); }
+body.state-simulated .badge-sim { display: inline-block; }
+body.state-disabled .btn:not(.btn-stop) { opacity: .5; cursor: not-allowed; }
 
 /* ---- accessibility ---- */
 :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }

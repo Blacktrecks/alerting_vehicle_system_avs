@@ -149,6 +149,15 @@ async function poll() {
       hideBanner();
     }
 
+    /* Component states: loading, live, stale, error, empty, simulated, disabled. */
+    document.body.classList.toggle("state-loading", lastOkMs === null);
+    document.body.classList.toggle("state-live", s.running && !connectionLost);
+    document.body.classList.toggle("state-stale", connectionLost);
+    document.body.classList.toggle("state-error", consecutiveFailures > 0);
+    document.body.classList.toggle("state-empty", s.distance_cm === null || s.distance_cm === undefined);
+    document.body.classList.toggle("state-simulated", s.simulation.any);
+    document.body.classList.toggle("state-disabled", !s.running);
+
     stateListeners.forEach(function (fn) { fn(s); });
     schedulePoll(POLL_MS);
   } else {

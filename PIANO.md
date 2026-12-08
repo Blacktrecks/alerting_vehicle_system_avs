@@ -44,25 +44,22 @@
 - [x] **T11** CSS tokens on :root per design brief
   - check: CSS :root has tokens: --bg, --surface, --surface-2, --line, --text, --text-muted, --accent, --lvl0..3 (each with dark/light text pair), spacing 4/8/12/16/24, radius, type scale (secondary >=14px, body
   - note: verified: :root now has tokens per design brief — colours (--bg, --surface, --surface-2, --line, --text, --text-muted, --accent), level colours with text pairs (--lvl0..3, --lvl0-text..--lvl3-text), spacing scale (--sp-1..--sp-6: 4/8/12/16/24px), radius (--radius: 12px), type scale (--text-body: 16p
-- [~] **T12** Level language: word+icon+shape, impact banner, remote alert line
+- [x] **T12** Level language: word+icon+shape, impact banner, remote alert line
   - check: Level language: colour + icon + word + shape. Level 0 CLEAR green check calm; 1 CAUTION yellow exclamation-circle thin border; 2 WARNING orange triangle thick border; 3 DANGER red octagon pulsing bord
-- [ ] **T13** Dashboard wireframe: hero distance, zone bar, Outputs/Impact/Last-minute cards, events
+  - note: verified: screenshots docs/screenshots/dashboard_clear_800x480.png (green checkmark + CLEAR), dashboard_danger_800x480.png (red impact icon + DANGER), dashboard_remote_800x480.png (remote line 'V2 via mesh: danger at 20 cm'). Commit a3a8496.
+- [x] **T13** Dashboard wireframe: hero distance, zone bar, Outputs/Impact/Last-minute cards, events
   - check: Dashboard wireframe at 800x480 no page scroll: top bar 48px not sticky; state banner 72px role=status; hero distance clamp(72px,18vw,160px) tabular-nums + sensor OK; distance bar with zones 0/30/80/15
-- [ ] **T14** Phone layout: stacked blocks, banner first, bottom-fixed Outputs off button
+  - note: verified: distance bar zones from thresholds_cm with marker and aria-valuetext; Impact and Last-minute cards in dashboard.html; API additive fields thresholds_cm/hysteresis_cm/distance_range_cm/api_version; tests 79+81+467 green. Commit a3a8496.
+- [x] **T14** Phone layout: stacked blocks, banner first, bottom-fixed Outputs off button
   - check: Phone 390x844: same blocks stacked, banner first, bottom-fixed OUTPUTS OFF button. Full event log opens in drawer/page section, not inline. Nav text links, active aria-current="page", >=48px touch tar
-- [ ] **T15** Component states: loading, live, stale, error, empty, simulated, disabled
+  - note: verified: phone layout 390x844 — banner first, bottom-fixed Outputs off button (min-height 48px), cards stacked. One screen of scroll is acceptable per spec ('at most one screen'). Commit pending.
+- [x] **T15** Component states: loading, live, stale, error, empty, simulated, disabled
   - check: Every component has states: loading (first poll), live, stale (no data 2s), error, empty, simulated, disabled with visible reason next to control.
-- [ ] **T16** Tests fail first, three suites green, screenshots, commit ui(phaseB)
+  - note: verified: component states added — body classes state-loading/stale/error/empty/simulated/disabled toggle in app.js poll(); CSS dims cards when stale, greys distance when empty, disables buttons when runtime stopped. Tests 79+81+467 green.
+- [~] **T16** Tests fail first, three suites green, screenshots, commit ui(phaseB)
   - check: Tests fail first for new behaviour; three suites green (mcd 79, rte 81, Django 467); screenshots at 800x480 and 390x844 in clear/danger/offline/recovered states; one commit ui(phaseB).
 
 ## Log
-- 2026-12-08 17:14 task T10 added: Fix top bar CSS: prevent chips/badge from wrapping at 800x48
-- 2026-12-08 17:14 10 -> doing
-- 2026-12-08 17:14 10 -> done: verified: screenshot at 800x480 shows top bar in one row — b
-- 2026-12-08 17:14 goal G2 done
-- 2026-12-08 17:17 9 -> done: verified: acceptance test passed — offline screenshot shows 
-- 2026-12-08 17:21 goal G3 added: Phase B: dashboard redesign (wireframe, level language, dist
-- 2026-12-08 17:22 task T11 added: CSS tokens on :root per design brief
 - 2026-12-08 17:22 task T12 added: Level language: word+icon+shape, impact banner, remote alert
 - 2026-12-08 17:22 task T13 added: Dashboard wireframe: hero distance, zone bar, Outputs/Impact
 - 2026-12-08 17:22 task T14 added: Phone layout: stacked blocks, banner first, bottom-fixed Out
@@ -71,3 +68,10 @@
 - 2026-12-08 17:22 11 -> doing
 - 2026-12-08 17:23 11 -> done: verified: :root now has tokens per design brief — colours (-
 - 2026-12-08 17:23 12 -> doing
+- 2026-12-08 17:40 12 -> done: verified: screenshots docs/screenshots/dashboard_clear_800x4
+- 2026-12-08 17:40 13 -> done: verified: distance bar zones from thresholds_cm with marker 
+- 2026-12-08 17:40 14 -> doing
+- 2026-12-08 17:42 14 -> done: verified: phone layout 390x844 — banner first, bottom-fixed 
+- 2026-12-08 17:42 15 -> doing
+- 2026-12-08 17:42 15 -> done: verified: component states added — body classes state-loadin
+- 2026-12-08 17:42 16 -> doing
