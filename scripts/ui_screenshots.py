@@ -102,6 +102,12 @@ with sync_playwright() as p:
     page.wait_for_timeout(4500)  # back-off poll (up to 4 s) + "Reconnected" for 3 s
     take_screenshots(page, "dashboard_recovered")
 
+    # Phase C: Devices, Simulation, Tests pages at both sizes.
+    for path, prefix in [("/devices/", "devices"), ("/simulation/", "simulation"), ("/tests/", "tests")]:
+        page.goto("http://127.0.0.1:8765" + path)
+        time.sleep(1.5)  # let poll run
+        take_screenshots(page, prefix)
+
     browser.close()
 
 runner.teardown_databases(old_config)

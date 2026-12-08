@@ -17,6 +17,14 @@ document.querySelectorAll(".subtabs button").forEach(function (b) {
   b.addEventListener("click", function () { showSub(b.dataset.sub); });
 });
 
+/* Show the sub-tab from the URL query parameter (?sub=...) or from the page context.
+   This makes /hardware/?sub=sim-inputs and /simulation/ (which renders hardware.html with subtab=sim-inputs) work. */
+const urlParams = new URLSearchParams(window.location.search);
+const subFromUrl = urlParams.get("sub");
+if (subFromUrl && ["bench", "sim-inputs", "test-report"].includes(subFromUrl)) {
+  showSub(subFromUrl);
+}
+
 async function loadPins() {
   const result = await api("/api/system/");
   if (!result.ok) return;
