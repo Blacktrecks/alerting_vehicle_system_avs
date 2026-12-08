@@ -109,5 +109,60 @@ document.getElementById("token-save").addEventListener("click", async function (
     ? "Token accepted for this session." : (result.data.error || "refused");
 });
 
+/* Threshold editor: load current values, edit, apply. */
+const DEFAULT_THRESHOLDS = [[30, 3], [80, 2], [150, 1]];
+const LEVEL_NAMES = { 3: "DANGER", 2: "WARNING", 1: "CAUTION" };
+
+async function loadThresholds() {
+  const result = await api("/api/thresholds/");
+  if (!result.ok) return;
+  const data = result.data;
+  const body = document.getElementById("threshold-rows");
+  body.innerHTML = "";
+  (data.thresholds_cm || DEFAULT_THRESHOLDS).forEach(function (pair) {
+    const tr = el("tr");
+    tr.appendChild(el("td", LEVEL_NAMES[pair[1]] || "level " + pair[1]));
+    const td = el("td");
+    const input = el("input");
+    input.type = "number";
+    input.min = "2";
+    input.max = "400";
+    input.step = "1";
+    input.value = String(pair[0]);
+    input.dataset.level = String(pair[1]);
+    input.className = "threshold-input";
+    td.appendChild(input);
+    tr.appendChild(td);
+    body.appendChild(tr);
+  });
+  document.getElementById("hysteresis-input").value = String(data.hysteresis_cm);
+}
+
+document.getElementById("thresholds-save").addEventListener("click", async function () {
+  const inputs = document.querySelectorAll(".threshold-input");
+  const thresholds = [];
+  inputs.forEach(function (input) {
+    thresholds.push([parseInt(input.value, 10), parseInt(input.dataset.level, 10)]);
+  });
+  const hysteresis = parseInt(document.getElementById("hysteresis-input").value, 10);
+  const result = await api("/api/thresholds/set/", "POST", { thresholds: thresholds, hysteresis: hysteresis });
+  const msg = document.getElementById("thresholds-msg");
+  if (result.ok) {
+    msg.textContent = "Applied.";
+    toast("Thresholds updated");
+  } else {
+    msg.textContent = result.data.error || "refused";
+    toast(msg.textContent, true);
+  }
+});
+
+document.getElementById("thresholds-default").addEventListener("click", async function () {
+  const result = await api("/api/thresholds/set/", "POST", { thresholds: DEFAULT_THRESHOLDS, hysteresis: 5 });
+  const msg = document.getElementById("thresholds-msg");
+  msg.textContent = result.ok ? "Defaults restored." : (result.data.error || "refused");
+  loadThresholds();
+});
+
 loadSystem();
 setInterval(loadSystem, 5000);
+loadThresholds();

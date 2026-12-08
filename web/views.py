@@ -213,3 +213,27 @@ def api_mode(request):
         p = _params(request)
         return _json(api.set_mode(p.get("mode", ""), api.parse_confirm(p.get("confirm"))))
     return _json(api.mode_state())
+
+
+@require_GET
+def api_thresholds(request):
+    """GET /api/thresholds/ — current alert thresholds."""
+    return _json(api.thresholds_get())
+
+
+@require_POST
+def api_thresholds_set(request):
+    """POST /api/thresholds/ with {thresholds: [[30,3],...], hysteresis: 5}."""
+    p = _params(request)
+    thresholds = p.get("thresholds")
+    hysteresis = p.get("hysteresis")
+    if not isinstance(thresholds, list):
+        return _json((400, {"error": "thresholds must be a list"}))
+    return _json(api.thresholds_set(thresholds, hysteresis))
+
+
+@require_GET
+def api_alert_history(request):
+    """GET /api/alerts/ — last N alerts from the event log (additive endpoint for Phase C)."""
+    limit = int(_params(request).get("limit", 10))
+    return _json(api.alert_history(limit))

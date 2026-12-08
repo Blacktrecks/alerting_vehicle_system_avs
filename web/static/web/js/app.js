@@ -240,4 +240,30 @@ document.getElementById("stop-all").addEventListener("click", function () {
   });
 });
 
+/* Keyboard shortcuts: 1..5 jump to tabs, ? toggles the shortcut help. */
+const SHORTCUT_PAGES = ["/", "/radio/", "/hardware/", "/logs/", "/system/"];
+
+document.addEventListener("keydown", function (event) {
+  if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA" || event.target.isContentEditable) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const index = "12345".indexOf(event.key);
+  if (index >= 0 && index < SHORTCUT_PAGES.length) {
+    window.location.href = SHORTCUT_PAGES[index];
+    return;
+  }
+  if (event.key === "?") {
+    const help = document.getElementById("shortcut-help");
+    if (help) help.hidden = !help.hidden;
+  }
+  if (event.key === "Escape") {
+    const help = document.getElementById("shortcut-help");
+    if (help) help.hidden = true;
+  }
+});
+
+const helpClose = document.getElementById("shortcut-help-close");
+if (helpClose) helpClose.addEventListener("click", function () {
+  document.getElementById("shortcut-help").hidden = true;
+});
+
 poll();

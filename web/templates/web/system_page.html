@@ -47,6 +47,22 @@
       </div>
     </article>
 
+    <article class="card card-wide" id="thresholds-card">
+      <h2>Alert thresholds</h2>
+      <p class="small">Distance limits (cm) for CAUTION, WARNING and DANGER. Changes apply immediately.</p>
+      <table>
+        <thead><tr><th>Level</th><th>Max distance (cm)</th></tr></thead>
+        <tbody id="threshold-rows"></tbody>
+      </table>
+      <div class="toolbar">
+        <label class="small" for="hysteresis-input">Hysteresis (cm)</label>
+        <input id="hysteresis-input" type="number" min="0" max="50" step="1" value="5" aria-label="Hysteresis in centimetres">
+        <button type="button" class="btn btn-primary" id="thresholds-save">Apply</button>
+        <button type="button" class="btn" id="thresholds-default">Defaults</button>
+        <span class="small" id="thresholds-msg"></span>
+      </div>
+    </article>
+
     <article class="card" id="maintenance-card">
       <h2>Maintenance</h2>
       <div class="toolbar">

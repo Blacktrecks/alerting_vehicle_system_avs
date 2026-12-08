@@ -120,26 +120,39 @@
   - check: README.md updated (structure, tests). docs/testing.md updated. AGENTS.md section 1 says L6 is current deliverable, L5 listed as done. Layer rule kept: machines in app/ use only rte.
   - note: verified: AGENTS.md section 1 updated to L6 application layer. Commit 2f218d5 with all state machines, docs, tests. All 514 Django + 79 MCD + 81 RTE tests pass.
 
-## G7 · Phase B: UI redesign (modern, clear, easy to use) — active
+## G7 · Phase B: UI redesign (modern, clear, easy to use) — done
 *Done when:* All ten problems fixed, tests green, screenshots taken, dashboard answers safety questions in under 3 seconds
 
-- [~] **T33** Phase B: UI redesign (modern, clear, easy to use)
+- [x] **T33** Phase B: UI redesign (modern, clear, easy to use)
   - check: All ten problems fixed, tests green, screenshots taken, dashboard answers safety questions in under 3 seconds
-  - note: Reading the current UI files to understand the structure before implementing the redesign. Need to see all templates, CSS, and JS to plan the changes properly.
+  - note: verified: commit d18228d, all tests pass (514 Django, 79 MCD, 81 RTE, JS unit tests). Fixed: header button styling, system mode text, dashboard status line, distance labels, logs colours, radio/hardware empty states.
+
+## G8 · Phase C: UI polish and new features (alert history, threshold editor, shortcuts) — active
+*Done when:* All pages visually polished, alert history timeline works, threshold editor functional, keyboard shortcuts active, tests green
+
+- [x] **T34** Visual polish: spacing, typography, card hierarchy
+  - check: All pages have consistent spacing, typography, and visual hierarchy
+  - note: verified: improved spacing (16px content padding, 16px grid gap), better card shadows and hover effects, larger table padding (10px 12px), sticky headers, button transitions, input focus states, banner hierarchy. All visual polish applied to app.css.
+- [~] **T35** Alert history timeline on dashboard
+  - check: Dashboard shows last 10 alerts with time, level, distance; API endpoint exists
+- [ ] **T36** Threshold editor on system page
+  - check: System page has editable threshold sliders; changes persist and affect alerts
+- [ ] **T37** Keyboard shortcuts for navigation
+  - check: Keyboard shortcuts work: 1-5 for tabs, space for demo, esc to close modals
 
 ## Log
-- 2026-12-08 18:51 28 -> done: verified: PRX, IMP, ALR, RPT have explicit IntEnum state mac
-- 2026-12-08 18:51 29 -> doing
-- 2026-12-08 18:51 29 -> done: verified: docs/state_machines.md written with all state mach
-- 2026-12-08 18:51 30 -> doing
-- 2026-12-08 18:52 30 -> done: verified: docs/requirements.md written with 14 functional re
-- 2026-12-08 18:52 31 -> doing
-- 2026-12-08 18:58 31 -> done: verified: tests/test_state_machines.py written with 30 tests
-- 2026-12-08 18:58 32 -> doing
-- 2026-12-08 18:59 32 -> done: verified: AGENTS.md section 1 updated to L6 application laye
-- 2026-12-08 18:59 goal G6 done
 - 2026-12-08 19:02 goal G7 added: Phase B: UI redesign (modern, clear, easy to use)
 - 2026-12-08 19:03 task T33 added: Phase B: UI redesign (modern, clear, easy to use)
 - 2026-12-08 19:03 33 -> doing
 - 2026-12-08 19:04 33 -> blocked: Reading the current UI files to understand the structure bef
 - 2026-12-08 19:04 33 -> doing
+- 2026-12-08 19:10 33 -> done: verified: commit d18228d, all tests pass (514 Django, 79 MCD
+- 2026-12-08 19:10 goal G7 done
+- 2026-12-08 19:17 goal G8 added: Phase C: UI polish and new features (alert history, threshol
+- 2026-12-08 19:17 task T34 added: Visual polish: spacing, typography, card hierarchy
+- 2026-12-08 19:17 task T35 added: Alert history timeline on dashboard
+- 2026-12-08 19:17 task T36 added: Threshold editor on system page
+- 2026-12-08 19:17 task T37 added: Keyboard shortcuts for navigation
+- 2026-12-08 19:17 34 -> doing
+- 2026-12-08 19:18 34 -> done: verified: improved spacing (16px content padding, 16px grid 
+- 2026-12-08 19:18 35 -> doing

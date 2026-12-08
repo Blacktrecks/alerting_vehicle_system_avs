@@ -28,4 +28,7 @@ urlpatterns = [
     path("devices/scan/", token(views.api_devices_scan), name="api_devices_scan"),
     path("devices/add/", token(views.api_devices_add), name="api_devices_add"),
     path("devices/<str:device_id>/<str:action>/", token(views.api_device_action), name="api_device_action"),
+    path("alerts/", views.api_alert_history, name="api_alert_history"),
+    path("thresholds/", views.api_thresholds, name="api_thresholds"),
+    path("thresholds/set/", token(views.api_thresholds_set), name="api_thresholds_set"),
 ]

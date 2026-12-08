@@ -476,5 +476,66 @@ class DjangoViewTests(SimpleTestCase):
         self.assertTrue(wait_until(lambda: pcs.PCS_u8GetGpio(config.GPIO_LED) == 0, timeout=1.5))
 
 
+class ThresholdApiTests(SimpleTestCase):
+    """GET/POST /api/thresholds/ — additive endpoints for the system page editor."""
+
+    def test_get_thresholds(self):
+        response = self.client.get(reverse("api_thresholds"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertIsInstance(data["thresholds_cm"], list)
+        self.assertIsInstance(data["hysteresis_cm"], int)
+
+    def test_set_thresholds_valid(self):
+        response = self.client.post(reverse("api_thresholds_set"),
+                                    data={"thresholds": [[40, 3], [90, 2], [160, 1]], "hysteresis": 7},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["thresholds_cm"], [[40, 3], [90, 2], [160, 1]])
+        self.assertEqual(data["hysteresis_cm"], 7)
+
+    def test_set_thresholds_invalid_distance(self):
+        response = self.client.post(reverse("api_thresholds_set"),
+                                    data={"thresholds": [[500, 3]], "hysteresis": 5},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_set_thresholds_invalid_level(self):
+        response = self.client.post(reverse("api_thresholds_set"),
+                                    data={"thresholds": [[30, 9]], "hysteresis": 5},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_set_thresholds_non_increasing(self):
+        response = self.client.post(reverse("api_thresholds_set"),
+                                    data={"thresholds": [[80, 3], [30, 2]], "hysteresis": 5},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_set_thresholds_hysteresis_out_of_range(self):
+        response = self.client.post(reverse("api_thresholds_set"),
+                                    data={"thresholds": [[30, 3]], "hysteresis": 100},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+
+    def tearDown(self):
+        from app import prx as _prx
+        _prx.PRX_setThresholds(None, None)
+
+
+class AlertHistoryApiTests(SimpleTestCase):
+    """GET /api/alerts/ — additive endpoint for the dashboard timeline."""
+
+    def test_alert_history_empty(self):
+        response = self.client.get(reverse("api_alert_history"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["ok"])
+        self.assertIsInstance(data["alerts"], list)
+
+
 if __name__ == "__main__":
     unittest.main()

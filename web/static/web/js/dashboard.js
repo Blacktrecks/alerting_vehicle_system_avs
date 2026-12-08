@@ -216,5 +216,4 @@ document.getElementById("demo-stop").addEventListener("click", async function ()
   demoStatus();
 });
 
-demoStatus();
-setInterval(demoStatus, 2000);
+

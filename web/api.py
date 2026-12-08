@@ -13,7 +13,7 @@ from app import demo
 from app import jobs as JOBS
 from app import node
 from app.names import APP_node_name
-from app.prx import PRX_THRESHOLDS_CM, PRX_HYSTERESIS_CM
+from app.prx import PRX_THRESHOLDS_CM, PRX_HYSTERESIS_CM, PRX_getThresholds, PRX_setThresholds
 from rte import (RTE_u8GetMeshStatus, RTE_u8GetZigbeeStatus, RTE_u8ReadAlertLevel,
                  RTE_u8ReadRemoteAlertLevel, RTE_u16ReadDistanceCm, RTE_u16SendMeshText,
                  RTE_u16SendZigbeeAlert)
@@ -325,6 +325,31 @@ def demo_stop():
         return _err(400, "the demo is not running")
     result = demo.stop(node.NODE_tRuntime())
     return 200, {"result": result}
+
+
+# ------------------------------------------------------------------------ thresholds
+def thresholds_get():
+    """Current alert thresholds (additive endpoint for the system page editor)."""
+    thresholds, hysteresis = PRX_getThresholds()
+    return 200, {"ok": True, "thresholds_cm": thresholds, "hysteresis_cm": hysteresis}
+
+
+def thresholds_set(thresholds_cm, hysteresis_cm):
+    """Install new thresholds; validates and returns the accepted values or an error."""
+    try:
+        pairs = [tuple(t) for t in thresholds_cm]
+        result = PRX_setThresholds(pairs, hysteresis_cm)
+    except (ValueError, TypeError) as exc:
+        return _err(400, str(exc))
+    return 200, {"ok": True, "thresholds_cm": result[0], "hysteresis_cm": result[1]}
+
+
+# ------------------------------------------------------------------------ alert history
+def alert_history(limit=10):
+    """Last N alerts from the event log (additive endpoint for Phase C)."""
+    events = node.NODE_lGetEvents()
+    alerts = [e for e in events if e.get("type") in ("level_change", "impact_detected")][-limit:]
+    return 200, {"ok": True, "alerts": alerts}
 
 
 # --------------------------------------------------------------------------- devices

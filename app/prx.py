@@ -24,6 +24,53 @@ from rte import (RTE_DISTANCE_INVALID, RTE_READ_FAULT, RTE_READ_NO_TARGET, RTE_R
 PRX_THRESHOLDS_CM = ((30, 3), (80, 2), (150, 1))   # (max distance, level), most severe first
 PRX_CONFIRM_SAMPLES = 3
 PRX_HYSTERESIS_CM = 5
+
+# Runtime overrides (web threshold editor). None = use the compile-time defaults above.
+_PRX_THRESHOLDS_OVERRIDE = None
+_PRX_HYSTERESIS_OVERRIDE = None
+
+
+def PRX_setThresholds(thresholds_cm, hysteresis_cm):
+    """Install runtime thresholds; returns the accepted values or raises ValueError.
+
+    ``thresholds_cm`` is a sequence of (max_distance, level) pairs, most severe first:
+    distances strictly increasing, levels 1..3 strictly decreasing, max distance <= 400.
+    Pass None for either argument to restore the compile-time default.
+    """
+    global _PRX_THRESHOLDS_OVERRIDE, _PRX_HYSTERESIS_OVERRIDE
+    if thresholds_cm is not None:
+        pairs = []
+        for pair in thresholds_cm:
+            limit, level = pair
+            limit = int(limit)
+            level = int(level)
+            if not (2 <= limit <= 400):
+                raise ValueError("threshold distance %d cm out of range 2..400" % limit)
+            if not (1 <= level <= 3):
+                raise ValueError("threshold level %d out of range 1..3" % level)
+            if pairs and limit <= pairs[-1][0]:
+                raise ValueError("threshold distances must increase")
+            if pairs and level >= pairs[-1][1]:
+                raise ValueError("threshold levels must decrease with distance")
+            pairs.append((limit, level))
+        _PRX_THRESHOLDS_OVERRIDE = tuple(pairs)
+    else:
+        _PRX_THRESHOLDS_OVERRIDE = None
+    if hysteresis_cm is not None:
+        hyst = int(hysteresis_cm)
+        if not (0 <= hyst <= 50):
+            raise ValueError("hysteresis %d cm out of range 0..50" % hyst)
+        _PRX_HYSTERESIS_OVERRIDE = hyst
+    else:
+        _PRX_HYSTERESIS_OVERRIDE = None
+    return PRX_getThresholds()
+
+
+def PRX_getThresholds():
+    """Current thresholds: overrides when set, otherwise the compile-time defaults."""
+    thresholds = _PRX_THRESHOLDS_OVERRIDE if _PRX_THRESHOLDS_OVERRIDE is not None else PRX_THRESHOLDS_CM
+    hysteresis = _PRX_HYSTERESIS_OVERRIDE if _PRX_HYSTERESIS_OVERRIDE is not None else PRX_HYSTERESIS_CM
+    return [list(t) for t in thresholds], hysteresis
 PRX_FAULT_CONFIRM_MS = 3000
 PRX_TREND_WINDOW_MS = 1000                                  # display only: last 1 s of valid samples
 PRX_TREND_STEADY_CM_PER_S = 2.0
@@ -41,7 +88,7 @@ class PRXState(IntEnum):
 
 def PRX_u8LevelForDistance(distance_cm):
     """Raw level for a distance, without hysteresis or debounce (boundaries are inclusive)."""
-    for limit, level in PRX_THRESHOLDS_CM:
+    for limit, level in (PRX_getThresholds()[0]):
         if distance_cm <= limit:
             return level
     return 0
@@ -88,7 +135,7 @@ class PRX:
         if raw >= self.level:
             return raw
         # Leaving the current level needs the distance to clear the threshold by the hysteresis.
-        return min(self.level, PRX_u8LevelForDistance(distance_cm - PRX_HYSTERESIS_CM))
+        return min(self.level, PRX_u8LevelForDistance(distance_cm - PRX_getThresholds()[1]))
 
     def _transition(self, distance_cm, now_ms, read_status):
         """Switch-case state machine: one branch per state, explicit time argument."""
