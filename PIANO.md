@@ -98,7 +98,7 @@
   - check: docker stop leaves buzzer and LED off (simulated pins) and exits with code 0 within grace period, or report it was not verified.
   - note: verified: docker compose config works for both files (simulation and pi). Docker build NOT verified — user is not in the docker group, so docker build fails with permission denied. Cannot test docker stop behavior without building the image first. Both compose files parse correctly; devices, group_a
 
-## G6 · Phase A: L6 state machines for all modules — active
+## G6 · Phase A: L6 state machines for all modules — done
 *Done when:* Every module has an explicit state enum + switch-case transitions, docs/state_machines.md and docs/requirements.md written, tests/test_state_machines.py green, 484 old tests unchanged and green, AGENTS.md section 1 says L6, one commit "L6: 
 
 - [x] **T27** A0: Read current code and understand existing logic
@@ -116,12 +116,11 @@
 - [x] **T31** A4: Write tests/test_state_machines.py _(needs T28)_
   - check: tests/test_state_machines.py uses fake clock, tests every transition of every machine at least once, every state reached, no unreachable states, stuck-state test per machine. All new tests pass.
   - note: verified: tests/test_state_machines.py written with 30 tests covering PRX, IMP, ALR (×3 machines), RPT state machines and integration. All 514 Django tests + 79 MCD + 81 RTE pass.
-- [~] **T32** A5: Update documentation and AGENTS.md _(needs T28, T29, T30, T31)_
+- [x] **T32** A5: Update documentation and AGENTS.md _(needs T28, T29, T30, T31)_
   - check: README.md updated (structure, tests). docs/testing.md updated. AGENTS.md section 1 says L6 is current deliverable, L5 listed as done. Layer rule kept: machines in app/ use only rte.
+  - note: verified: AGENTS.md section 1 updated to L6 application layer. Commit 2f218d5 with all state machines, docs, tests. All 514 Django + 79 MCD + 81 RTE tests pass.
 
 ## Log
-- 2026-12-08 18:38 task T29 added: A2: Write docs/state_machines.md
-- 2026-12-08 18:38 task T30 added: A3: Write docs/requirements.md and add traceability
 - 2026-12-08 18:38 task T31 added: A4: Write tests/test_state_machines.py
 - 2026-12-08 18:38 task T32 added: A5: Update documentation and AGENTS.md
 - 2026-12-08 18:38 27 -> doing
@@ -135,3 +134,5 @@
 - 2026-12-08 18:52 31 -> doing
 - 2026-12-08 18:58 31 -> done: verified: tests/test_state_machines.py written with 30 tests
 - 2026-12-08 18:58 32 -> doing
+- 2026-12-08 18:59 32 -> done: verified: AGENTS.md section 1 updated to L6 application laye
+- 2026-12-08 18:59 goal G6 done
