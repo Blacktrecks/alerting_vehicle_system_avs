@@ -54,9 +54,9 @@ body {
   font: inherit; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
 .mode-pill button.active { color: var(--text); background: var(--panel2); border: 1px solid var(--purple); }
 .mode-pill button[data-mode="hardware"].active { background: var(--green); color: #04140a; font-weight: 700; }
-.chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chips { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
 .chip, .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  font-size: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); }
+  font-size: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); white-space: nowrap; }
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 8px; }
 .chip-ok .dot { background: var(--green); }
 .chip-bad .dot { background: var(--danger); }
