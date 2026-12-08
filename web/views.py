@@ -9,6 +9,21 @@ from django.views.decorators.http import require_GET, require_POST
 from . import api
 from . import exports as exporter
 
+NAV_ITEMS = [
+    {"key": "dashboard", "label": "Dashboard", "url": "/", "icon": "dashboard"},
+    {"key": "radio", "label": "Radio", "url": "/radio/", "icon": "radio"},
+    {"key": "hardware", "label": "Hardware", "url": "/hardware/", "icon": "hardware"},
+    {"key": "logs", "label": "Logs", "url": "/logs/", "icon": "logs"},
+    {"key": "system", "label": "System", "url": "/system/", "icon": "system"},
+]
+
+
+def _page_context(request, page_key, **extra):
+    """Add nav and active page to the context."""
+    ctx = {"nav": NAV_ITEMS, "active": page_key, "page": page_key}
+    ctx.update(extra)
+    return ctx
+
 
 def _params(request):
     """Request parameters from a JSON body or a form post."""
@@ -29,42 +44,42 @@ def _json(result):
 # ----------------------------------------------------------------------------- pages
 @require_GET
 def page_dashboard(request):
-    return render(request, "web/dashboard.html", {"page": "dashboard"})
+    return render(request, "web/dashboard.html", _page_context(request, "dashboard"))
 
 
 @require_GET
 def page_devices(request):
-    return render(request, "web/radio.html", {"page": "radio", "subtab": "devices"})
+    return render(request, "web/radio.html", _page_context(request, "radio", subtab="devices"))
 
 
 @require_GET
 def page_simulation(request):
-    return render(request, "web/hardware.html", {"page": "hardware", "subtab": "sim-inputs"})
+    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab="sim-inputs"))
 
 
 @require_GET
 def page_tests(request):
-    return render(request, "web/hardware.html", {"page": "hardware", "subtab": "test-report"})
+    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab="test-report"))
 
 
 @require_GET
 def page_radio(request):
-    return render(request, "web/radio.html", {"page": "radio", "subtab": request.GET.get("sub", "messages")})
+    return render(request, "web/radio.html", _page_context(request, "radio", subtab=request.GET.get("sub", "messages")))
 
 
 @require_GET
 def page_hardware(request):
-    return render(request, "web/hardware.html", {"page": "hardware", "subtab": request.GET.get("sub", "bench")})
+    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab=request.GET.get("sub", "bench")))
 
 
 @require_GET
 def page_logs(request):
-    return render(request, "web/logs.html", {"page": "logs"})
+    return render(request, "web/logs.html", _page_context(request, "logs"))
 
 
 @require_GET
 def page_system(request):
-    return render(request, "web/system_page.html", {"page": "system"})
+    return render(request, "web/system_page.html", _page_context(request, "system"))
 
 
 # ------------------------------------------------------------------------------ API

@@ -1,13 +1,21 @@
 "use strict";
-/* Shared shell: API calls with CSRF, 500 ms poll with a 2 s timeout, heartbeat, mode pill, toast. */
+/* Shared shell: API calls with CSRF, poll with back-off, stale/offline banner, heartbeat, mode pill, toast. */
 
 const CSRF = document.querySelector('meta[name="csrf-token"]').content;
 const POLL_MS = 500;
 const FETCH_TIMEOUT_MS = 2000;
+const STALE_AFTER_MS = 2000;
+const BACKOFF_MAX_MS = 4000;
 const stateListeners = [];
 
 let lastGood = null;          // last good state payload
+let lastOkMs = null;          // timestamp of last successful poll
 let connectionLost = false;
+let pollTimer = null;
+let pollInFlight = false;
+let consecutiveFailures = 0;
+let bannerEl = null;
+let reconnectedTimer = null;
 
 async function api(path, method, body) {
   const controller = new AbortController();
@@ -76,27 +84,100 @@ function showLost(ageS) {
   stateListeners.forEach(function (fn) { fn(s); });
 }
 
+function ensureBanner() {
+  if (!bannerEl) {
+    bannerEl = document.getElementById("state-banner");
+    if (!bannerEl) {
+      bannerEl = el("div", "", "state-banner");
+      bannerEl.id = "state-banner";
+      bannerEl.setAttribute("role", "status");
+      bannerEl.setAttribute("aria-live", "polite");
+      document.querySelector(".topbar").after(bannerEl);
+    }
+  }
+  return bannerEl;
+}
+
+function setBanner(state, message) {
+  const banner = ensureBanner();
+  banner.textContent = message || state;
+  banner.className = "state-banner state-" + state;
+  banner.hidden = false;
+}
+
+function hideBanner() {
+  if (bannerEl) bannerEl.hidden = true;
+}
+
+function setStaleClass(stale) {
+  document.body.classList.toggle("stale", stale);
+}
+
+function schedulePoll(delayMs) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, delayMs);
+}
+
 async function poll() {
+  if (pollInFlight) { schedulePoll(POLL_MS); return; }
+  if (document.hidden) { schedulePoll(POLL_MS); return; }
+
+  pollInFlight = true;
   const result = await api("/api/state/");
+  pollInFlight = false;
+
   if (result.ok) {
     const s = result.data;
+    const wasDisconnected = connectionLost;
     lastGood = s;
+    lastOkMs = Date.now();
     connectionLost = false;
+    consecutiveFailures = 0;
+
     document.getElementById("badge-sim").hidden = !s.simulation.any;
-    setChip("chip-mesh", "LoRa Meshtastic", s.mesh.connected, s.mesh.simulated, s.mesh.last_rx_age_s);
+    setChip("chip-mesh", "LoRa", s.mesh.connected, s.mesh.simulated, s.mesh.last_rx_age_s);
     setChip("chip-zigbee", "Zigbee", s.zigbee.connected, s.zigbee.simulated, s.zigbee.last_rx_age_s);
     setModePill(s.mode || null);
     beat();
+    setStaleClass(false);
+
+    if (!s.running) {
+      setBanner("stopped", "RUNTIME STOPPED");
+    } else if (wasDisconnected) {
+      onReconnected();
+    } else {
+      hideBanner();
+    }
+
     stateListeners.forEach(function (fn) { fn(s); });
+    schedulePoll(POLL_MS);
   } else {
+    consecutiveFailures++;
     connectionLost = true;
-    const age = lastGood ? Math.round((Date.now() / 1000) - lastGood.server_time) : null;
-    setChip("chip-mesh", "LoRa Meshtastic", false, false);
+    setChip("chip-mesh", "LoRa", false, false);
     setChip("chip-zigbee", "Zigbee", false, false);
-    toast("Connection lost" + (age !== null ? " (" + age + " s)" : ""), true);
-    showLost(age);
+
+    const age = lastOkMs ? Math.round((Date.now() - lastOkMs) / 1000) : null;
+    if (age !== null && age >= 2) {
+      setStaleClass(true);
+      setBanner("offline", "NO DATA: cannot reach the Pi");
+      showLost(age);
+    } else if (lastOkMs === null) {
+      setBanner("loading", "Connecting\u2026");
+    }
+
+    const backoff = Math.min(POLL_MS * Math.pow(2, consecutiveFailures), BACKOFF_MAX_MS);
+    schedulePoll(backoff);
   }
-  setTimeout(poll, POLL_MS);
+}
+
+function onReconnected() {
+  if (reconnectedTimer) clearTimeout(reconnectedTimer);
+  setBanner("live", "Reconnected");
+  reconnectedTimer = setTimeout(function () {
+    hideBanner();
+    reconnectedTimer = null;
+  }, 3000);
 }
 
 function setModePill(mode) {
@@ -143,9 +224,9 @@ document.querySelectorAll("[data-nav]").forEach(function (a) {
 });
 
 document.getElementById("stop-all").addEventListener("click", function () {
-  confirmDialog("Stop all", "Switches the buzzer and the LED off now.", async function () {
+  confirmDialog("Outputs off", "Switches the buzzer and the LED off now. A real alert will switch them on again.", async function () {
     const result = await api("/api/outputs/off/", "POST", {});
-    toast(result.ok ? "Buzzer and LED switched off" : (result.data.error || "refused"), !result.ok);
+    toast(result.ok ? "Test outputs off. A real alert will switch them on again." : (result.data.error || "refused"), !result.ok);
   });
 });
 

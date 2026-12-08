@@ -59,8 +59,9 @@ class ShellTests(unittest.TestCase):
     def test_tab_links_in_base(self):
         with open(os.path.join(TEMPLATES, "base.html"), encoding="utf-8") as handle:
             text = handle.read()
-        for tab in TABS:
-            self.assertIn("{%% url 'web:%s' %%}" % TAB_ROUTES[tab], text, tab)
+        # Nav is now rendered from a loop over NAV_ITEMS in views.py, not hardcoded urls.
+        self.assertIn("{% for item in nav %}", text)
+        self.assertIn("aria-current", text)
 
     def test_top_bar_has_the_shell_parts(self):
         with open(os.path.join(TEMPLATES, "base.html"), encoding="utf-8") as handle:

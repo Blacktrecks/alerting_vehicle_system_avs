@@ -1,7 +1,8 @@
 {% extends "web/base.html" %}
 {% load static %}
-{% block title %}Radio | Proximity and Impact Warning{% endblock %}
+{% block title %}Radio — AVS{% endblock %}
 {% block content %}
+  <h1>Radio</h1>
   <div class="subtabs" role="tablist">
     <button type="button" class="active" data-sub="messages">Messages</button>
     <a class="btn" href="{% url 'web:devices' %}">Devices</a>

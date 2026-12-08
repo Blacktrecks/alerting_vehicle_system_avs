@@ -45,7 +45,7 @@ sudo apt update
 sudo apt install python3-lgpio python3-venv git
 sudo usermod -aG dialout,gpio "$USER"        # log out and in again afterwards
 
-cd proximity-warning                          # the project folder
+cd alerting_vehicle_system_AVS                # the project folder
 python3 -m venv --system-site-packages .venv  # system site packages: lgpio comes from apt
 . .venv/bin/activate
 pip install -r requirements-pi.txt

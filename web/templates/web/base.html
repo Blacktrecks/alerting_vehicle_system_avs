@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}Proximity and Impact Warning{% endblock %}</title>
+  <title>{% block title %}AVS — Proximity and Impact Warning{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2300e676' d='M12 2L2 22h20L12 2zm0 6l6.5 13h-13L12 8z'/%3E%3C/svg%3E" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'web/css/app.css' %}">
 </head>
 <body data-page="{{ page }}">
@@ -37,32 +38,29 @@
 
   <div class="shell">
     <nav class="rail" aria-label="Main navigation">
-      <a class="rail-item" href="{% url 'web:index' %}" data-nav="dashboard">
-        <svg><use href="#i-dashboard"/></svg><span class="label">Dashboard</span></a>
-      <a class="rail-item" href="{% url 'web:radio' %}" data-nav="radio">
-        <svg><use href="#i-radio"/></svg><span class="label">Radio</span></a>
-      <a class="rail-item" href="{% url 'web:hardware' %}" data-nav="hardware">
-        <svg><use href="#i-hardware"/></svg><span class="label">Hardware</span></a>
-      <a class="rail-item" href="{% url 'web:logs' %}" data-nav="logs">
-        <svg><use href="#i-logs"/></svg><span class="label">Logs</span></a>
-      <a class="rail-item" href="{% url 'web:system' %}" data-nav="system">
-        <svg><use href="#i-system"/></svg><span class="label">System</span></a>
+      {% for item in nav %}
+        <a class="rail-item{% if item.key == active %} active{% endif %}" href="{{ item.url }}" data-nav="{{ item.key }}"{% if item.key == active %} aria-current="page"{% endif %}>
+          <svg><use href="#i-{{ item.icon }}"/></svg><span class="label">{{ item.label }}</span></a>
+      {% endfor %}
     </nav>
 
     <div class="main">
       <header class="topbar">
-        <span class="brand">AVS</span>
+        <div class="brand-block">
+          <span class="brand">AVS</span>
+          <span class="subtitle">Proximity and Impact Warning</span>
+        </div>
         <div class="mode-pill" role="group" aria-label="Mode">
           <button type="button" id="mode-sim" data-mode="simulation">SIM</button>
           <button type="button" id="mode-hw" data-mode="hardware">HW</button>
         </div>
         <div class="chips">
-          <span class="chip" id="chip-mesh">LoRa Meshtastic: --</span>
-          <span class="chip" id="chip-zigbee">Zigbee: --</span>
+          <span class="chip" id="chip-mesh"><span class="dot"></span>LoRa: --</span>
+          <span class="chip" id="chip-zigbee"><span class="dot"></span>Zigbee: --</span>
           <span class="heartbeat" id="heartbeat" title="Last successful poll"></span>
           <span class="badge badge-sim" id="badge-sim" hidden>SIMULATION</span>
         </div>
-        <button type="button" class="btn btn-stop" id="stop-all">Stop all</button>
+        <button type="button" class="btn btn-stop" id="stop-all">Outputs off</button>
       </header>
 
       <main class="content">

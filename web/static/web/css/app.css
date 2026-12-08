@@ -43,9 +43,12 @@ body {
 
 /* ---- top bar ---- */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
-  border-bottom: 1px solid var(--line); background: var(--panel); }
-.brand { font-weight: 700; letter-spacing: .04em; color: var(--purple); }
+.topbar { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 10; }
+@media (max-height: 600px) { .topbar { position: static; } }
+.brand-block { display: flex; flex-direction: column; gap: 2px; }
+.brand { font-weight: 700; letter-spacing: .04em; color: var(--purple); font-size: 16px; }
+.subtitle { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 .mode-pill { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .mode-pill button { min-height: 32px; padding: 4px 12px; border: 0; background: transparent; color: var(--muted);
   font: inherit; font-size: 12px; letter-spacing: .08em; cursor: pointer; }
@@ -54,6 +57,9 @@ body {
 .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .chip, .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
   font-size: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: 0 0 8px; }
+.chip-ok .dot { background: var(--green); }
+.chip-bad .dot { background: var(--danger); }
 .chip-ok { color: var(--green); border-color: #1d5c34; }
 .chip-bad, .badge-bad { color: var(--danger); border-color: #6b2029; }
 .chip-sim, .badge-sim { color: #fff; background: #2a1b45; border-color: var(--purple); font-weight: 700; }
@@ -173,14 +179,22 @@ input[type="range"] { padding: 0; }
 .fail { color: var(--danger); font-weight: 700; }
 .skip { color: var(--muted); font-weight: 700; }
 
+/* ---- state banner (stale/offline/stopped) ---- */
+.state-banner { position: fixed; top: 48px; left: 0; right: 0; padding: 12px 16px; text-align: center;
+  font-weight: 700; font-size: 14px; z-index: 20; border-bottom: 1px solid var(--line); }
+.state-banner[hidden] { display: none; }
+.state-loading { background: var(--panel2); color: var(--muted); }
+.state-stale, .state-offline { background: #3a1f1f; color: var(--danger); border-color: var(--danger); }
+.state-stopped { background: #2a2a2a; color: var(--warning); }
+body.stale .distance, body.stale .num, body.stale .proximity .marker { opacity: .4; filter: grayscale(1); }
+
 /* ---- phones ---- */
 @media (max-width: 600px) {
   .shell { flex-direction: column; }
   .rail { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .rail-item .label { display: none; }
   .distance { font-size: 44px; }
   /* Top bar wraps instead of clipping the chips on a phone-width screen. */
-  .topbar { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .topbar { height: auto; flex-wrap: wrap; gap: 8px; padding: 8px 12px; position: static; }
   .chips { flex-basis: 100%; }
   /* Rail labels show on phones too: an icon-only rail is unreadable here. */
   .rail-item .label { display: block; font-size: 12px; }
@@ -193,5 +207,9 @@ input[type="range"] { padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .banner, .heartbeat, .drawer { animation: none; transition: none; }
+  .banner, .heartbeat, .drawer, .state-banner { animation: none; transition: none; }
 }
+
+/* ---- accessibility ---- */
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+h1 { margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--text); }

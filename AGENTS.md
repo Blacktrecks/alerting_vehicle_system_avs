@@ -12,7 +12,12 @@ over Zigbee (short range) and LoRa Meshtastic (long range). **Warning only: neve
 stay green: the 26 RTE functions, their tables and `rte/test.py` change only as section 9 says.
 
 Core (must stay small and clean): `mcd`, `ioc`, `sched`, `rte`, `app`, `sdc` links and packets.
-Optional (frozen, fix bugs only): `sim`, `sdc/registry.py`, `web` pages other than the dashboard, kiosk scripts.
+Optional (frozen, fix bugs only): `sim`, `sdc/registry.py`, kiosk scripts.
+
+**Amendment (owner, 2026-12-08, UI redesign task):** the whole web UI (templates, `app.css`, JS) may be redesigned.
+Python behaviour of `web/api.py` may only gain NEW fields (additive); no existing key, URL or status code changes.
+No new Python packages, no JS framework, no build step, no CDN, no web fonts (the Pi has no internet in the car).
+Docker may add OS packages in the image only.
 
 ## 2. Hardware truth (this is ALL the hardware that exists)
 - Raspberry Pi 5 (target) and Pi 4 (development, host `Pi4Master`). Raspberry Pi OS, Python 3.11+, GPIO through `lgpio`.
@@ -93,22 +98,9 @@ MCD_HW_TESTS=1 MCD_SIMULATE=0 python -m mcd.test        # on the Pi only, with t
 7. `sudo ./scripts/install-service.sh`; reboot; confirm buzzer and LED are off at boot and after `systemctl stop`.
 
 ## 9. Work status and open work
-**Done (commits on `fix/l5-hardware-hardening`, tests green, hardware items still need the Pi):**
-1. Replay guard resync after a sender reboot (`fa2204f`). 2. GPIO chip label parsing (`5bc4f31`). 3. Ultrasonic median of 3
-and kernel edge timestamps (`457f650`). 4. Bounded radio connect and "connecting" state (`8826574`). 5. Hardware doc fixes
-(`e3b79e3`). 6. Repo hygiene: `*.docx` and `*.zip` are git-ignored (`98a0b93`).
-Hardware behaviour of 2, 3 and 4 is **not verified** until section 8 is run on the Pi.
-
-**Open work, in this order, each on its own branch from the merged previous one. The full text of each task is in
-`docs/agent_prompts.md` (Prompt 1, 2, 3). Reading that file for the task you were given is allowed; it is the explicit
-permission for the features below. Nothing else may be added.**
-- **Prompt 1, application logic (L1-L5):** "no target" is not a sensor fault; remote-alert rules (beep only on new or
-  escalated alert, hold time, dedup across radios, last 5); readable node names; approach trend (display only);
-  additive `/api/state/` fields. Do NOT change `app/imp.py`.
-- **Prompt 2, diagnostics backend (D1-D8):** log buffer, packet log, sensor history, runtime mode switch, hardware test
-  jobs, system info, query and export endpoints, optional `DASHBOARD_TOKEN`. Needs Prompt 1.
-- **Prompt 3, UI redesign with five tabs.** Needs the API from Prompts 1 and 2.
-Do NOT start anything else (maps, GPS, more pages, more device types).
+Done, see PIANO.md (owner authorization: the UI redesign prompt of 2026-12-08 replaces the old open-work list;
+Prompts 1-3 in `docs/agent_prompts.md` are complete). Hardware behaviour of the radio and sensor fixes is
+**not verified** until section 8 is run on the Pi.
 
 ## 10. Rules for the agent
 - Work on the current branch. One small commit per open-work item, message `fix(layer): ...` or `docs: ...`.
