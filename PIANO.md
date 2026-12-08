@@ -66,12 +66,13 @@
 - [x] **T17** Devices: two-step confirm, refresh by key, pause on focus, text badges
   - check: No window.confirm; buttons arm/confirm inline; list updates in place; badges show state/role/address as text.
   - note: verified: commits eb06046 and 85fcba8; 467 Django tests OK, 14 JS tests pass. Devices page: two-step confirm (no window.confirm), refresh by key (rows update in place), pause refresh while button focused/pressed <2 s, text badges for state/role/address.
-- [ ] **T18** Tests page: warning, spinners, disable during run, summary line
+- [x] **T18** Tests page: warning, spinners, disable during run, summary line
   - check: Warning text above buzzer test; per-row spinner; all buttons disabled during run; summary "X PASS, Y SKIP, Z FAIL"; result kept until next run.
+  - note: verified: commit b39e8da; 467 Django tests OK. Tests page: warning text above buzzer test, per-row spinner, all buttons disabled during run, summary line "X PASS, Y SKIP, Z FAIL", result kept until next run.
+- [ ] **T19** Simulation: shared banner+bar, presets from thresholds, "No echo" label
+  - check: Shared banner+distance bar at top; remove duplicate "Live state" card; presets from thresholds_cm; "No echo" sets slider label; disabled controls show reason inline.
 
 ## Log
-- 2026-12-08 17:23 11 -> done: verified: :root now has tokens per design brief — colours (-
-- 2026-12-08 17:23 12 -> doing
 - 2026-12-08 17:40 12 -> done: verified: screenshots docs/screenshots/dashboard_clear_800x4
 - 2026-12-08 17:40 13 -> done: verified: distance bar zones from thresholds_cm with marker 
 - 2026-12-08 17:40 14 -> doing
@@ -85,3 +86,5 @@
 - 2026-12-08 17:46 task T17 added: Devices: two-step confirm, refresh by key, pause on focus, t
 - 2026-12-08 17:49 task T18 added: Tests page: warning, spinners, disable during run, summary l
 - 2026-12-08 17:49 17 -> done: verified: commits eb06046 and 85fcba8; 467 Django tests OK, 
+- 2026-12-08 17:50 18 -> done: verified: commit b39e8da; 467 Django tests OK. Tests page: w
+- 2026-12-08 17:50 task T19 added: Simulation: shared banner+bar, presets from thresholds, "No 
