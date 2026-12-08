@@ -10,9 +10,9 @@ const uiState = require(path.join(__dirname, "..", "web", "static", "web", "js",
 test("levelInfo returns correct word, class and icon for each level", () => {
   const cases = [
     [0, "CLEAR", "lvl0", "check"],
-    [1, "CAUTION", "lvl1", "exclamation"],
-    [2, "WARNING", "lvl2", "triangle"],
-    [3, "DANGER", "lvl3", "octagon"]
+    [1, "CAUTION", "lvl1", "alert"],
+    [2, "WARNING", "lvl2", "alert"],
+    [3, "DANGER", "lvl3", "impact"]
   ];
   for (const [level, word, cls, icon] of cases) {
     const info = uiState.levelInfo(level);

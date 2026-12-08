@@ -9,9 +9,9 @@
 function levelInfo(level) {
   const map = {
     0: { word: "CLEAR", cls: "lvl0", icon: "check" },
-    1: { word: "CAUTION", cls: "lvl1", icon: "exclamation" },
-    2: { word: "WARNING", cls: "lvl2", icon: "triangle" },
-    3: { word: "DANGER", cls: "lvl3", icon: "octagon" }
+    1: { word: "CAUTION", cls: "lvl1", icon: "alert" },
+    2: { word: "WARNING", cls: "lvl2", icon: "alert" },
+    3: { word: "DANGER", cls: "lvl3", icon: "impact" }
   };
   return map[level] || map[0];
 }

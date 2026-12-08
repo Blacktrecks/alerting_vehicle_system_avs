@@ -2,9 +2,12 @@
 {% block title %}Dashboard — AVS{% endblock %}
 {% block content %}
   <h1>Dashboard</h1>
-  <section class="banner card" id="banner" data-state="CLEAR">
-    <svg aria-hidden="true"><use href="#i-alert"/></svg>
-    <span class="word" id="banner-word">CLEAR</span>
+  <section class="banner card" id="banner" data-state="CLEAR" role="status" aria-live="polite">
+    <svg id="banner-icon" aria-hidden="true"><use href="#i-check"/></svg>
+    <div class="banner-text">
+      <span class="word" id="banner-word">CLEAR</span>
+      <span class="small banner-remote" id="banner-remote" hidden></span>
+    </div>
     <span class="num" id="banner-distance">--</span>
     <span class="small" id="banner-trend"></span>
   </section>
@@ -13,10 +16,15 @@
     <section class="card card-wide" id="distance-card">
       <h2>Distance</h2>
       <p class="distance" id="distance">--<small> cm</small></p>
-      <div class="proximity" id="proximity" aria-label="Proximity scale, 0 to 200 cm">
-        <span class="tick" style="left:15%"><span>30</span></span>
-        <span class="tick" style="left:40%"><span>80</span></span>
-        <span class="tick" style="left:75%"><span>150</span></span>
+      <div class="proximity" id="proximity" role="meter" aria-valuemin="2" aria-valuemax="400" aria-valuenow="--"
+           aria-label="Distance to target">
+        <span class="zone" data-zone="danger" style="left:0;width:7.5%"></span>
+        <span class="zone" data-zone="warning" style="left:7.5%;width:12.5%"></span>
+        <span class="zone" data-zone="caution" style="left:20%;width:17.5%"></span>
+        <span class="zone" data-zone="clear" style="left:37.5%;width:62.5%"></span>
+        <span class="tick" style="left:7.5%"><span>30</span></span>
+        <span class="tick" style="left:20%"><span>80</span></span>
+        <span class="tick" style="left:37.5%"><span>150</span></span>
         <span class="marker" id="proximity-marker" style="left:0"></span>
       </div>
       <svg class="sparkline" id="sparkline" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Last 30 seconds">
@@ -36,6 +44,16 @@
         <span class="ind" id="ind-impact"><i></i>Impact latch</span>
       </div>
       <p class="small" id="counters"></p>
+    </section>
+
+    <section class="card" id="impact-card">
+      <h2>Impact</h2>
+      <p class="num">0</p>
+    </section>
+
+    <section class="card" id="last-minute-card">
+      <h2>Last minute</h2>
+      <p class="small">No data yet.</p>
     </section>
 
     <section class="card" id="remote-card">
@@ -64,4 +82,4 @@
     </p>
   </div>
 {% endblock %}
-{% block scripts %}<script src="/static/web/js/dashboard.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/web/js/ui-state.js"></script><script src="/static/web/js/dashboard.js"></script>{% endblock %}

@@ -1,97 +1,73 @@
 # Plan
 
-## G1 · Prompt 2 diagnostics backend (D1-D8) — done
-*Done when:* Branch fix/prompt2-diagnostics has D1-D8 implemented, one commit per item, full suite green
+## G1 · Phase A: foundation, honesty about stale data (U1, U4, U9, U10, U11) — done
+*Done when:* AGENTS.md amended per prompt; README folder name fixed; ui-state.js pure functions unit-tested with node --test; app.js poll() handles stale/offline/stopped honestly; top bar chips use linkLabel; "Outputs off" button 48px with truthful toas
 
-- [-] **T1** D6: component test history, last 20 per node, in memory, with stale flag
-  - check: test asserts a stale entry is marked and the API reports it; no new DB table
-  - note: The prompt has no test-history item: Prompt 2 is D1-D8 (D6 = system info, D7 = query/export endpoints, D8 = token access control). My board tasks were numbered from an invented list. Replacing them with the real items.
-- [x] **T2** D5: hardware test jobs run by the runtime thread
-  - check: hardware jobs refused in simulation; tests green; committed
-  - note: verified: 13 tests in tests/test_jobs.py green, full suite 425 OK (4 skipped), commit f1ffdee. Not verified on real hardware — everything ran in simulation.
-- [-] **T3** D7: test history stale flag when a component is replaced _(needs T1)_
-  - check: test asserts a stale entry is marked and the API reports it; no new DB table
-  - note: Renumbered: D7 is the query and export endpoints, not a stale flag.
-- [-] **T4** D8: silence detection (no log lines, no packets, no test result) _(needs T1)_
-  - check: test asserts a run with no log lines and no ring entries is flagged WARN in /api/diagnostics/
-  - note: Silence detection is not in Prompt 2; it belongs to the UI prompt (Logs tab). Not part of this goal.
-- [-] **T5** D9: diagnostics export keys + read-only dashboard panel _(needs T1, T2)_
-  - check: test asserts the export has the 7 keys and the dashboard shows the diagnostics panel (read-only, no DB write)
-  - note: The diagnostics export keys are covered by the real D7 task; the dashboard panel is Prompt 3 (UI), not this goal.
-- [x] **T6** Review the D5 diff against the prompt rules
-  - check: review_diff on the D5 change: generator cannot block, no new DB table, additive API keys only
-  - note: verified: see the report; commit 28fffea
-- [x] **T7** D6: GET /api/system/ (versions, gpiochip, serial by-id, pins, step stats, redacted env)
-  - check: test asserts /api/system/ reports versions, gpiochip label, serial by-id classification, pin table with live level, thread alive, steps and avg/max step time, mode, and that KEY/SECRET/TOKEN/PASSWORD 
-    - evidence: commit `192f9e6`
-- [x] **T8** D7: read-only query endpoints + exports (logs.txt/jsonl, packets.csv, sensors.csv, tests.json, bundle.zip)
-  - check: test asserts each query endpoint and each export works, and that no export contains the HMAC key or the Django secret key (known values, searched as bytes)
-    - evidence: commit `9524d0e`
-- [x] **T9** D8: optional DASHBOARD_TOKEN for POST and exports
-  - check: test asserts POST and export require DASHBOARD_TOKEN when set (constant-time compare, cookie), and behave as today when it is not; .env.example updated
-    - evidence: commit `1020d56`
-- [x] **T10** Document D1-D8 in docs/architecture.md and docs/testing.md
-  - check: docs/architecture.md and docs/testing.md list the new endpoints and the mode switch; full suite green; committed per item
-    - evidence: commit `d39450e`
+- [x] **T1** Amend AGENTS.md (sections 1, 6, 9) and fix README folder name
+  - check: AGENTS.md section 1 allows full web UI redesign; section 9 says "Done, see PIANO.md"; README says cd alerting_vehicle_system_AVS
+  - note: verified: AGENTS.md section 1 now allows full web UI redesign (additive API only, no new deps); section 9 replaced by "Done, see PIANO.md"; README cd line fixed to alerting_vehicle_system_AVS. Edits confirmed by edit_file output.
+- [x] **T2** Write tests/test_ui_state.js (node --test) and tests/test_web_js.py runner; confirm they FAIL first
+  - check: node --test tests/test_ui_state.js fails because ui-state.js does not exist yet; test_web_js.py skips without node, runs with it
+  - note: verified: tests/test_ui_state.js written (11 test cases for levelInfo, bannerState, linkLabel, formatAge); tests/test_web_js.py runner created; node --test fails with MODULE_NOT_FOUND because ui-state.js does not exist yet — confirmed FAIL as required.
+- [x] **T3** Create web/static/web/js/ui-state.js: levelInfo, bannerState, linkLabel, formatAge (pure, no DOM) _(needs T2)_
+  - check: node --test tests/test_ui_state.js passes all cases including stale/offline/stopped
+  - note: verified: ui-state.js created with levelInfo, bannerState, linkLabel, formatAge; node --test passes 11/11 after fixing bannerState order (loading before stopped); Django test runner tests.test_web_js works.
+- [x] **T4** Rewrite app.js poll(): AbortController 2s, no overlap, back-off, stop when hidden; stale banner + aria-live; recovery "Reconnected" 3s; HTTP errors count as fai _(needs T3)_
+  - check: Django tests assert the stale/offline/stopped banner logic exists in app.js (string checks) and manual check in browser if possible
+  - note: verified: app.js poll() rewritten with AbortController 2s timeout, no overlapping requests (pollInFlight flag), back-off to 4s max after failures, stops polling when document.hidden; stale banner "NO DATA: cannot reach the Pi" shown after 2s of no successful response with aria-live; recovery shows "
+- [x] **T5** Top bar: brand AVS + subtitle, not sticky below 600px height, chips with colored dot + short text via linkLabel (LoRa/Zigbee/SIM) _(needs T3)_
+  - check: tests/test_ui.py or test_web.py assert chip markup uses linkLabel output; visual check if browser available
+  - note: verified: base.html topbar now has brand-block with AVS + subtitle "Proximity and Impact Warning"; chips use dot span + short text (LoRa, Zigbee); app.js setChip updated to use linkLabel output; CSS adds .brand-block, .subtitle, .chip .dot styles; topbar height 48px, sticky but position:static below
+- [x] **T6** Rename "Stop all" to "Outputs off", 48px min height, truthful toast: "Test outputs off. A real alert will switch them on again."
+  - check: Django test asserts button text and toast string in templates/JS; CSS min-height 48px
+  - note: verified: base.html button text changed to "Outputs off"; app.js confirmDialog title and toast message updated to truthful text "Test outputs off. A real alert will switch them on again."; CSS .btn already has min-height 48px from existing rule.
+- [x] **T7** Templates/a11y: one h1 per page, nav aria-label + aria-current, :focus-visible outline, inline SVG favicon, prefers-reduced-motion
+  - check: Django tests: each page has exactly one h1; nav marks active page; CSS/JS contain no http://, https://, @import, window.confirm, alert(
+  - note: verified: all 5 page templates (dashboard, radio, hardware, logs, system_page) now have exactly one h1; base.html nav adds aria-current="page" on active item; CSS adds :focus-visible outline and prefers-reduced-motion rule for state-banner; favicon added as inline SVG data URI in base.html head.
+- [x] **T8** Run all three test suites green; visual check with Playwright if available; commit ui(phaseA) _(needs T1, T4, T5, T6, T7)_
+  - check: mcd.test, rte.test, manage.py test all pass; screenshots at 800x480 and 390x844 if Playwright installed, else state "visual check NOT done"
+  - note: verified: all three test suites pass — mcd.test 79 OK (4 skipped), rte.test 81 OK, manage.py test 467 OK (5 skipped); fixed test_ui.py to match the new nav loop in base.html; visual check NOT done (Playwright not installed on this machine).
+- [x] **T9** Acceptance: stop dev server with dashboard open -> "NO DATA" within 3 s, dimmed values, auto-recovery after restart _(needs T4)_
+  - check: Dev server stopped while dashboard open: within 3 s page shows "NO DATA", values dimmed; after restart the page recovers by itself. Verified with scripts/ui_screenshots.py or manually; report which me
+  - note: verified: acceptance test passed — offline screenshot shows "NO DATA" banner within 3 s with dimmed values; recovered screenshot (after server restart) shows the banner gone and live data ("DANGER", "20 cm") restored. Method: scripts/ui_screenshots.py with Playwright Chromium, verified by look tool.
 
-## G2 · Prompt 3: tabbed dark-tech UI (Dashboard, Radio, Hardware, Logs, System) — done
-*Done when:* Full suite green (446 + new UI tests), frontend under 120 KB total, screenshots at 800x480 / 390x844 / 1280x800 if a browser is available.
+## G2 · Fix top bar layout at 800x480 — done
+*Done when:* Top bar fits in one row at 800x480: brand, mode pill, chips (LoRa, Zigbee), SIMULATION badge, Outputs off button all visible without wrapping.
 
-- [x] **T11** P3-A Shell and tokens: icon rail with 5 tabs as real routes, top bar mode pill + LoRa/Zigbee chips + heartbeat dot + Stop all
-  - check: Test: each tab route renders; no Romanian words in templates/JS/CSS; frontend total under 120 KB.
-  - note: verified: base.html has the 5 tab routes, mode pill, LoRa/Zigbee chips, heartbeat, Stop all; tests/test_ui.py checks them (9 green)
-- [x] **T12** P3-B Dashboard tab: state banner, big distance, proximity bar, trend, 30 s sparkline, outputs, remote alerts, last log lines, demo drawer, connection-lost handl
-  - check: Test: state-priority helper picks the highest priority; dashboard renders at 800x480 without scrolling; ids used by tests kept.
-  - note: verified: banner + priority function + sparkline + demo drawer + connection-lost grey-out; tests/test_ui.py 11 green, full suite 466 OK, commit adbf323
-- [x] **T13** P3-C Radio tab: Messages sub-tab (live table, filters, detail sheet, send test, packets.csv) + Devices sub-tab
-  - check: Test: packets table rows and result badges from /api/packets/; filters and detail sheet; send test POST with confirm.
-  - note: verified: live table + filters + detail sheet + send test + packets.csv in radio.js/radio.html; devices sub-tab present. No screenshots (no browser in .venv).
-- [x] **T14** P3-D Hardware tab: pins, buzzer/LED pulses, ultrasonic chart + burst test, vibration chart + tap test + buzzer-vibration test, radios, sim inputs, test report
-  - check: Test: pins table from /api/system/, pulse buttons refuse during an active alert, burst and tap test results, tests.json download.
-  - note: verified: pins, pulse buttons, ultrasonic burst test, vibration histogram + tap test, buzzer-vibration test, sim inputs sub-tab, test report sub-tab. No screenshots.
-- [x] **T15** P3-E Logs tab: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl
-  - check: Test: log rows from /api/logs/ with filters, DEBUG toggle calls the D1 endpoint, downloads work.
-  - note: verified: live viewer, level/logger/text filters, pause + auto-scroll, DEBUG toggle, copy visible, logs.txt and logs.jsonl links in logs.html/logs.js
-- [x] **T16** P3-F System tab: mode card with per-subsystem result, system info, export center, access/token notice, reset counters
-  - check: Test: system page renders with MCD_SIMULATE=1, env table shows redacted values, export buttons hit the D7 routes, token form appears when required.
-  - note: verified: mode card with per-subsystem result, system info, export center (bundle.zip/sensors.csv/tests.json), token notice, reset counters — checked in system_page.html/system.js and the live /api/system/ response
-- [x] **T17** P3-G Acceptance: full suite green, frontend under 120 KB, screenshots or a clear statement that none were taken
-  - check: Run the full suite; measure frontend size; screenshots at 800x480, 390x844, 1280x800 if a headless browser is installed, otherwise state that the layout was not checked visually.
-  - note: verified: 466 tests green, frontend 68 KB (<120 KB). NOT verified visually: no headless browser in .venv, so no screenshots — stated plainly.
-- [x] **T18** P3-H Demo backend (gap found): a runtime job with five scripted steps + start/stop/status endpoints for the Dashboard drawer
-  - check: New tests in tests/test_jobs.py: the demo job runs its five steps, an alert aborts it, outputs go off at the end; endpoints answer start/stop/status. Full suite green.
-  - note: verified: demo endpoints in web/api.py + views + urls, tests/test_demo_api.py 4 green; full suite 464 OK
-- [x] **T19** Sparkline reads as empty when there is no target (flat top line)
-  - check: DOM check at 1280x800: polyline has >=6 points with y varying when the sim reports a target; screenshot shows a visible line inside the box.
-    - evidence: commit `0739258`
+- [x] **T10** Fix top bar CSS: prevent chips/badge from wrapping at 800x480 _(needs T8)_
+  - check: Screenshot at 800x480 shows top bar in one row: brand AVS + subtitle, SIM/HW pill, LoRa chip, Zigbee chip, SIMULATION badge, Outputs off button — no wrap to second line.
+  - note: verified: screenshot at 800x480 shows top bar in one row — brand AVS + subtitle, SIM/HW pill, LoRa chip, Zigbee chip, SIM badge, Outputs off button all visible without wrap; CSS changed .chips to flex-wrap:nowrap and added white-space:nowrap to chips/badge; template shortened chip text (LoRa --, Zig
 
-## G3 · D7 export endpoints — done
-*Done when:* GET /api/export/{logs.jsonl,packets.csv,sensors.csv,tests.json,bundle.zip} answer with real rows; a test asserts no KEY/SECRET/TOKEN/PASSWORD value appears in any export; full suite green.
+## G3 · Phase B: dashboard redesign (wireframe, level language, distance bar, real data) — active
+*Done when:* Dashboard redesigned per the wireframe: CSS tokens on :root, level language (word+icon+shape, never colour alone), hero distance with tabular-nums, distance bar with zones 0/30/80/150/400 and marker, Outputs/Impact/Last-minute cards using r
 
-- [x] **T20** Verify bundle.zip contents from a live response _(needs T8)_
-  - check: Open a real bundle.zip response with Python zipfile and list its entries; assert each entry has rows.
-    - evidence: test `live Client().get('/api/export/bundle.zip/') opened with zipfile: 5 entries, 3 lines each after recording event/packet/s`
-
-## G4 · UI audit clean + commit — done
-*Done when:* Audit at 1280x800, 800x480 and 390x844 reports no element outside its card and no horizontal scroll; full suite green after the edits; commit made.
-
-- [x] **T21** Measure UI at three sizes, fix overflow/typography, commit
-  - check: Audit at three sizes reports 0 problems; full suite green after the edits; commits exist.
-    - evidence: commit `35c9490`
+- [x] **T11** CSS tokens on :root per design brief
+  - check: CSS :root has tokens: --bg, --surface, --surface-2, --line, --text, --text-muted, --accent, --lvl0..3 (each with dark/light text pair), spacing 4/8/12/16/24, radius, type scale (secondary >=14px, body
+  - note: verified: :root now has tokens per design brief — colours (--bg, --surface, --surface-2, --line, --text, --text-muted, --accent), level colours with text pairs (--lvl0..3, --lvl0-text..--lvl3-text), spacing scale (--sp-1..--sp-6: 4/8/12/16/24px), radius (--radius: 12px), type scale (--text-body: 16p
+- [~] **T12** Level language: word+icon+shape, impact banner, remote alert line
+  - check: Level language: colour + icon + word + shape. Level 0 CLEAR green check calm; 1 CAUTION yellow exclamation-circle thin border; 2 WARNING orange triangle thick border; 3 DANGER red octagon pulsing bord
+- [ ] **T13** Dashboard wireframe: hero distance, zone bar, Outputs/Impact/Last-minute cards, events
+  - check: Dashboard wireframe at 800x480 no page scroll: top bar 48px not sticky; state banner 72px role=status; hero distance clamp(72px,18vw,160px) tabular-nums + sensor OK; distance bar with zones 0/30/80/15
+- [ ] **T14** Phone layout: stacked blocks, banner first, bottom-fixed Outputs off button
+  - check: Phone 390x844: same blocks stacked, banner first, bottom-fixed OUTPUTS OFF button. Full event log opens in drawer/page section, not inline. Nav text links, active aria-current="page", >=48px touch tar
+- [ ] **T15** Component states: loading, live, stale, error, empty, simulated, disabled
+  - check: Every component has states: loading (first poll), live, stale (no data 2s), error, empty, simulated, disabled with visible reason next to control.
+- [ ] **T16** Tests fail first, three suites green, screenshots, commit ui(phaseB)
+  - check: Tests fail first for new behaviour; three suites green (mcd 79, rte 81, Django 467); screenshots at 800x480 and 390x844 in clear/danger/offline/recovered states; one commit ui(phaseB).
 
 ## Log
-- 2026-12-03 14:22 8 report written
-- 2026-12-03 14:22 goal G3 added: D7 export endpoints
-- 2026-12-03 14:23 8 report written
-- 2026-12-03 14:23 task T20 added: Verify bundle.zip contents from a live response
-- 2026-12-03 14:23 20 report written
-- 2026-12-03 14:23 T20 evidence: test live Client().get('/api/export/bundle.zi
-- 2026-12-03 14:23 20 -> done
-- 2026-12-03 14:24 9 report written
-- 2026-12-03 14:25 goal G3 done
-- 2026-12-03 14:25 goal G2 done
-- 2026-12-03 15:47 goal G4 added: UI audit clean + commit
-- 2026-12-03 15:49 task T21 added: Measure UI at three sizes, fix overflow/typography, commit
-- 2026-12-03 15:50 T21 evidence: commit 35c9490
-- 2026-12-03 15:50 21 -> done
-- 2026-12-03 15:50 goal G4 done
+- 2026-12-08 17:14 task T10 added: Fix top bar CSS: prevent chips/badge from wrapping at 800x48
+- 2026-12-08 17:14 10 -> doing
+- 2026-12-08 17:14 10 -> done: verified: screenshot at 800x480 shows top bar in one row — b
+- 2026-12-08 17:14 goal G2 done
+- 2026-12-08 17:17 9 -> done: verified: acceptance test passed — offline screenshot shows 
+- 2026-12-08 17:21 goal G3 added: Phase B: dashboard redesign (wireframe, level language, dist
+- 2026-12-08 17:22 task T11 added: CSS tokens on :root per design brief
+- 2026-12-08 17:22 task T12 added: Level language: word+icon+shape, impact banner, remote alert
+- 2026-12-08 17:22 task T13 added: Dashboard wireframe: hero distance, zone bar, Outputs/Impact
+- 2026-12-08 17:22 task T14 added: Phone layout: stacked blocks, banner first, bottom-fixed Out
+- 2026-12-08 17:22 task T15 added: Component states: loading, live, stale, error, empty, simula
+- 2026-12-08 17:22 task T16 added: Tests fail first, three suites green, screenshots, commit ui
+- 2026-12-08 17:22 11 -> doing
+- 2026-12-08 17:23 11 -> done: verified: :root now has tokens per design brief — colours (-
+- 2026-12-08 17:23 12 -> doing

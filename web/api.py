@@ -13,6 +13,7 @@ from app import demo
 from app import jobs as JOBS
 from app import node
 from app.names import APP_node_name
+from app.prx import PRX_THRESHOLDS_CM, PRX_HYSTERESIS_CM
 from rte import (RTE_u8GetMeshStatus, RTE_u8GetZigbeeStatus, RTE_u8ReadAlertLevel,
                  RTE_u8ReadRemoteAlertLevel, RTE_u16ReadDistanceCm, RTE_u16SendMeshText,
                  RTE_u16SendZigbeeAlert)
@@ -100,6 +101,11 @@ def state():
         "report": status["report"],
         "events": events,
         "server_time": time.time(),
+        # additive fields for Phase B dashboard (no existing keys changed)
+        "thresholds_cm": [list(t) for t in PRX_THRESHOLDS_CM],  # [[30,3],[80,2],[150,1]]
+        "hysteresis_cm": PRX_HYSTERESIS_CM,
+        "distance_range_cm": [2, 400],
+        "api_version": 1,
     }
 
 

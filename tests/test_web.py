@@ -33,7 +33,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 STATE_KEYS = {"time", "running", "distance_cm", "sensor_fault", "no_target", "trend", "level", "buzzer",
               "led", "impact", "remote_level", "last_remote_alert", "remote_alerts", "mesh", "zigbee",
               "simulation", "counters", "vibration_edges_total", "impacts_total", "report", "events",
-              "server_time"}
+              "server_time", "thresholds_cm", "hysteresis_cm", "distance_range_cm", "api_version"}
 _ENV = {"MCD_SIMULATE": "1", "MESH_HMAC_KEY": "web-test-key", "MESH_NODE_ID": "0x01020304"}
 _CLEAR = ("ZIGBEE_PORT", "MESHTASTIC_PORT", "MCD_ZIGBEE_PORT", "MCD_MESHTASTIC_PORT", "MCD_SERIAL_BY_ID_DIR",
           "SIM_V2_PORT", "SIM_V2_HOST", "SIM_V3_PORT", "SIM_V3_HOST")
@@ -401,7 +401,7 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_base_template_has_the_simulation_badge(self):
         with open(os.path.join(ROOT, "web/templates/web/base.html"), encoding="utf-8") as handle:
-            self.assertIn("SIMULATION", handle.read())
+            self.assertIn("SIMULATED", handle.read())
 
 
 @unittest.skipUnless(HAVE_DJANGO, "needs Django (run with manage.py test)")
@@ -426,7 +426,7 @@ class DjangoViewTests(SimpleTestCase):
             response = self.client.get(reverse("web:" + name))
             self.assertEqual(response.status_code, 200, name)
             self.assertContains(response, "Proximity and Impact Warning")
-            self.assertContains(response, "SIMULATION")
+            self.assertContains(response, "SIMULATED")
             self.assertContains(response, "csrf-token")
 
     def test_state_json_schema(self):

@@ -71,10 +71,21 @@ with sync_playwright() as p:
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content},
             body: JSON.stringify({distance_cm: 20})
+        }).then(r => r.json())
+    """)
+    page.wait_for_timeout(1500)
+    take_screenshots(page, "dashboard_danger")
+
+    # State 3: remote alert (inject a remote alert via simulation API)
+    page.evaluate("""
+        fetch('/api/sim/remote-alert/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content},
+            body: JSON.stringify({vehicle: 'V2', script: 'danger', radio: 'mesh'})
         })
     """)
     time.sleep(1.5)
-    take_screenshots(page, "dashboard_danger")
+    take_screenshots(page, "dashboard_remote")
 
     # State 3: offline (stop the server) — acceptance: within 3 s the page shows NO DATA
     server.shutdown()

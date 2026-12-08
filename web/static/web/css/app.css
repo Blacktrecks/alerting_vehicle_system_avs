@@ -2,26 +2,49 @@
    Animates only transform and opacity; no backdrop-filter, no large blurs (Raspberry Pi kiosk). */
 
 :root {
+  /* colours */
   --bg: #07040d;
-  --panel: #0e0a16;
-  --panel2: #130e1d;
+  --surface: #0e0a16;
+  --surface-2: #130e1d;
   --line: #2b1d45;
-  --purple: #a259ff;
-  --glow: #7c3aed;
-  --green: #2ee66b;
   --text: #ece8f5;
-  --muted: #8b84a0;
-  --caution: #f5d90a;
-  --warning: #ff8a1f;
-  --danger: #ff3b4e;
+  --text-muted: #8b84a0;
+  --accent: #a259ff;
+  /* level colours + dark/light text pairs */
+  --lvl0: #2ee66b; --lvl0-text: #04140a;
+  --lvl1: #f5d90a; --lvl1-text: #14110a;
+  --lvl2: #ff8a1f; --lvl2-text: #140a04;
+  --lvl3: #ff3b4e; --lvl3-text: #14040a;
+  /* spacing scale */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px;
+  /* radius */
+  --radius: 12px;
+  /* type scale */
+  --text-body: 16px;
+  --text-secondary: 14px;
+  --hero-distance: clamp(72px, 18vw, 160px);
+  /* fonts */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* legacy aliases (keep old names working) */
+  --panel: var(--surface);
+  --panel2: var(--surface-2);
+  --purple: var(--accent);
+  --glow: #7c3aed;
+  --green: var(--lvl0);
+  --muted: var(--text-muted);
+  --caution: var(--lvl1);
+  --warning: var(--lvl2);
+  --danger: var(--lvl3);
 }
 
 * { box-sizing: border-box; }
 
+/* SVG sprite: keep in DOM for <use> references, take no space */
+body > svg[hidden] { position: absolute; width: 0; height: 0; overflow: hidden; }
+
 body {
-  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px;
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--text-body);
   background-image: radial-gradient(circle at 1px 1px, rgba(162, 89, 255, .10) 1px, transparent 1px);
   background-size: 22px 22px;
 }
@@ -70,7 +93,7 @@ body {
 @keyframes beat { 0% { opacity: 1; transform: scale(1.4); } 100% { opacity: .35; transform: scale(1); } }
 
 /* ---- content and cards ---- */
-.content { padding: 12px; flex: 1; }
+.content { padding: 8px 12px; flex: 1; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   padding: 12px; box-shadow: 0 0 18px rgba(124, 58, 237, .12); }
@@ -78,15 +101,17 @@ body {
   border-left: 1px solid var(--purple); border-top: 1px solid var(--purple); opacity: .6; }
 .card-wide { grid-column: 1 / -1; }
 h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--purple); }
-.small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.small { color: var(--text-muted); font-size: var(--text-secondary); overflow-wrap: anywhere; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ---- state banner ---- */
-.banner { display: flex; align-items: center; gap: 12px; min-height: 90px; padding: 12px 16px; border-radius: 12px;
+.banner { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 16px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--line);
   border-image: linear-gradient(90deg, var(--glow), var(--line)) 1; }
-.banner .word { font-size: 26px; font-weight: 800; letter-spacing: .04em; }
-.banner svg { width: 26px; height: 26px; }
+.banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.banner .word { font-size: 26px; font-weight: 800; letter-spacing: .04em; line-height: 1.1; }
+.banner-remote { color: var(--text-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner svg { width: 26px; height: 26px; flex-shrink: 0; }
 .banner[data-state="CLEAR"] { color: var(--green); }
 .banner[data-state="CAUTION"] { color: var(--caution); }
 .banner[data-state="WARNING"] { color: var(--warning); }
@@ -101,11 +126,16 @@ body.lost .distance, body.lost .num, body.lost .proximity .marker { color: var(-
 .distance { font-family: var(--mono); font-size: clamp(48px, 10vw, 96px); font-weight: 800; color: var(--green);
   line-height: 1; font-variant-numeric: tabular-nums; }
 .distance small { font-size: .25em; color: var(--muted); font-weight: 500; }
-.proximity { position: relative; height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.proximity { position: relative; height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); overflow: hidden; }
+.proximity .zone { position: absolute; top: 0; bottom: 0; opacity: .35; }
+.proximity .zone[data-zone="danger"] { background: var(--lvl3); }
+.proximity .zone[data-zone="warning"] { background: var(--lvl2); }
+.proximity .zone[data-zone="caution"] { background: var(--lvl1); }
+.proximity .zone[data-zone="clear"] { background: var(--lvl0); }
 .proximity .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .proximity .tick span { position: absolute; top: -16px; left: -8px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
-.proximity .marker { position: absolute; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: var(--purple);
-  box-shadow: 0 0 8px var(--glow); }
+.proximity .marker { position: absolute; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: var(--text);
+  box-shadow: 0 0 8px var(--glow); transition: left .3s ease; }
 .sparkline { width: 100%; height: 60px; }
 .sparkline polyline { stroke-width: 2; }
 .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -212,4 +242,4 @@ body.stale .distance, body.stale .num, body.stale .proximity .marker { opacity: 
 
 /* ---- accessibility ---- */
 :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-h1 { margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--text); }
+h1 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--text); }

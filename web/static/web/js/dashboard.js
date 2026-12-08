@@ -11,6 +11,34 @@ function paint(s) {
   const banner = document.getElementById("banner");
   banner.dataset.state = word;
   document.getElementById("banner-word").textContent = word;
+
+  /* Level language: icon + word + shape, never colour alone. */
+  const info = levelInfo(Number(s.level || 0));
+  const iconUse = document.querySelector("#banner-icon use");
+  if (iconUse) iconUse.setAttribute("href", "#i-" + info.icon);
+  banner.classList.remove("lvl0", "lvl1", "lvl2", "lvl3");
+  banner.classList.add(info.cls);
+
+  /* Impact is a separate, higher-priority banner state. */
+  if (s.impact) {
+    banner.dataset.state = "IMPACT";
+    document.getElementById("banner-word").textContent = "IMPACT";
+    const impactIcon = document.querySelector("#banner-icon use");
+    if (impactIcon) impactIcon.setAttribute("href", "#i-alert");
+  }
+
+  /* Remote alert adds a second line while remote_level > 0. */
+  const remoteLine = document.getElementById("banner-remote");
+  if (s.remote_level > 0 && s.last_remote_alert) {
+    const a = s.last_remote_alert;
+    remoteLine.textContent = (a.name || "V" + (a.node || "?")) + " via " + (a.radio || "remote") + ": " +
+      levelInfo(a.level).word.toLowerCase() + " at " + (a.distance_cm !== undefined ? a.distance_cm : "?") +
+      " cm, " + formatAge(a.age_s || 0) + " ago";
+    remoteLine.hidden = false;
+  } else {
+    remoteLine.hidden = true;
+  }
+
   const distance = s.connection_lost ? "--" :
       (s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm);
   document.body.classList.toggle("lost", !!s.connection_lost);
@@ -20,9 +48,30 @@ function paint(s) {
   document.getElementById("banner-trend").textContent = trend;
   document.getElementById("distance").innerHTML = distance + '<small> cm</small>';
 
+  /* Sensor fault: hero shows --, banner shows SENSOR FAULT in warning style. */
+  if (s.sensor_fault) {
+    document.getElementById("distance").innerHTML = '--<small> cm</small>';
+    banner.dataset.state = "SENSOR FAULT";
+    document.getElementById("banner-word").textContent = "SENSOR FAULT: no valid echo";
+    const faultIcon = document.querySelector("#banner-icon use");
+    if (faultIcon) faultIcon.setAttribute("href", "#i-alert");
+  }
+
   const marker = document.getElementById("proximity-marker");
+  const proximity = document.getElementById("proximity");
   const cm = typeof distance === "number" ? distance : null;
-  marker.style.left = Math.min(100, (cm / MAX_CM) * 100) + "%";
+  if (marker && cm !== null) {
+    /* Log scale: 2 cm at left, 400 cm at right. Zones from thresholds_cm. */
+    const minLog = Math.log(2), maxLog = Math.log(400);
+    const clamped = Math.max(2, Math.min(400, cm));
+    const pct = ((Math.log(clamped) - minLog) / (maxLog - minLog)) * 100;
+    marker.style.left = pct + "%";
+    /* Accessible text: "20 centimetres, level 3" */
+    if (proximity) {
+      proximity.setAttribute("aria-valuenow", String(clamped));
+      proximity.setAttribute("aria-valuetext", clamped + " centimetres, level " + s.level);
+    }
+  }
 
   history.push(cm);
   if (history.length > HISTORY_POINTS) history.shift();
@@ -42,6 +91,7 @@ function paint(s) {
 
   paintRemote(s);
   paintLog(s);
+  paintCards(s);
   if (word === "CONNECTION LOST") {
     document.getElementById("banner-trend").textContent =
       s.lost_age_s !== null && s.lost_age_s !== undefined ? "last good update " + s.lost_age_s + " s ago" : "";
@@ -51,6 +101,36 @@ function paint(s) {
 function setInd(id, on) {
   const node = document.getElementById(id);
   node.classList.toggle("on", Boolean(on));
+}
+
+/* Impact, Last-minute and last-3-events cards from real API data. */
+function paintCards(s) {
+  const impactCard = document.getElementById("impact-card");
+  if (impactCard) {
+    const impactsTotal = s.impacts_total || 0;
+    const lastImpact = (s.events || []).filter(function (e) { return e.kind === "impact"; }).pop();
+    impactCard.innerHTML = '<h2>Impact</h2><p class="num">' + impactsTotal + '</p>' +
+      (lastImpact ? '<p class="small">Last: ' + new Date(lastImpact.time * 1000).toLocaleTimeString() + '</p>' : '');
+  }
+  const lastMinuteCard = document.getElementById("last-minute-card");
+  if (lastMinuteCard && s.report) {
+    const r = s.report;
+    lastMinuteCard.innerHTML = '<h2>Last minute</h2>' +
+      '<p class="small">Samples: ' + r.samples + '</p>' +
+      '<p class="small">Max level: ' + r.max_level + '</p>' +
+      '<p class="small">Min distance: ' + (r.min_distance_cm !== undefined ? r.min_distance_cm : "--") + ' cm</p>' +
+      '<p class="small">Impacts: ' + r.impacts + '</p>';
+  }
+  const eventsBox = document.getElementById("events");
+  if (eventsBox) {
+    eventsBox.innerHTML = "";
+    (s.events || []).slice(-3).forEach(function (e) {
+      const row = el("div", "", "event-row");
+      row.appendChild(el("span", new Date(e.time * 1000).toLocaleTimeString()));
+      row.appendChild(el("span", e.kind || "?"));
+      eventsBox.appendChild(row);
+    });
+  }
 }
 
 function drawSparkline() {
