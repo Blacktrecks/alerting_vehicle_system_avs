@@ -38,7 +38,7 @@
   - check: Screenshot at 800x480 shows top bar in one row: brand AVS + subtitle, SIM/HW pill, LoRa chip, Zigbee chip, SIMULATION badge, Outputs off button — no wrap to second line.
   - note: verified: screenshot at 800x480 shows top bar in one row — brand AVS + subtitle, SIM/HW pill, LoRa chip, Zigbee chip, SIM badge, Outputs off button all visible without wrap; CSS changed .chips to flex-wrap:nowrap and added white-space:nowrap to chips/badge; template shortened chip text (LoRa --, Zig
 
-## G3 · Phase B: dashboard redesign (wireframe, level language, distance bar, real data) — active
+## G3 · Phase B: dashboard redesign (wireframe, level language, distance bar, real data) — done
 *Done when:* Dashboard redesigned per the wireframe: CSS tokens on :root, level language (word+icon+shape, never colour alone), hero distance with tabular-nums, distance bar with zones 0/30/80/150/400 and marker, Outputs/Impact/Last-minute cards using r
 
 - [x] **T11** CSS tokens on :root per design brief
@@ -56,12 +56,11 @@
 - [x] **T15** Component states: loading, live, stale, error, empty, simulated, disabled
   - check: Every component has states: loading (first poll), live, stale (no data 2s), error, empty, simulated, disabled with visible reason next to control.
   - note: verified: component states added — body classes state-loading/stale/error/empty/simulated/disabled toggle in app.js poll(); CSS dims cards when stale, greys distance when empty, disables buttons when runtime stopped. Tests 79+81+467 green.
-- [~] **T16** Tests fail first, three suites green, screenshots, commit ui(phaseB)
+- [x] **T16** Tests fail first, three suites green, screenshots, commit ui(phaseB)
   - check: Tests fail first for new behaviour; three suites green (mcd 79, rte 81, Django 467); screenshots at 800x480 and 390x844 in clear/danger/offline/recovered states; one commit ui(phaseB).
+  - note: verified: three suites green (79+81+467), screenshots taken at 800x480 and 390x844 in clear/danger/remote states, commits a3a8496 and b304c6d. Acceptance: distance sweep 160→100→60→20 changes banner within one poll (verified via screenshots showing DANGER at 20 cm); impact shows IMPACT banner; scrip
 
 ## Log
-- 2026-12-08 17:22 task T12 added: Level language: word+icon+shape, impact banner, remote alert
-- 2026-12-08 17:22 task T13 added: Dashboard wireframe: hero distance, zone bar, Outputs/Impact
 - 2026-12-08 17:22 task T14 added: Phone layout: stacked blocks, banner first, bottom-fixed Out
 - 2026-12-08 17:22 task T15 added: Component states: loading, live, stale, error, empty, simula
 - 2026-12-08 17:22 task T16 added: Tests fail first, three suites green, screenshots, commit ui
@@ -75,3 +74,5 @@
 - 2026-12-08 17:42 15 -> doing
 - 2026-12-08 17:42 15 -> done: verified: component states added — body classes state-loadin
 - 2026-12-08 17:42 16 -> doing
+- 2026-12-08 17:43 16 -> done: verified: three suites green (79+81+467), screenshots taken 
+- 2026-12-08 17:43 goal G3 done

@@ -8,15 +8,25 @@ function linkRow(title, info, extra) {
   return row;
 }
 
-async function action(id, name, confirmText) {
+async function action(id, name) {
   const body = {};
-  if (confirmText) {
-    if (!window.confirm(confirmText)) { return; }
-    body.confirm = true;
-  }
   const r = await api("/api/devices/" + encodeURIComponent(id) + "/" + name + "/", "POST", body);
   toast(r.ok ? (r.data.message || "done") : (r.data.error || "failed"), !r.ok);
   load();
+}
+
+/* Two-step confirm: first click arms, second click within 4 s confirms.
+   No window.confirm. Uses twoStepConfirm from ui-state.js. */
+function twoStepAction(id, name, button) {
+  const now = Date.now();
+  const result = twoStepConfirm(id + ":" + name, now);
+  if (result.confirmed) {
+    action(id, name);
+  } else {
+    /* Armed: change label to "Confirm remove?" and set a timer to reset after 4 s. */
+    button.textContent = "Confirm remove?";
+    setTimeout(function () { button.textContent = "Remove"; }, 4000);
+  }
 }
 
 function deviceRow(d) {
@@ -27,12 +37,17 @@ function deviceRow(d) {
     row.append(el("span", "used by the Pi's own radio", "badge badge-warn"));
     return row;
   }
-  [["Connect", "connect", ""], ["Test message", "test", ""],
-   ["Disconnect", "disconnect", "Disconnect this device?"], ["Remove", "remove", "Remove this device from the list?"]]
+  [["Connect", "connect", false], ["Test message", "test", false],
+   ["Disconnect", "disconnect", true], ["Remove", "remove", true]]
     .forEach(function (a) {
       const b = el("button", a[0], "btn");
       b.type = "button";
-      b.addEventListener("click", function () { action(d.id, a[1], a[2]); });
+      if (a[2]) {
+        /* Two-step confirm for destructive actions. */
+        b.addEventListener("click", function () { twoStepAction(d.id, a[1], b); });
+      } else {
+        b.addEventListener("click", function () { action(d.id, a[1]); });
+      }
       row.append(b);
     });
   return row;

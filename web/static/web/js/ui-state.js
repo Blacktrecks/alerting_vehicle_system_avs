@@ -70,6 +70,22 @@ function formatAge(s) {
 }
 
 /* Export for Node.js tests; in the browser these are global. */
+/* Two-step confirm: first click arms, second click within 4 s confirms.
+   Pure function, no DOM. Used by devices.js for Remove/Disconnect. */
+const _confirmState = {};
+function twoStepConfirm(id, now) {
+  const key = String(id);
+  const st = _confirmState[key];
+  if (!st || now - st.armedAt > 4000) {
+    /* Not armed or expired: this click arms it. */
+    _confirmState[key] = { armedAt: now };
+    return { armed: true, confirmed: false, label: "Confirm remove?" };
+  }
+  /* Armed and fresh: this click confirms. */
+  delete _confirmState[key];
+  return { armed: false, confirmed: true, label: "Remove" };
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { levelInfo, bannerState, linkLabel, formatAge };
+  module.exports = { levelInfo, bannerState, linkLabel, formatAge, twoStepConfirm };
 }

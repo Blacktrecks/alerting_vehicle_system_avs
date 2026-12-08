@@ -74,3 +74,32 @@ test("formatAge formats seconds correctly", () => {
   assert.strictEqual(uiState.formatAge(65), "1 min 5 s");
   assert.strictEqual(uiState.formatAge(3661), "1 h 1 min");
 });
+
+/* Phase C: two-step confirm as a pure function. */
+test("twoStepConfirm: first click arms, second click within 4 s confirms", () => {
+  const now = 1000;
+  let state = uiState.twoStepConfirm("remove", now);
+  assert.strictEqual(state.armed, true, "first click arms");
+  assert.strictEqual(state.confirmed, false, "not confirmed yet");
+
+  state = uiState.twoStepConfirm("remove", now + 100);
+  assert.strictEqual(state.confirmed, true, "confirmed on second click");
+});
+
+test("twoStepConfirm: disarms after 4 s", () => {
+  let state = uiState.twoStepConfirm("remove", 1000);
+  assert.strictEqual(state.armed, true);
+
+  state = uiState.twoStepConfirm("remove", 5200); // 4.1 s later: expired, so this click re-arms
+  assert.strictEqual(state.armed, true, "re-armed after expiry");
+  assert.strictEqual(state.confirmed, false, "not confirmed after expiry");
+});
+
+test("twoStepConfirm: different ids are independent", () => {
+  let state = uiState.twoStepConfirm("a", 1000);
+  assert.strictEqual(state.armed, true, "a armed");
+
+  state = uiState.twoStepConfirm("b", 1100);
+  assert.strictEqual(state.armed, true, "b armed independently");
+  assert.strictEqual(state.confirmed, false, "b not confirmed by a's click");
+});
