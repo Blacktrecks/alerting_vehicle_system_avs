@@ -95,6 +95,7 @@ body {
 /* ---- content and cards ---- */
 .content { padding: 8px 12px; flex: 1; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.grid[hidden] { display: none; }
 .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   padding: 12px; box-shadow: 0 0 18px rgba(124, 58, 237, .12); }
 .card::before { content: ""; position: absolute; left: 8px; top: 8px; width: 10px; height: 10px;
