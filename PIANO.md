@@ -143,8 +143,11 @@
   - check: Keyboard shortcuts work: 1-5 for tabs, space for demo, esc to close modals
   - note: verified: Keyboard shortcuts for navigation. Added keydown listener in web/static/web/js/app.js: 1-5 navigate to tabs, ? toggles help dialog, Escape closes it. Help dialog with shortcut list in web/templates/web/base.html. All 521 tests pass. Commit 231dabf.
 
+## G9 · Fix dashboard layout on desktop — active
+*Done when:* Dashboard grid shows 2 columns at 800px width, buttons aligned, screenshots removed from repo
+
+
 ## Log
-- 2026-12-08 19:04 33 -> doing
 - 2026-12-08 19:10 33 -> done: verified: commit d18228d, all tests pass (514 Django, 79 MCD
 - 2026-12-08 19:10 goal G7 done
 - 2026-12-08 19:17 goal G8 added: Phase C: UI polish and new features (alert history, threshol
@@ -159,3 +162,4 @@
 - 2026-12-08 19:33 36 -> done: verified: Threshold editor on system page. Added runtime thr
 - 2026-12-08 19:33 37 -> done: verified: Keyboard shortcuts for navigation. Added keydown l
 - 2026-12-08 19:33 goal G8 done
+- 2026-12-15 16:36 goal G9 added: Fix dashboard layout on desktop

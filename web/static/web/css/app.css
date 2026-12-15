@@ -93,7 +93,7 @@ body {
 @keyframes beat { 0% { opacity: 1; transform: scale(1.4); } 100% { opacity: .35; transform: scale(1); } }
 
 /* ---- content and cards: better spacing and hierarchy ---- */
-.content { padding: 16px; flex: 1; max-width: 1400px; margin: 0 auto; }
+.content { padding: 16px; flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .grid[hidden] { display: none; }
 .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;

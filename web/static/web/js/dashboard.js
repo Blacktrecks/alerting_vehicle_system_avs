@@ -25,6 +25,9 @@ function paint(s) {
       statusText = distance !== null ? "Warning: obstacle at " + distance + " cm. Slow down." : "Warning: obstacle approaching.";
     } else if (word === "CAUTION") {
       statusText = distance !== null ? "Caution: obstacle at " + distance + " cm. Stay alert." : "Caution: obstacle in range.";
+    } else if (word === "CONNECTION LOST") {
+      statusText = "NO DATA: cannot reach the system. Last good update " +
+        (s.lost_age_s !== undefined && s.lost_age_s !== null ? s.lost_age_s + " s ago." : "unknown.");
     } else {
       statusText = distance !== null ? "Clear. Nearest obstacle at " + distance + " cm." : "System ready. No obstacles detected.";
     }
