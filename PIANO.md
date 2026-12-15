@@ -148,7 +148,6 @@
 
 
 ## Log
-- 2026-12-08 19:10 goal G7 done
 - 2026-12-08 19:17 goal G8 added: Phase C: UI polish and new features (alert history, threshol
 - 2026-12-08 19:17 task T34 added: Visual polish: spacing, typography, card hierarchy
 - 2026-12-08 19:17 task T35 added: Alert history timeline on dashboard
@@ -163,3 +162,4 @@
 - 2026-12-08 19:33 goal G8 done
 - 2026-12-15 16:36 goal G9 added: Fix dashboard layout on desktop
 - 2026-12-15 16:49 goal G9 done
+- 2026-12-15 16:49 9 report written
