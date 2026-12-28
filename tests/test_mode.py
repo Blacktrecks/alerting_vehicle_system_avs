@@ -19,7 +19,6 @@ class ModeTests(unittest.TestCase):
         # The runtime is started by tests/test_web.py, so the switch restarts it here. A Django
         # request runs in another thread: the switch must not be called while one is in progress.
         self._was_running = node.NODE_bIsRunning()
-        self._was_running = node.NODE_bIsRunning()
         if self._was_running:
             node.NODE_vStop()
 

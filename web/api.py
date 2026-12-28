@@ -17,7 +17,7 @@ from app.names import APP_node_name
 from rte import (RTE_u8GetMeshStatus, RTE_u8GetZigbeeStatus, RTE_u8ReadAlertLevel,
                  RTE_u8ReadRemoteAlertLevel, RTE_u16ReadDistanceCm, RTE_u16SendMeshText,
                  RTE_u16SendZigbeeAlert)
-from rte.sim_support import SIM_bInjectVibrationEdges, SIM_bSensorsSimulated, SIM_bSetDistanceCm
+from rte.sim_support import gpio_disabled, SIM_bInjectVibrationEdges, SIM_bSensorsSimulated, SIM_bSetDistanceCm
 from sim import devices, vehicles
 
 PULSE_DEFAULT_MS = 500
@@ -85,7 +85,7 @@ def state():
     zigbee = _link_state(radios["zigbee"], _age_s(status["last_rx_ms"].get("zigbee"), now_ms))
     mesh["connected"] = bool(RTE_u8GetMeshStatus())
     zigbee["connected"] = bool(RTE_u8GetZigbeeStatus())
-    sensors_simulated = bool(SIM_bSensorsSimulated())
+    sensors_simulated = not gpio_disabled() and bool(SIM_bSensorsSimulated())
     remote = status["last_remote_alert"]
     if remote:
         remote["age_s"] = _age_s(remote.pop("received_ms"), now_ms)
@@ -237,7 +237,7 @@ def _wait(predicate, timeout_s=1.5):
 
 def _result(name, status, detail):
     simulated = (devices.radio_info()[name].get("simulated") if name in ("meshtastic", "zigbee")
-                 else SIM_bSensorsSimulated() and name != "rte")
+                 else not gpio_disabled() and SIM_bSensorsSimulated() and name != "rte")
     if simulated and "SIMULATED" not in detail:
         detail = "SIMULATED " + detail
     outcome = {"SKIP": "SKIPPED", "REFUSED": "BLOCKED"}.get(status, status)
@@ -353,7 +353,10 @@ def _component(name):
     if (name in ("buzzer_led", "vibration", "ultrasonic") and
             node.NODE_tModeState()["subsystems"]["sensors"]["state"] == "disabled"):
         return _result(name, "BLOCKED", "GPIO disabled")
-    return TESTS[name]()
+    result = TESTS[name]()
+    if node.NODE_bIsRunning():
+        node.execute(node.record_component, result)
+    return result
 
 
 # ------------------------------------------------------------------------------ demo

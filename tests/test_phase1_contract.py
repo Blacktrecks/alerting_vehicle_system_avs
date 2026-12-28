@@ -46,7 +46,9 @@ class PhaseOneContracts(unittest.TestCase):
         self.assertIn("vibration", client.get("/api/sensors/history/").json())
         self.assertEqual(client.post("/api/sim/vibration/", {"count": 3}).json()["edges"], 3)
         self.assertEqual(client.post("/api/mesh/test/", {"text": "ABC"}).json()["sent_bytes"], 3)
-        self.assertEqual(api.tests_run("meshtastic")[1]["results"][0]["outcome"], "SIMULATED")
+        row = api.tests_run("meshtastic")[1]["results"][0]
+        self.assertEqual(row["outcome"], "SIMULATED")
+        self.assertIn(row, api.tests_list()[1]["results"])
 
     def test_token_session(self):
         with patch.dict(os.environ, DASHBOARD_TOKEN="fixture"):

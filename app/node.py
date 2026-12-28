@@ -11,7 +11,7 @@ import time
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from rte.sim_support import maintain_links, simulated_roundtrip
+from rte.sim_support import gpio_disabled, maintain_links, simulated_roundtrip
 
 import diag
 
@@ -113,7 +113,7 @@ class NodeRuntime:
 
     def log(self, text, level="INFO"):
         """One event for the dashboard, and the same line as a real log record (D1)."""
-        if RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated" and "SIMULATED" not in text:
+        if not gpio_disabled() and RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated" and "SIMULATED" not in text:
             text = "SIMULATED " + text
         entry = diag.DIAG_vLog(text, level)
         self.events.append({"time": time.time(), "text": text})
@@ -126,8 +126,9 @@ class NodeRuntime:
             if JOBS_vAdvance(gen, self, now_ms) is not None:
                 self.jobs.pop(name, None)
         old_level = self.level
-        self.level = PRX_vStep(self.prx, now_ms)
-        self.distance_cm = RTE_u16ReadDistanceCm()
+        if not gpio_disabled():
+            self.level = PRX_vStep(self.prx, now_ms)
+            self.distance_cm = RTE_u16ReadDistanceCm()
         valid = self.distance_cm != RTE_DISTANCE_INVALID
         self.rpt.add_sample(self.distance_cm, self.level, valid)
         if self.level != old_level:
@@ -139,9 +140,10 @@ class NodeRuntime:
             self.log("sensor recovered")
         self._fault_prev = self.prx.fault
 
-        self._record_history(now_ms, valid)
+        if not gpio_disabled():
+            self._record_history(now_ms, valid)
 
-        if IMP_vStep(self.imp, now_ms):
+        if not gpio_disabled() and IMP_vStep(self.imp, now_ms):
             self.rpt.add_impact()
             self.log("impact detected", "WARNING")
         self.impact = 1 if self.imp.active(now_ms) else 0
@@ -303,6 +305,11 @@ def NODE_bRequestJob(name, params=None):
 def NODE_tRuntime():
     """The runtime instance the background thread advances (needed by the demo stop path)."""
     return _runtime
+
+
+def record_component(result):
+    with _lock:
+        _runtime.job_results[result["name"]] = dict(result)
 
 
 def NODE_tTestResults():

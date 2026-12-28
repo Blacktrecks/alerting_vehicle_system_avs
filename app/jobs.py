@@ -5,7 +5,7 @@ blocked. A job receives the runtime object and its parameters, yields once per s
 a result dict with the raw data. Jobs that only make sense on real hardware are refused in
 simulation; radio loopback tests work in simulation.
 
-Result shape: {name, status, detail, data}. Status is PASS, FAIL or REFUSED.
+Results carry name, status, detail and data. A display outcome may refine the legacy status.
 """
 
 import statistics
