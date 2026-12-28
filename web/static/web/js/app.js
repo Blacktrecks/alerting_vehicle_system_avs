@@ -77,13 +77,14 @@ function repeat(fn, delay) {
   }
   tick();
 }
-function fullSimulation(s) {
-  return s?.running && s.output_source === "SIMULATED" && s.mesh.simulated && s.zigbee.simulated;
+function sensorBlock(s) {
+  if (!s?.running || s.connection_lost) return "Waiting for a live runtime";
+  if (s.output_source !== "SIMULATED" || !s.simulation?.sensors)
+    return "Local inputs require SIMULATED sensors and GPIO";
+  return "";
 }
 function demoBlock(s) {
-  if (!fullSimulation(s)) return "Requires full SIMULATED mode";
-  if (s.last_remote_alert) return "Remote alert recorded. Use Reset scenario in Simulation before starting the demo.";
-  return "";
+  return sensorBlock(s) || (s.remote_level ? "Wait for the active remote alert to clear" : "");
 }
 function setChip(id, label, link) {
   const local = link?.connected;

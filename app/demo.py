@@ -33,6 +33,9 @@ def demo(runtime, params):
     if not SIM_bSensorsSimulated() or gpio_disabled():
         return _refused(name, "the demo only runs while the sensors are simulated")
 
+    previous_remote = runtime.alr.last_remote
+    if runtime.alr.remote_level(runtime.now_ms):
+        return _refused(name, "remote alert active")
     state["running"] = True
     state["steps"] = []
     state["summary"] = ""
@@ -48,7 +51,7 @@ def demo(runtime, params):
         declared = runtime.imp.total
         for _ in range(TICKS_PER_STEP):
             yield
-            if runtime.alr.last_remote is not None:
+            if runtime.alr.last_remote is not previous_remote:
                 state["running"] = False
                 return _result(name, FAIL, "aborted by a remote alert", snapshot())
 

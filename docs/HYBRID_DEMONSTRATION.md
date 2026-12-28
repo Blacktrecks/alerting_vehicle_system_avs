@@ -4,6 +4,17 @@
 
 Use the [bench prerequisites](REAL_LORA_TESTING.md) and [launcher](RUN_PROFILES.md). Both boards share one Pi. Firmware may transmit independently of AVS. Only proceed on the approved bench with the responsible operator present.
 
+## Phase 3D.2 · Simulation Studio
+
+Open Simulation Studio on the existing worker. Check **SIMULATED sensors and GPIO** and each transport label. REAL indicates the configured radio path. Connection status alone does not prove RF delivery.
+
+- Apply 60 cm and wait for WARNING, then 20 cm for DANGER. Inject six vibration edges and check IMPACT. Reset to 300 cm. Start or step through Approach obstacle, Collision or the five-step demonstration. An incoming remote alert interrupts the five-step demonstration.
+- Hybrid reset clears local stimuli and restores virtual peers. It preserves physical sessions, unread radio packets and remote holds. Wait for an active remote alert to clear before starting the five-step demonstration.
+- Radio loss and recovery change only V2 or V3 availability. Queue alert and remote scenarios require a SIMULATED transport. With two physical transports these controls are disabled. Use the Simulation profile for both virtual routes.
+- Check Radio Lab throughout. Studio actions must create no physical submissions, even during an authorized session. Only the supervised procedure below sends a current sample.
+
+## Supervised Radio Lab trial
+
 1. Check for an existing hybrid worker first. Use the existing owner if running. Otherwise launch hybrid. In Settings enter the existing private dashboard token. Confirm SIMULATED sensors and outputs. In Radio Lab verify both protocol identities and the AVS_TEST match. Stop on mismatch. Keep Driver Mode open in a second window.
 2. Select sender A, monitor B and leave Broadcast selected. All private channel members can receive. Direct remains a separate choice with historical NO_CHANNEL failures.
 3. Expand **Hybrid** and apply 60 cm. Wait for a stable SIMULATED WARNING. Leave **Sign current proximity** off for the text trial. Applying distance alone must produce no RF trial.

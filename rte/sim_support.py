@@ -44,9 +44,9 @@ def SIM_tGetLinks():
     return rte._mesh, rte._zigbee
 
 
-def reset_simulated_inputs(distance_cm):
+def reset_simulated_inputs(distance_cm, *, local_only=False):
     """Owner only. Check every source before consuming any pending stimulus."""
-    links = SIM_tGetLinks()
+    links = () if local_only else SIM_tGetLinks()
     if gpio_disabled() or not SIM_bSensorsSimulated() or not all(
             link is not None and link.simulated is True for link in links):
         return False

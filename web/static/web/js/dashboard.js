@@ -41,7 +41,7 @@ if (byId("banner")) {
   async function demoStatus() {
     const result = await api("/api/sim/demo/status/");
     if (!result.ok) { put("demo-state","Unavailable"); return; }
-    byId("demo-start").disabled = result.data.running || !!demoBlock(lastGood);
+    byId("demo-start").disabled = result.data.running || connectionLost || !!demoBlock(lastGood);
     byId("demo-stop").disabled = !result.data.running;
     const box = document.getElementById("demo-steps");
     box.innerHTML = "";
@@ -64,16 +64,6 @@ if (byId("banner")) {
     toast(result.ok ? "Demo stopped" : (result.data.error || "refused"), !result.ok);
     demoStatus();
   });
-
-  byId("scenario-reset").onclick = async function () {
-    this.disabled = true;
-    const r = await api("/api/sim/reset/", "POST", {});
-    this.disabled = false;
-    if (!r.ok) { toast(r.data.error || "Scenario reset unconfirmed", true); return; }
-    byId("dist-slider").value = byId("dist-value").value = r.data.distance_cm;
-    put("sim-result","SIMULATED scenario reset");
-    await demoStatus();
-  };
 
   repeat(demoStatus, 2000);
 }

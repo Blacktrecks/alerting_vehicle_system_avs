@@ -10,7 +10,7 @@ from . import api, timeline
 from .auth import require_token
 from sim import devices, radio_lab, supervision, network
 from .auth import configured
-from app import node
+from app import demo, node
 from app.prx import PRX_u8LevelForDistance
 
 from . import exports as exporter
@@ -171,7 +171,17 @@ def api_mesh_test(request):
 
 @require_POST
 def api_sim_reset(request):
+    if _params(request).get("scope") == "local":
+        return _json(_reset_local())
     return _json(_reset_demo())
+
+
+@api.owned
+def _reset_local():
+    if not node.reset_scenario(local_only=True):
+        return 409, {"error": "Requires SIMULATED GPIO and no other test job running"}
+    network.reset_peers()
+    return 200, {"ok": True, "source": "SIMULATED", "distance_cm": demo.CLEAR_CM}
 
 
 @api.owned

@@ -375,17 +375,21 @@ def NODE_vClearPulses():
         cancel_outputs(_runtime)
 
 
-def reset_scenario():
+def reset_scenario(*, local_only=False):
     """Reset transient SIMULATED state between ticks without replacing the worker."""
     if threading.current_thread() is not _thread:
         return False
     with _lock:
         r = _runtime
-        if r.jobs.keys() - {"demo"} or not reset_simulated_inputs(demo.CLEAR_CM):
+        if r.jobs.keys() - {"demo"} or not reset_simulated_inputs(demo.CLEAR_CM, local_only=local_only):
             return False
         demo.reset(r)
         NODE_vClearPulses()
-        r.alr = AlertManager()
+        if local_only:
+            r.alr.reset_local()
+        else:
+            r.alr = AlertManager()
+            RTE_vWriteRemoteAlertLevel(0)
         r.prx = PRX()
         r._fault_prev = False
         r.imp.reset_stimulus()
@@ -395,7 +399,6 @@ def reset_scenario():
         r.distance_cm = RTE_DISTANCE_INVALID
         RTE_vWriteDistanceCm(RTE_DISTANCE_INVALID)
         RTE_vWriteAlertLevel(0)
-        RTE_vWriteRemoteAlertLevel(0)
         RTE_vWriteImpact(0)
         r.log("SIMULATED scenario reset")
         return True

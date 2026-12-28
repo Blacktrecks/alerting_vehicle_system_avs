@@ -61,6 +61,14 @@ class DemoTests(unittest.TestCase):
         self.assertIn("aborted", result["detail"])
         self.assertFalse(demo.status()["running"])
 
+    def test_expired_radio_history_does_not_block_local_demo(self):
+        runtime = NodeRuntime()
+        runtime.alr.on_remote(0, dict(node=42, level=2, distance_cm=60, kind=1), "mesh")
+        runtime.now_ms = 20000
+        result = advance_all(runtime, runtime.now_ms)
+        self.assertEqual(result["status"], "PASS", result)
+        self.assertEqual(runtime.alr.last_remote["node"], 42)
+
     def test_stop_turns_outputs_off(self):
         runtime = NodeRuntime()
         gen = jobs.start(runtime, "demo", {})

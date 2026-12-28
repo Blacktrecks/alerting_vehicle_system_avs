@@ -106,3 +106,43 @@ class ScenarioTests(SimpleTestCase):
             self.assertEqual(self.client.post(self.path).status_code, 401)
         node.NODE_vStop()
         self.assertEqual(self.client.post(self.path).status_code, 503)
+
+    def test_hybrid_local_reset_preserves_radio_and_blocks_automatic_tx(self):
+        node.NODE_vStop()
+        self.enterContext(patch.dict(os.environ, MCD_SIMULATE="0", MCD_GPIO_ENABLED="sim",
+                                     MCD_RADIO_SIMULATE="0"))
+        self.enterContext(patch("rte.acquire_runtime"))
+        mesh = self.enterContext(patch("rte.MeshtasticLink")).return_value
+        zigbee = self.enterContext(patch("rte.ZigbeeLink")).return_value
+        for link in (mesh, zigbee, mesh.peer):
+            link.simulated = False
+            link.info.return_value = dict(simulated=False, connected=True)
+            link.recv_alert.return_value = None
+        node.NODE_vStart()
+        self.addCleanup(node.NODE_vStop)
+        self.assertEqual(api.state()["output_source"], "SIMULATED")
+        self.assertEqual(api.sim_remote_alert("V2", "danger")[0], 409)
+        self.assertEqual(api.sim_distance(20)[0], 200)
+        self.wait_state(level=3)
+        self.assertEqual(api.sim_vibration(6)[0], 200)
+        self.wait_state(impact=1)
+        alert = dict(node=42, level=2, distance_cm=60, kind=1, seq=1)
+        mesh.recv_alert.side_effect = [alert] + [None] * 100
+        self.wait_state(remote_level=2)
+        response = self.client.post(self.path, {"scope": "local"})
+        self.assertEqual(response.status_code, 200)
+        state = self.wait_state(distance_cm=300, level=0, impact=0, remote_level=2)
+        self.assertEqual(state["last_remote_alert"]["node"], 42)
+        for link in (mesh, zigbee, mesh.peer):
+            link.send_alert.assert_not_called()
+            link.send_text.assert_not_called()
+            link.transport.inject_rx.assert_not_called()
+            link.disconnect.assert_not_called()
+        self.assertEqual(sim_support.SIM_tGetLinks(), (mesh, zigbee))
+
+    def test_local_reset_requires_simulated_gpio(self):
+        for flag, value in (("gpio_disabled", True), ("SIM_bSensorsSimulated", False)):
+            with patch.object(sim_support, flag, return_value=value), \
+                    patch.object(sim_support, "SIM_bSetDistanceCm") as setter:
+                self.assertEqual(self.client.post(self.path, {"scope": "local"}).status_code, 409)
+                setter.assert_not_called()

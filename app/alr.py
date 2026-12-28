@@ -32,10 +32,7 @@ ALR_RX_DRAIN_MAX = 8
 
 class AlertManager:
     def __init__(self):
-        self._level = 0
-        self._level_since = 0
-        self._impact_prev = 0
-        self._impact_start = None
+        self.reset_local()
         self._remote_beep_start = None
         self._remote_hold_until = -1
         self._remote_level = 0
@@ -44,6 +41,13 @@ class AlertManager:
         self._active_source = None
         self._last_tx = dict.fromkeys(ALR_TX_PERIOD_MS)
         self._now_ms = 0
+
+    def reset_local(self):
+        """Clear local patterns without disturbing remote holds, history or TX timing."""
+        self._level = 0
+        self._level_since = 0
+        self._impact_prev = 0
+        self._impact_start = None
 
     def on_remote(self, now_ms, alert, radio):
         """Register a valid alert received from another node over ``radio``.
