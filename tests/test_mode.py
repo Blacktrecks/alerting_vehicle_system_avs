@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from unittest.mock import Mock, patch
 
 from app import node
 from mcd import config, pcs
@@ -72,20 +73,33 @@ class ModeTests(unittest.TestCase):
         for key in ("meshtastic", "zigbee"):
             self.assertIn(result["subsystems"][key]["state"], ("real", "simulated", "offline"))
 
-    def test_hardware_mode_does_not_fall_back_silently(self):
-        result = node.NODE_tSwitchMode("hw", confirm=True)
-        sensors = result["subsystems"]["sensors"]
-        # On a machine without lgpio the switch reports the failure instead of pretending
-        # to be on hardware; on a Pi it uses the real pins.
-        if not pcs.hw_available():
-            self.assertFalse(result["ok"])
-            self.assertIn("lgpio", result["error"])
-            self.assertTrue(result["rolled_back"])
-            self.assertEqual(sensors["state"], "simulated")
-            self.assertEqual(config.mode_source(), "env")
-        else:
-            self.assertTrue(result["ok"])
-            self.assertEqual(sensors["state"], "real")
+    @patch("rte.ZigbeeLink")
+    @patch("rte.MeshtasticLink")
+    def test_hardware_mode_does_not_fall_back_silently(self, mesh, zigbee):
+        for failure in ("library", "chip", "open", None):
+            gpio = None if failure == "library" else Mock()
+            chips = [] if failure == "chip" else ["/dev/gpiochip0"]
+            if failure in ("chip", "open"):
+                gpio.gpiochip_open.side_effect = OSError("unavailable")
+            with self.subTest(failure=failure), patch.object(pcs, "lgpio", gpio), \
+                    patch.object(pcs.glob, "glob", return_value=chips):
+                node.NODE_vStop()
+                try:
+                    result = node.NODE_tSwitchMode("hw", confirm=True)
+                    sensors = result["subsystems"]["sensors"]
+                    if failure:
+                        self.assertFalse(result["ok"])
+                        self.assertTrue(result["error"])
+                        self.assertTrue(result["rolled_back"])
+                        self.assertEqual(sensors["state"], "simulated")
+                        self.assertEqual(config.mode_source(), "env")
+                    else:
+                        self.assertTrue(result["ok"])
+                        gpio.gpiochip_open.assert_called()
+                        self.assertEqual(sensors["state"], "real")
+                finally:
+                    node.NODE_vStop()
+                    RTE_vSetMode(None)
 
 
 class ModeApiTests(unittest.TestCase):
