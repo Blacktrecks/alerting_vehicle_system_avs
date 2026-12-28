@@ -1,5 +1,14 @@
 # Plan
 
+## Phase 1 update · 28 December 2026
+
+This update supersedes earlier board assumptions and task status. See [the report](docs/PHASE_1_REPORT.md).
+
+- [x] T1 SIMULATED suite passed with 480 passes and five skips. Host package gaps remain documented.
+- [x] T2 radio-only trial confirmed simultaneous USB protocol readiness for the XIAO S3 and Heltec Wireless Paper. GPIO and Zigbee were disabled.
+- [ ] T3 RF blocked by differing primary channel metadata and unknown physical bands. Verify compatibility before any transmission. No peer receipt claimed.
+- [ ] Resume wired acceptance and service checks after the teammate returns the hardware. Phase 2 may use the SIMULATED interface.
+
 ## G1 · Prompt 2 diagnostics backend (D1-D8) — done
 *Done when:* Branch fix/prompt2-diagnostics has D1-D8 implemented, one commit per item, full suite green
 
