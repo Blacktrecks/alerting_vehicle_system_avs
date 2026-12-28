@@ -35,6 +35,8 @@ def metadata(iface):
     mqtt = local.moduleConfig.mqtt if local.moduleConfig.HasField("mqtt") else None
     return {"tx_enabled": lora.tx_enabled, "tx_dbm": lora.tx_power,
             "device_role": enum_name(local.localConfig.device, "role"),
+            "rebroadcast": enum_name(local.localConfig.device, "rebroadcast_mode"),
+            "config_ok_to_mqtt": lora.config_ok_to_mqtt,
             "ignore_mqtt": lora.ignore_mqtt, "mqtt": getattr(mqtt, "enabled", None),
             "uplink": getattr(primary, "uplink_enabled", None),
             "downlink": getattr(primary, "downlink_enabled", None),
@@ -54,6 +56,32 @@ APPROVAL = PRIVATE / "approved.json"
 APPROVAL_SECONDS = 60
 EU_LONG_FAST_HZ = 869_525_000
 MAX_TEST_DBM = 5
+USB_READY_SECONDS = 48
+
+
+def profile_status(devices, links):
+    """Compare readbacks on the owner thread. A match never authorizes TX."""
+    sessions = {link.expected: link for link in links
+                if isinstance(link, MeshtasticLink) and not link.simulated and link.expected
+                and link._lease and link.is_connected()}
+    if not all(devices.get(k, {}).get("node") == v and v in sessions for k, v in IDS.items()):
+        return None
+    try:
+        key = (PRIVATE / "AVS_TEST.psk").read_bytes()
+    except OSError:
+        return "Private profile unavailable"
+    expected = dict(region="EU_868", preset="LONG_FAST", slot=1, use_preset=True,
+                    offset=0, frequency=0, duty_override=False, tx_enabled=True, tx_dbm=1,
+                    mqtt=False, ignore_mqtt=True, config_ok_to_mqtt=False, uplink=False,
+                    downlink=False, channels=[dict(index=0, role="PRIMARY", name="AVS_TEST")])
+    for label, identity in IDS.items():
+        mismatches = [field for field, value in expected.items() if devices[label].get(field) != value]
+        if mismatches:
+            return f"{label} · check " + ", ".join(mismatches)
+        channels = sessions[identity]._iface.localNode.channels
+        if not channels or len(key) != 32 or channels[0].settings.psk != key:
+            return f"{label} · check private channel"
+    return "AVS_TEST matched"
 
 
 def approved_trial(links, request=None, *, console_release=None):
@@ -234,15 +262,21 @@ def main():
         for name, port in zip("AB", args.ports):
             link = MeshtasticLink(name=name, port=port, simulated=False, expected=IDS[name])
             stack.callback(link.disconnect)
-            link.connect(timeout=14)
             links.append(link)
+            link.connect(background=True)
+        deadline = time.monotonic() + USB_READY_SECONDS
+        while not all(link.is_connected() for link in links) and time.monotonic() < deadline:
+            for link in links:
+                link.retry()
+            time.sleep(0.2)
+        for link in links:
             info = link.info()
             if info.get("device"):
                 for key in ("long", "short"):
                     info["device"].pop(key, None)
             print(json.dumps({k: info.get(k) for k in ("name", "port", "connected", "error", "device", "last_contact")}), flush=True)
-        a, b = links
-        print("Reported settings", compatibility(a.info().get("device"), b.info().get("device")))
+        devices = {link.name: link.info().get("device") or {} for link in links}
+        print("Reported settings", profile_status(devices, links))
         if not all(link.is_connected() for link in links):
             raise SystemExit("USB protocol or identity check failed")
         keys = [link._iface.localNode.channels[0].settings.psk for link in links]

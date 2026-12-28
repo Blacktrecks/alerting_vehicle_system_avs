@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sdc.meshtastic_link import MeshtasticLink, TEXT_PORTNUM
 from sdc.pair_monitor import IDS, LEVELS, clear, history, record
-from sdc.radio_pair import approved_trial, compatibility
+from sdc.radio_pair import approved_trial, compatibility, profile_status
 from sdc import pair_monitor
 
 MAX_BYTES = 200
@@ -34,7 +34,8 @@ def inventory(links, sessions=()):
         message = "RF BLOCKED · Radio TX disabled."
     else:
         message += " Check the local one-use release."
-    return dict(approval=approval, nodes=nodes, ids=IDS, compatibility=compatibility(nodes.get("A"), nodes.get("B")),
+    status = profile_status(nodes, sessions) or compatibility(nodes.get("A"), nodes.get("B"))
+    return dict(approval=approval, nodes=nodes, ids=IDS, compatibility=status,
                 block=message, history=history())
 
 
@@ -56,7 +57,10 @@ def run(params, sessions=()):
         sender = approved_trial(sessions, (source, kind, broadcast))
         if not sender:
             return 409, {"error": BLOCK, "outcome": "BLOCKED"}
-        tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast)
+        core_only = any(link is not None and getattr(link, "expected", None) == IDS[dest]
+                        and link.info().get("device", {}).get("rebroadcast") == "CORE_PORTNUMS_ONLY"
+                        for link in sessions)
+        tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast, core_only=core_only)
         return (202 if tx["outcome"] == "SUBMITTED" else 503), tx
     test_id = uuid4().hex
     common = dict(source=source, dest=dest, kind=kind, provenance="SIMULATED", test_id=test_id)

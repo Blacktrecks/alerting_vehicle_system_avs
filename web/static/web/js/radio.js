@@ -139,7 +139,7 @@ function panel(title, model, records) {
     "Last TX":t.last_tx, "Last peer RX":t.last_rx, "Routing ACK":t.ack,
     "RSSI / SNR":showMetric(t.rssi,"dBm") + " / " + showMetric(t.snr,"dB"),
     "Undecoded encrypted":t.encrypted, "Delivery verified":t.last_verified,
-    "Role":d.device_role, "Power":showMetric(d.tx_dbm,"dBm"),
+    "Role":d.device_role, "Rebroadcast":d.rebroadcast, "Power":showMetric(d.tx_dbm,"dBm"),
     "TX enabled":d.tx_enabled == null ? null : d.tx_enabled ? "Yes" : "No", "Error":link?.error
   };
   for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",String(value ?? "—")));

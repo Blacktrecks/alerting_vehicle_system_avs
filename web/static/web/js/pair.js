@@ -44,7 +44,10 @@
       const tr = el("tr");
       const values = {...row, timestamp:row.timestamp.slice(11, 23), route:row.source + (row.broadcast ? " ⇢ Channel ⇢ " : " → ") + row.dest};
       const more = el("details");
-      more.append(el("summary", typeof row.payload === "string" ? row.payload : "Inspect"),
+      const level = row.payload?.level;
+      const title = level == null ? "Inspect" : (level === 0 ? "CLEAR" : "Level " + level);
+      more.append(el("summary", typeof row.payload === "string" ? row.payload : title),
+        el("p", row.wrapped ? "AVS1 · Signed frame over text" : row.kind),
         el("p", show(row.payload)), el("p", row.timestamp),
         el("p", "Packet ID " + show(row.packet_id) + " · Test ID " + show(row.test_id)),
         el("p", "RSSI " + show(row.rssi) + " dBm · SNR " + show(row.snr) + " dB"));

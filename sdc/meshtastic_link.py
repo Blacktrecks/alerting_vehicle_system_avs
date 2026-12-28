@@ -11,7 +11,7 @@ Two physical USB nodes can operate simultaneously; each has its own name, queue 
 Receiving never blocks: the meshtastic library calls back from its own thread and the callback
 only puts an event into a queue that ``poll()`` drains.
 
-Alerts are the signed 14-byte packet sent as raw bytes on the PRIVATE_APP port (256).
+Alerts use PRIVATE_APP (256) or a signed frame encoded in text for core-only peers.
 """
 
 from __future__ import annotations
@@ -262,7 +262,7 @@ class MeshtasticLink(AlertLinkMixin):
             if (receiver and not event["via_mqtt"] and event["from"] in pair_monitor.IDS.values()
                     and event["from"] != receiver):
                 with self._connection_lock:
-                    if event["rssi"] is not None or event["snr"] is not None:
+                    if portnum != "ROUTING_APP":
                         self._metrics.update(last_rx=event["ts"], rssi=event["rssi"], snr=event["snr"])
                     if packet.get("encrypted") and not decoded:
                         self._metrics["encrypted"] += 1
@@ -287,6 +287,10 @@ class MeshtasticLink(AlertLinkMixin):
                         self._metrics["received"] += 1
                     if verified:
                         self._metrics["last_verified"] = event["ts"]
+                if verified:
+                    event["source"] = event["from"]
+                if verified and "alert_frame" in event:
+                    event.update(portnum=ALERT_PORTNUM, payload=event["alert_frame"])
                 if self.expected and not verified:
                     return
             self._rx.put_nowait(event)

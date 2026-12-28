@@ -126,3 +126,69 @@ class PairTests(TestCase):
             self.assertEqual(manager.last_remote["receiver"], self.a)
             ALR_vStep(manager, 12700, 0, False, 300)
             self.assertEqual(RTE_u8ReadRemoteAlertLevel(), 0)
+
+    def test_profile_comparison_never_reports_secrets_or_delivery(self):
+        from sdc.radio_pair import profile_status
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        key = os.urandom(32)
+        links = [self.link(node) for node in (self.a, self.b)]
+        for link in links:
+            link._iface.localNode = SimpleNamespace(channels=[SimpleNamespace(settings=SimpleNamespace(psk=key))])
+            link._iface.isConnected = Mock()
+        devices = {label: dict(node=node, region="EU_868", preset="LONG_FAST", slot=1,
+                               use_preset=True, offset=0, frequency=0, duty_override=False,
+                               tx_enabled=True, tx_dbm=1, mqtt=False, ignore_mqtt=True,
+                               config_ok_to_mqtt=False, uplink=False, downlink=False,
+                               channels=[dict(index=0, role="PRIMARY", name="AVS_TEST")])
+                   for label, node in monitor.IDS.items()}
+        with TemporaryDirectory() as root, patch("sdc.radio_pair.PRIVATE", Path(root)):
+            (Path(root) / "AVS_TEST.psk").write_bytes(key)
+            self.assertEqual(profile_status(devices, links), "AVS_TEST matched")
+            devices["A"]["slot"] = 0
+            self.assertEqual(profile_status(devices, links), "A · check slot")
+            devices["A"]["slot"] = 1
+            links[0]._iface.localNode.channels[0].settings.psk = b""
+            self.assertEqual(profile_status(devices, links), "A · check private channel")
+            self.assertIsNone(profile_status(devices, links[1:]))
+
+    def test_core_port_receiver_requires_exact_signed_text(self):
+        tx, rx = self.link(self.a), self.link(self.b)
+        tx._iface.sendText = Mock(return_value=SimpleNamespace(id=952))
+        monitor.start(tx, "A", "B", "WARNING", "", broadcast=True, core_only=True)
+        text = tx._iface.sendText.call_args.args[0]
+        self.assertTrue(text.startswith("AVS1:"))
+        def receive(value):
+            packet = dict(fromId=self.a, toId="^all", id=952,
+                          decoded=dict(portnum="TEXT_MESSAGE_APP", text=value, payload=value.encode()))
+            rx._on_receive(packet, rx._iface)
+            return rx.recv_alert()
+        self.assertIsNone(receive("AVS1:invalid"))
+        self.assertIsNone(receive(text[:-2] + ("01" if text[-2:] == "00" else "00")))
+        self.assertEqual(receive(text)["level"], 2)
+        self.assertEqual(rx._metrics["last_rx"], monitor.history()[0]["timestamp"])
+        self.assertIsNone(receive(text))
+
+    @patch("sdc.radio_pair.config.forces_simulation", return_value=False)
+    def test_standalone_waits_for_both_and_closes(self, mode):
+        from sdc import radio_pair
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import logging
+        a, b = Mock(), Mock()
+        a.is_connected.side_effect = [False, True, True]
+        b.is_connected.return_value = True
+        for link, label in ((a, "A"), (b, "B")):
+            link.name = label
+            link.info.return_value = {"connected": True}
+            link._iface.localNode.channels = [SimpleNamespace(settings=SimpleNamespace(psk=b""))]
+        self.addCleanup(logging.disable, logging.root.manager.disable)
+        with patch("sys.argv", ["radio_pair", "/dev/null", "/dev/zero"]), \
+                patch.object(radio_pair, "MeshtasticLink", side_effect=[a, b]), \
+                patch.object(radio_pair, "profile_status"), patch("time.sleep"), redirect_stdout(StringIO()):
+            radio_pair.main()
+        for link in (a, b):
+            link.connect.assert_called_once_with(background=True)
+            link.retry.assert_called_once()
+            link.disconnect.assert_called_once()
+            link.transmit_test.assert_not_called()
