@@ -34,3 +34,9 @@ The confirmed thresholds are 30, 80 and 150 cm. The runtime applies three-sample
 - Diagnostics filters recent events by severity, logger or message. Pause to inspect, copy or export. Packet records have their own filters. Settings also provides the system snapshot, subsystem assignments and export links.
 
 See the [state machines](ALERT_STATE_MACHINES.md), [API contract](API_CONTRACT.md) and [screenshot index](screenshots/phase2/README.md).
+
+## Bidirectional bench test
+
+In Radio Lab, compare the USB identity and reported settings for each node. Choose a sender or receiver, or press Swap. Select TEXT and enter a message, or preview a signed test level. Send SIMULATED runs locally even without physical sessions. Expand Message & metrics for IDs, full timestamps, decoded fields and signal values. Overview and Diagnostics show the latest pair reception. History clears when the runtime stops.
+
+Real RF controls remain disabled. USB CONNECTED and PROTOCOL READY describe local communication. HOST ONLY refers to the separate broker. No row implies verified RF delivery. Driver Mode keeps its own sensor and warning state.

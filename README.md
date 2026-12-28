@@ -118,3 +118,7 @@ for f in web/static/web/js/*.js tests/*.js; do node --check "$f" || break; done
 ```
 
 If the page is unreachable, check `fuser -v 8000/tcp` before starting another worker. For NO DATA inspect sensor_status and sample_age_ms in `/api/state/`. For missing devices confirm by-id paths and ownership. [Troubleshooting](docs/TROUBLESHOOTING.md) covers recovery and safe return to simulation.
+
+### Phase 3A radio bench
+
+[Launch Radio Lab](docs/RUN_PROFILES.md#phase-3a) for isolated SIMULATED bidirectional text and signed alert tests. Both physical USB sessions were verified with GPIO disabled. RF remains blocked. See the [acceptance report](docs/PHASE_3A_REPORT.md).

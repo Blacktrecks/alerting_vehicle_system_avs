@@ -85,3 +85,24 @@ Attach A as in E. Require fresh VALID samples, GPIO, USB protocol readiness and 
 ## Stop and recovery for every profile
 
 Disconnect registry sessions first where applicable. Press Ctrl+C, wait for exit and verify outputs physically off. If unsafe, isolate power immediately. A browser close does not stop the worker. Check `systemctl is-active proximity` and `fuser -v 8000/tcp`. Resolve any remaining owner before restarting. With power isolated disconnect hardware, open a fresh shell and run A. Confirm both virtual links and SIMULATED outputs. For persistent service configuration review .env separately before any restart. See [fault isolation](TROUBLESHOOTING.md).
+
+## Phase 3A
+
+Run one command at a time from the repository root in a fresh shell. Stop the previous server with Ctrl+C. Use the existing private environment for dashboard authentication and signing. Bind only to loopback. Keep physical GPIO off.
+
+Fully simulated
+
+```bash
+MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 DJANGO_DEBUG=1 NODE_AUTOSTART=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+Two USB nodes, read-only inspection on an authorized bench, subject to the [power-up precautions](RADIO_CONFIGURATION_GUIDE.md)
+
+```bash
+A=/dev/serial/by-id/usb-Espressif_Systems_seeed-xiao-s3_B8F862F9FD48-if00
+B=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+test -c "$A" && test -c "$B" && ! test "$A" -ef "$B" &&
+MCD_SIMULATE=0 MCD_RADIO_SIMULATE=0 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 MESHTASTIC_PORT="$B" DJANGO_DEBUG=1 NODE_AUTOSTART=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+Use Devices → Scan USB → Connect on XIAO only. Check both identities at /radio/. For manual RF readiness inspection use this same two-node command. There is no transmit-enabled web launch mode. Leave CLI transmissions suspended pending the [Romanian and hardware checks](RADIO_CONFIGURATION_GUIDE.md#phase-3a--romania).

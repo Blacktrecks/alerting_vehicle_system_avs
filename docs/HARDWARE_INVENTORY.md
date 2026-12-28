@@ -21,3 +21,7 @@ The device response confirms the user's tentative Wireless Paper identification.
 **RF blocked.** The configuration comparison returned INCOMPATIBLE because primary names differed. Keys were neither printed nor compared. No application transmission, peer receipt, latency, RSSI or SNR measurement took place. No flashing or configuration writes occurred. The XIAO USB device number changed between enumerations. Use the by-id identity.
 
 Both device files were root:dialout. No owner was visible to fuser around the sessions. The proximity service unit was absent. Sessions are closed. GPIO was explicitly disabled, with the teammate's sensors and outputs unavailable. Wiring, GPIO mapping on this Pi, measurements, boot behavior and service shutdown remain unverified. Zigbee serial and peer communication remain unverified.
+
+## Phase 3A
+
+[Simultaneous USB inspection](evidence/phase3a/inventory.md) confirmed both node IDs and firmware. Primary names and configured PSK bytes differ. Physical bands, antennas and peer delivery remain unverified. GPIO was disabled.

@@ -44,3 +44,15 @@ GET /api/sensors/history/ adds source (SIMULATED or GPIO) to newly recorded samp
 POST `/api/sim/reset/` uses the existing CSRF and dashboard authorization checks. Send an empty JSON object. The owner requires simulated GPIO, two simulated application links and no active job other than the demo. A conflict returns 409 and an unavailable worker returns 503. Success returns 200 with `ok`, `source` (SIMULATED) and the target `distance_cm` (300). Wait for a fresh VALID state before reading the restored distance. The reset retains diagnostics, packet history, sequence numbers and replay guards.
 
 The mesh and zigbee objects in GET `/api/state/` also expose `owned`, `usb_present` and `transport`. Check simulated first. A local serial or protocol session cannot verify peer reception.
+
+## Pair monitor
+
+GET `/api/radio-lab/` returns expected `ids`, ready serial `nodes`, reported `compatibility`, the RF `block` reason and up to 60 newest-first `history` rows. The read-only dashboard can display message content. Use a private local bench and non-sensitive messages. Null metrics are unavailable.
+
+POST the same path with CSRF and configured dashboard credentials. Example body
+
+```json
+{"source":"A","dest":"B","mode":"SIMULATED","kind":"TEXT","text":"Bench message"}
+```
+
+Choose distinct A/B endpoints and TEXT (1–200 UTF-8 bytes), CLEAR, CAUTION, WARNING, DANGER or IMPACT. Success returns 200 with a SIMULATED RX row. Invalid parameters return 400, RF mode 409, stopped runtime or failed send 503 and missing simulated reception 504. Test IDs correlate simulated rows only. Packet IDs belong to radio observations.

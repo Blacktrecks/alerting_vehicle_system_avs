@@ -60,3 +60,11 @@ MCD_SIMULATE=auto MCD_GPIO_ENABLED=0 MESH_HMAC_KEY="${MESH_HMAC_KEY:?provision p
 ```
 
 Do not guess a region to satisfy the check. Stop on BLOCKED, failure or timeout. No automatic retry. Require peer_rx true from B's independent callback with matching packet, source, destination, port and payload within the observation window. A local packet ID, cached peers, USB CONNECTED or PROTOCOL READY alone cannot establish reception. See [implementation and evidence rules](RADIO_IMPLEMENTATION.md).
+
+## Phase 3A · Romania
+
+RF BLOCKED. The [USB inspection](evidence/phase3a/inventory.md) found different primary names and unequal configured PSK bytes. Proposed change for later approval only — provision the same dedicated bench primary name and private key on both nodes, with MQTT bridging off and duty-cycle enforcement retained. Preserve existing settings privately before changes. Re-read the effective frequency and compare the keys locally without printing them. Confirm whether reducing TX power is necessary before any operation. No changes were applied.
+
+For non-specific short-range devices in 869.40–869.65 MHz, [ANCOM RO-IR 01-22](https://www.ancom.ro/uploads/links_files/RO-IR01-SRD-nespecifice_RED_ro_V2.pdf#page=29) and [EU Decision 2006/771/EC, band 54](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006D0771%2801%29-20250123) specify 500 mW ERP and spectrum access/interference mitigation requirements, with a duty-cycle alternative of at most 10%. Verify the current national conditions and equipment conformity for the actual occupied band before use. A 27 dBm firmware setting cannot establish ERP. Check board SKU, antenna rating and gain, feed losses, actual power and occupied bandwidth. Account for all airtime including autonomous firmware traffic. A fixed delay between requests cannot prove compliance.
+
+Keep the manual transmit procedure above suspended. After hardware evidence, configuration approval, compliance review and explicit release, use one directed trial at a time with an independent serial receiver and no automatic retries. Never count MQTT, broker traffic or cached peers.
