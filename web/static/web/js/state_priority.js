@@ -13,7 +13,7 @@ function linkStatus(link, radio) {
 }
 
 function rangeCm(s) {
-  if (!s?.running || s.connection_lost || s.sensor_fault || s.no_target ||
+  if (!s?.running || s.output_source === "DISABLED" || s.connection_lost || s.sensor_fault || s.no_target ||
       (s.sensor_status && s.sensor_status !== "VALID") || s.sample_age_ms >= 500) return null;
   return Number.isFinite(s.distance_cm) && s.distance_cm >= 2 && s.distance_cm <= 400 ? s.distance_cm : null;
 }

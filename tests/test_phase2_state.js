@@ -14,3 +14,8 @@ for (const flag of ["connection_lost","sensor_fault","no_target"]) {
 }
 assert.equal(rangeCm({...valid,running:false}), null);
 assert.equal(rangeCm(valid), 300);
+const remote = {...valid, remote_level:3};
+assert.equal(resolveState(remote), "CLEAR");
+assert.equal(resolveState({...remote, distance_cm:null}), "NO DATA");
+assert.equal(resolveState({...remote, output_source:"DISABLED"}), "NO DATA");
+assert.equal(rangeCm({...remote, output_source:"DISABLED"}), null);
