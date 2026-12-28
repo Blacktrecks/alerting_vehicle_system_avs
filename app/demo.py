@@ -9,7 +9,8 @@ when the demo ends.
 
 import time
 
-from rte.sim_support import SIM_bInjectVibrationEdges, SIM_bSensorsSimulated, SIM_bSetDistanceCm
+
+from rte.sim_support import gpio_disabled, SIM_bInjectVibrationEdges, SIM_bSensorsSimulated, SIM_bSetDistanceCm
 
 from .jobs import FAIL, JOBS, PASS, REFUSED, _record, _result
 
@@ -28,7 +29,7 @@ state = {"running": False, "steps": [], "summary": "", "started_at": None}
 def demo(runtime, params):
     """Run the five steps, one per few ticks, recording each with its time and result."""
     name = "demo"
-    if not SIM_bSensorsSimulated():
+    if not SIM_bSensorsSimulated() or gpio_disabled():
         return _refused(name, "the demo only runs while the sensors are simulated")
 
     state["running"] = True
@@ -71,6 +72,7 @@ def stop(runtime):
     if not state["running"]:
         return _refused("demo", "the demo is not running")
     state["running"] = False
+    runtime.jobs.pop("demo", None)
     return _record(runtime, _result("demo", FAIL, "stopped by the user", snapshot()))
 
 

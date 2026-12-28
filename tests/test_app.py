@@ -504,9 +504,9 @@ class NodeStepTests(_NodeTestCase):
         rows = diag.DIAG_lEvents()
         self.assertTrue(rows)
         self.assertEqual(set(rows[0]), {"id", "time", "level", "logger", "message"})
-        self.assertEqual(rows[0]["message"], "level 0 -> 3")      # the level change is a WARNING event
+        self.assertEqual(rows[0]["message"], "SIMULATED level 0 -> 3")      # the level change is a WARNING event
         self.assertEqual(rows[0]["level"], "WARNING")
-        self.assertTrue(any(e["text"] == "level 0 -> 3" for e in node.NODE_lGetEvents()))
+        self.assertTrue(any(e["text"] == "SIMULATED level 0 -> 3" for e in node.NODE_lGetEvents()))
 
     def test_report_is_published_on_the_60s_tick(self):
         clock = [0.0]

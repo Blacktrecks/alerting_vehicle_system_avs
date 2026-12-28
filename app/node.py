@@ -5,12 +5,13 @@ runtime thread and the RTE lifecycle; the thread forces buzzer and LED off when 
 an unexpected error. Web views read ``NODE_tGetStatus`` / ``NODE_lGetEvents`` and never touch hardware.
 """
 
-import threading
 import queue
-from concurrent.futures import Future
-from rte.sim_support import maintain_links
+import threading
 import time
 from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
+
+from rte.sim_support import maintain_links, simulated_roundtrip
 
 import diag
 
@@ -89,6 +90,7 @@ class NodeRuntime:
         self.buzzer = 0
         self.led = 0
         self.now_ms = _now_ms()
+        self.test_id = 0
         self.steps = 0
         self._fault_prev = False
         self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
@@ -99,9 +101,19 @@ class NodeRuntime:
         self.jobs = {}                    # D5: job name -> generator advanced by the runtime thread
         self.job_results = {}             # D5: last result of each test job
 
+    def radio_test(self, radio):
+        key = "meshtastic" if radio == "mesh" else radio
+        state = RTE_tModeState()["subsystems"][key]
+        if state["state"] != "simulated":
+            return "BLOCKED", "Separate physical peer test required", state
+        self.test_id += 2
+        ok = simulated_roundtrip(radio, self.test_id)
+        return ("SIMULATED" if ok else "FAIL", "SIMULATED signed request and reply",
+                {"message_id": self.test_id, "correlated": ok, "simulated": True})
+
     def log(self, text, level="INFO"):
         """One event for the dashboard, and the same line as a real log record (D1)."""
-        if RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated":
+        if RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated" and "SIMULATED" not in text:
             text = "SIMULATED " + text
         entry = diag.DIAG_vLog(text, level)
         self.events.append({"time": time.time(), "text": text})
@@ -186,6 +198,8 @@ _runtime = NodeRuntime()
 def NODE_vStep(now_ms=None):
     """Run one application step (PRX, IMP, ALR, RPT). Called every 100 ms by the runtime thread."""
     with _lock:
+        if threading.current_thread() is _thread and _stop.is_set():
+            return
         _runtime.step(_now_ms() if now_ms is None else now_ms)
 
 
@@ -193,7 +207,7 @@ def _loop(stop):
     try:
         while not stop.is_set():
             _dispatch()
-            if RTE_u8GetTick100ms():
+            if not stop.is_set() and RTE_u8GetTick100ms():
                 try:
                     NODE_vStep()
                     maintain_links()
@@ -202,10 +216,7 @@ def _loop(stop):
                     _runtime.log("step error: %s" % exc)
             stop.wait(0.01)
     finally:
-        # Only when the thread really stopped: a switch deinitializes the RTE before this thread
-        # wakes up, and outputs written after that would hit real hardware (D4).
-        if stop.is_set():
-            ALR_vShutdown()
+        ALR_vShutdown()
 
 
 def NODE_vStart():
@@ -244,6 +255,12 @@ def NODE_vStop():
 
 
 def transition(mode, confirm):
+    # Hardware initialization and teardown stay off the Django request thread.
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="node-transition") as pool:
+        return pool.submit(_transition, mode, confirm).result()
+
+
+def _transition(mode, confirm):
     with _lifecycle:
         with _lock:
             error = _validation(mode, confirm)
@@ -274,6 +291,8 @@ def NODE_bRequestJob(name, params=None):
         if _runtime.jobs:
             return {"name": name, "status": "REFUSED",
                     "detail": "another test job is running: %s" % sorted(_runtime.jobs)[0], "data": {}}
+        _runtime.job_results.pop(name, None)
+        _runtime.now_ms = _now_ms()
         outcome = JOBS_tStart(_runtime, name, params)
         if isinstance(outcome, dict):
             return outcome

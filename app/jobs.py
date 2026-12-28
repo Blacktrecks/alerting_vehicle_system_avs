@@ -11,9 +11,9 @@ Result shape: {name, status, detail, data}. Status is PASS, FAIL or REFUSED.
 import statistics
 
 from diag import DIAG_vLog
-from rte import (RTE_READ_FAULT, RTE_READ_VALID, RTE_tGetMeshAlert, RTE_tGetZigbeeAlert,
-                 RTE_u16GetVibrationEdges, RTE_u16ReadDistanceCm, RTE_u16SendMeshText,
-                 RTE_u16SendZigbeeAlert, RTE_u8GetDistanceReadStatus, RTE_u8GetVibrationState)
+from rte import (RTE_READ_FAULT, RTE_READ_VALID,
+                 RTE_u16GetVibrationEdges, RTE_u16ReadDistanceCm,
+                 RTE_u8GetDistanceReadStatus, RTE_u8GetVibrationState)
 from rte.sim_support import SIM_bSensorsSimulated
 
 PASS = "PASS"
@@ -72,7 +72,7 @@ def buzzer_pulse(runtime, params):
         return _refused(name, reason)
 
     _cancel_pulses(runtime)
-    runtime.pulses["buzzer"] = duration
+    runtime.pulses["buzzer"] = getattr(runtime, "now_ms", 0) + duration
     on_ms = None
     for _ in range(MAX_STEPS):
         now = yield
@@ -100,7 +100,7 @@ def led_pulse(runtime, params):
         return _refused(name, reason)
 
     _cancel_pulses(runtime)
-    runtime.pulses["led"] = duration
+    runtime.pulses["led"] = getattr(runtime, "now_ms", 0) + duration
     on_ms = None
     for _ in range(MAX_STEPS):
         now = yield
@@ -140,7 +140,7 @@ def buzzer_vibration(runtime, params):
         counts["off_before"] += RTE_u16GetVibrationEdges()
         if runtime.buzzer != 0:
             return _result(name, FAIL, "the buzzer was already on before the test", {"counts": counts})
-        runtime.pulses["buzzer"] = seconds * 1000
+        runtime.pulses["buzzer"] = now + seconds * 1000
         on_started = now
         break
 
@@ -258,46 +258,23 @@ def vibration_watch(runtime, params):
 
 # --------------------------------------------------------------------------- radios
 
+def _loopback(runtime, radio):
+    name = radio + "_loopback"
+    if not hasattr(runtime, "radio_test"):
+        return _refused(name, "runtime not connected")
+    yield
+    if runtime.alr.active:
+        return _abort(runtime, name, {})
+    status, detail, data = runtime.radio_test(radio)
+    return _result(name, status, detail, data)
+
+
 def mesh_loopback(runtime, params):
-    """Send a test text over LoRa and check that it comes back (D5)."""
-    name = "mesh_loopback"
-    link = runtime.mesh
-    if link is None:
-        return _refused(name, "the Meshtastic link is not connected")
-    sent = RTE_u16SendMeshText("TEST")
-    if sent <= 0:
-        return _result(name, FAIL, "nothing was sent", {"bytes_sent": sent})
-    data = {"bytes_sent": sent, "simulated": bool(getattr(link, "simulated", False))}
-    for _ in range(MAX_STEPS):
-        yield
-        if runtime.alr.active:
-            return _abort(runtime, name, {"bytes_sent": sent})
-        packet = RTE_tGetMeshAlert()
-        if packet is not None:
-            data["received"] = packet
-            return _result(name, PASS, "loopback received", data)
-    return _result(name, FAIL, "no answer inside the window", data)
+    return _loopback(runtime, "mesh")
 
 
 def zigbee_loopback(runtime, params):
-    """Send a test alert over ZigBee and check that it comes back (D5)."""
-    name = "zigbee_loopback"
-    link = runtime.zigbee
-    if link is None:
-        return _refused(name, "the ZigBee link is not connected")
-    sent = RTE_u16SendZigbeeAlert(1, 1, 100)
-    if sent <= 0:
-        return _result(name, FAIL, "nothing was sent", {"bytes_sent": sent})
-    data = {"bytes_sent": sent, "simulated": bool(getattr(link, "simulated", False))}
-    for _ in range(MAX_STEPS):
-        yield
-        if runtime.alr.active:
-            return _abort(runtime, name, {"bytes_sent": sent})
-        packet = RTE_tGetZigbeeAlert()
-        if packet is not None:
-            data["received"] = packet
-            return _result(name, PASS, "loopback received", data)
-    return _result(name, FAIL, "no answer inside the window", data)
+    return _loopback(runtime, "zigbee")
 
 
 JOBS = {
@@ -317,7 +294,12 @@ def _record(runtime, result):
     if not runtime.alr.active:
         runtime.buzzer = 0
         runtime.led = 0
-    DIAG_vLog("test %s: %s (%s)" % (result["name"], result["status"], result["detail"]),
+    if result["name"] == "demo":
+        result["simulated"] = True
+        result["outcome"] = "SIMULATED" if result["status"] == PASS else result["status"]
+    if result["status"] == REFUSED:
+        result["outcome"] = "BLOCKED"
+    DIAG_vLog(("SIMULATED " if result.get("simulated") else "") + "test %s: %s (%s)" % (result["name"], result["status"], result["detail"]),
               "WARN" if result["status"] != "PASS" else "INFO", "jobs")
     runtime.job_results[result["name"]] = result
     return result

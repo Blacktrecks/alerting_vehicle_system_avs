@@ -6,7 +6,7 @@ Names deliberately do not start with ``RTE_`` so the documented L5 function list
 """
 
 import rte
-from ioc import IOC_bIsSimulated, IOC_vSimInjectVibrationEdges, IOC_vSimSetDistanceCm
+from ioc import gpio_disabled, pin_table, IOC_bIsSimulated, IOC_vSimInjectVibrationEdges, IOC_vSimSetDistanceCm
 
 SIM_DISTANCE_MIN_CM = 2
 SIM_DISTANCE_MAX_CM = 400
@@ -25,7 +25,7 @@ def SIM_bSetDistanceCm(distance_cm):
     """
     if type(distance_cm) is not int or not 0 <= distance_cm <= SIM_DISTANCE_SLIDER_MAX_CM:
         return False
-    if not IOC_bIsSimulated():
+    if not IOC_bIsSimulated() or gpio_disabled():
         return False
     IOC_vSimSetDistanceCm(distance_cm if distance_cm else None)
     return True
@@ -33,7 +33,7 @@ def SIM_bSetDistanceCm(distance_cm):
 
 def SIM_bInjectVibrationEdges(count):
     """Inject `count` (1-50) vibration edges. Returns True if applied."""
-    if type(count) is not int or not (1 <= count <= 50) or not IOC_bIsSimulated():
+    if type(count) is not int or not (1 <= count <= 50) or not IOC_bIsSimulated() or gpio_disabled():
         return False
     IOC_vSimInjectVibrationEdges(count)
     return True
@@ -47,3 +47,26 @@ def SIM_tGetLinks():
 def maintain_links():
     if rte._mesh:
         rte._mesh.retry()
+    if rte._zigbee:
+        rte._zigbee.retry()
+
+
+def simulated_roundtrip(radio, message_id):
+    """Two isolated simulated endpoints using normal signing, framing and replay checks."""
+    cls = rte.MeshtasticLink if radio == "mesh" else rte.ZigbeeLink
+    sender = cls(name="SIMULATED request", simulated=True, node_id=message_id)
+    peer = cls(name="SIMULATED reply", simulated=True, node_id=message_id + 1)
+    try:
+        sender.connect()
+        peer.connect()
+        for src, dst, level in ((sender, peer, 1), (peer, sender, 0)):
+            if not src.send_alert(1, level, 100):
+                return False
+            dst.transport.inject_rx(src.transport.sent_packets[-1])
+            received = dst.recv_alert()
+            if received != dict(node=src.node_id, seq=1, kind=1, level=level, distance_cm=100):
+                return False
+        return True
+    finally:
+        sender.disconnect()
+        peer.disconnect()
