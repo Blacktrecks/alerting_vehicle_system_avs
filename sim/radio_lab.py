@@ -1,5 +1,5 @@
 """Two disposable SIMULATED peers. One locally authorized physical trial at a time."""
-from contextlib import ExitStack
+from contextlib import contextmanager
 from time import monotonic
 from uuid import uuid4
 
@@ -74,28 +74,46 @@ def run(params, sessions=(), *, sample=None):
         tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast, core_only=core_only,
                                 distance_cm=sample["distance_cm"] if hybrid else TEST_DISTANCE_CM, hybrid=hybrid)
         return (202 if tx["outcome"] == "SUBMITTED" else 503), tx
-    test_id = uuid4().hex
-    common = dict(source=source, dest=dest, kind=kind, provenance="SIMULATED", test_id=test_id)
-    with ExitStack() as stack:
-        peers = []
-        for label in (source, dest):
-            link = MeshtasticLink(name="SIMULATED " + label, simulated=True,
-                                  node_id=int(IDS[label][1:], 16))
-            stack.callback(link.disconnect)
-            link.connect()
-            peers.append(link)
-        tx, rx = peers
+    frame = submit_simulated(source, dest, kind, text=text)
+    return receive_simulated(frame) if "raw" in frame else (503, frame)
+
+
+@contextmanager
+def _simulated_peer(label):
+    link = MeshtasticLink(name="SIMULATED " + label, simulated=True, node_id=int(IDS[label][1:], 16))
+    try:
+        link.connect()
+        yield link
+    finally:
+        link.disconnect()
+
+
+def submit_simulated(source, dest, kind, *, text="", distance=TEST_DISTANCE_CM):
+    """Keep only the actual outbound frame between presentation stages."""
+    common = dict(source=source, dest=dest, kind=kind, provenance="SIMULATED", test_id=uuid4().hex)
+    with _simulated_peer(source) as tx:
         start = monotonic()
         if kind == "TEXT":
-            sent = tx.send_packet(dest, raw, TEXT_PORTNUM)
+            sent = tx.send_packet(dest, text.encode(), TEXT_PORTNUM)
         else:
-            sent = tx.send_alert(2 if kind == "IMPACT" else 1, LEVELS[kind], TEST_DISTANCE_CM)
+            sent = tx.send_alert(2 if kind == "IMPACT" else 1, LEVELS[kind], distance)
         if not sent:
-            return 503, record(**common, direction="TX", outcome="FAILED", timestamp=now(), payload=None)
+            return record(**common, direction="TX", outcome="FAILED", timestamp=now(), payload=None)
         event, = tx.poll()
         record(**common, direction="TX", outcome="SENT", timestamp=event["ts"],
                payload=text if kind == "TEXT" else kind)
-        rx.transport.inject_rx(bytes.fromhex(event["payload"]), event["portnum"])
+        return dict(common=common, raw=bytes.fromhex(event["payload"]), port=event["portnum"], start=start)
+
+
+def cancel_simulated(frame):
+    record(**frame["common"], direction="RESULT", outcome="CANCELLED", timestamp=now(), payload=None)
+
+
+def receive_simulated(frame):
+    common = frame["common"]
+    kind = common["kind"]
+    with _simulated_peer(common["dest"]) as rx:
+        rx.transport.inject_rx(frame["raw"], frame["port"])
         if kind == "TEXT":
             received = rx.poll()
             data = bytes.fromhex(received[0]["payload"]).decode() if received else None
@@ -104,7 +122,7 @@ def run(params, sessions=(), *, sample=None):
         if data is None:
             return 504, record(**common, direction="RESULT", outcome="TIMEOUT", timestamp=now(), payload=None)
         return 200, record(**common, direction="RX", timestamp=now(), outcome="SIMULATED",
-                           latency_ms=round((monotonic() - start) * 1000, 3), payload=data,
+                           latency_ms=round((monotonic() - frame["start"]) * 1000, 3), payload=data,
                            signature=None if kind == "TEXT" else "VALID")
 
 
