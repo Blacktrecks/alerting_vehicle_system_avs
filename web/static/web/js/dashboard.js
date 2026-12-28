@@ -6,7 +6,7 @@ if (byId("banner")) {
     const cm = rangeCm(s);
     byId("banner").dataset.state = word;
     byId("banner").dataset.level = cm === null ? "" : s.level;
-    put("banner-word", word);
+    put("banner-word", word==="NO TARGET"?"NO DATA":word);
     put("distance", cm);
     const hybrid = s.simulation?.sensors && s.mesh?.expected;
     const hazard = remoteHazard(s);

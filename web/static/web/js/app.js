@@ -87,10 +87,10 @@ function demoBlock(s) {
 }
 function setChip(id, label, link) {
   const local = link?.connected;
-  put(id, label + (local ? "" : " —"));
+  put(id, label + (local ? "" : " offline"));
   if (local) byId(id).append(el("small",linkStatus(link, id === "chip-mesh" ? "mesh" : "zigbee")));
   byId(id).classList.toggle("online", !!local);
-  byId(id).title = "Local status only · RF BLOCKED · Peer RX unverified";
+  byId(id).title = "Local status only · Check Radio Lab for RF evidence";
 }
 function publish(s) {
   const live = s.running;
@@ -98,7 +98,7 @@ function publish(s) {
   if (!s.simulation && !lastGood) { badge.hidden = false; badge.textContent = "UNKNOWN"; }
   if (s.simulation && (s.running || badge.hidden)) {
     badge.hidden = false;
-    badge.textContent = !s.simulation.any ? "HARDWARE" :
+    badge.textContent = s.mesh?.expected && s.simulation.sensors ? "HYBRID" : !s.simulation.any ? "HARDWARE" :
       (s.simulation.sensors && s.mesh.simulated && s.zigbee.simulated ? "SIMULATED" : "MIXED · SIMULATED");
   }
   put("heartbeat", s.connection_lost ? "Offline" : !live ? "Stopped" :
@@ -157,7 +157,7 @@ async function poll() {
   if (document.hidden) { schedulePoll(POLL_MS); return; }
 
   pollInFlight = true;
-  const result = await api("/api/state/");
+  const result = await api("/api/state/?instruments=1");
   pollInFlight = false;
 
   if (result.ok && typeof result.data?.running === "boolean" && result.data.simulation && result.data.mesh && result.data.zigbee) {
@@ -271,3 +271,5 @@ function renderPins(pins) {
 function outcome(row) {
   return row?.outcome || ({SKIP:"SKIPPED",REFUSED:"BLOCKED"})[row?.status] || row?.status || "NOT RUN";
 }
+document.body.classList.toggle("compact",localStorage.avsCompact==="1");
+byId("density")?.addEventListener("click",()=>localStorage.avsCompact=+document.body.classList.toggle("compact"));

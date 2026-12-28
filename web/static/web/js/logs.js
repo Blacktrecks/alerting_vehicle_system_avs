@@ -73,3 +73,8 @@ function start() {
   if (timer) clearInterval(timer);
   timer = setInterval(loadLog, REFRESH_MS);
 }
+repeat(async()=>{
+  const [s,r]=await Promise.all([api("/api/system/"),api("/api/radio-lab/")]);
+  const d=s.data;
+  put("health",s.ok && r.ok?"API online · "+d.steps+" steps · Max "+d.step_time.max_ms+" ms · "+d.step_time.slow_steps+" slow · Sensor "+(lastGood?.sample_age_ms??"—")+" ms · "+r.data.compatibility+" · "+Object.entries(r.data.nodes).map(([k,n])=>k+" owned · "+n.traffic.reconnects+" reconnects").join(" / ")+" · Django "+d.versions.django+" · "+(d.versions.revision||"Revision unavailable"):"API unavailable");
+},4000);

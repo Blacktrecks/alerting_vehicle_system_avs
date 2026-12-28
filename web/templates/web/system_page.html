@@ -7,7 +7,10 @@
     <article class="card" id="mode-card">
       <h2>Operating profile</h2>
       <p class="small" id="mode-line">--</p>
-      <div class="toolbar mode-pill">
+      <p>Restart via scripts/start-avs.sh · simulation for all SIMULATED, hybrid for physical radios only. Physical requires GPIO sign-off.</p>
+      <a href="/network/">Names &amp; positions</a> · <a href="/radio/#supervision">RF sessions</a>
+      <button id="density">Toggle compact panels</button>
+      <div hidden class="toolbar mode-pill">
         <button type="button" id="to-sim" data-mode="sim">SIMULATED</button>
         <button type="button" id="to-hw" data-mode="hw">Hardware</button>
         <button id="to-auto" data-mode="auto">Auto</button>

@@ -37,14 +37,14 @@ function resolveState(s) {
 function remoteHazard(s) {
   const idle = {level:0, word:s.running && !s.connection_lost ? "No active alert" : "Unavailable", origin:"", detail:""};
   if (!s.running || s.connection_lost) return idle;
-  const a = s.remote_alerts?.find(row => row.level === s.remote_level) || s.last_remote_alert;
+  const a = s.remote_level ? s.remote_alerts?.find(row => row.level === s.remote_level) || s.last_remote_alert : s.last_remote_alert;
   if (!a) return idle;
   const left = s.hold_ms?.[a.radio] / 1000 - a.age_s;
   const level = left > 0 && a.level === s.remote_level ? a.level : 0;
   const transport = a.receiver ? "LoRa RF VERIFIED" :
     (s.simulation?.[a.radio === "mesh" ? "meshtastic" : "zigbee"] ? "SIMULATED " : "") + a.radio;
   return {level, word:["No active alert","CAUTION","WARNING","DANGER"][level],
-    origin:(a.name || a.node) + " · " + (a.kind === 2 ? "Impact" : "Proximity"),
+    origin:({"!62f9fd48":"Vehicle A","!43591484":"Vehicle B"}["!"+a.node?.toString(16)] || a.name || a.node) + " · " + (a.kind === 2 ? "Impact" : "Proximity"),
     detail:transport + " · HMAC valid · " + a.age_s + " s ago · " +
       (level ? left.toFixed(1) + " s left" : a.level ? "Expired" : "Cleared")};
 }

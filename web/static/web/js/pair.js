@@ -11,7 +11,9 @@
     const authorized = session ? session.ready : !hybrid.checked && approval?.source === source.value &&
       approval.kind === kind.value && approval.broadcast === (address.value === "Broadcast");
     const ready = !sending && authorized && (!hybrid.checked || sample?.kind === kind.value);
-    field("rf-text").disabled = !ready || kind.value !== "TEXT";
+    const bytes=new TextEncoder().encode(text.value).length;
+    field("rf-text").disabled = !ready || kind.value !== "TEXT" || !text.value.trim() || bytes>200;
+    field("send").disabled = sending || (kind.value==="TEXT" && (!text.value.trim() || bytes>200));
     field("rf-clear").disabled = !ready || kind.value === "TEXT";
   }
   const show = v => v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
@@ -29,6 +31,8 @@
     put("audit", data.audit.map(a=>clockTime(a.time)+" "+a.action).join(" · "));
     approval = data.approval;
     guard();
+    put("pair-reason",session ? (session.ready?"Check selected kind, sample and text length.":"Waiting for peer callback.") :
+      approval?"Match released sender, type and address.":data.block);
     field("status").textContent = session ? "Supervised" : approval ? "APPROVED · " + approval.source + " · " + approval.kind + (address.value==="Broadcast" ? " · CHANNEL BROADCAST" : " · DIRECT") : "RF BLOCKED";
     const result = awaiting && data.history.find(r => r.test_id === awaiting && ["RX","RESULT"].includes(r.direction));
     if (result) {
@@ -56,7 +60,7 @@
       const title = level == null ? "Inspect" : (level === 0 ? "CLEAR" : "Level " + level);
       more.append(el("summary", typeof row.payload === "string" ? row.payload : title),
         el("p", row.wrapped ? "AVS1 · Signed frame over text" : row.kind),
-        el("p", show(row.payload)), el("p", row.timestamp),
+        el("p", (row.hybrid?"SIMULATED proximity · ":"")+show(row.payload)), el("p", row.timestamp),
         el("p", "Packet ID " + show(row.packet_id) + " · Test ID " + show(row.test_id)),
         el("p", "RSSI " + show(row.rssi) + " dBm · SNR " + show(row.snr) + " dB"));
       for (const key of Object.keys(columns)) {
@@ -138,7 +142,7 @@
         if (!r.status) field("result").textContent = "Outcome unknown · Check history before any further action";
       }
       sending = false;
-      field("send").disabled = false;
+      guard();
       refresh();
     }
     field("send").onclick = () => send("SIMULATED");
