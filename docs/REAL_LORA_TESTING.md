@@ -1,0 +1,89 @@
+# Phase 3B · LoRa Meshtastic bench procedure
+
+**RF BLOCKED.** Both USB identities were verified. The [hardware inventory](HARDWARE_INVENTORY.md#phase-3b--owner-reported-photo-findings) lists outstanding evidence. A powered node may transmit autonomously. Use a suitable isolated bench until cleared. Keep physical GPIO off.
+
+## Startup
+
+From the repository root in Bash with the existing private environment. Use one profile at a time and stop the foreground process with Ctrl+C. Keep the existing private dashboard token and MESH_HMAC_KEY out of commands and screenshots.
+
+Load the existing signing key for either profile. This checkout uses plain unquoted .env values. The dashboard token is currently empty, which blocks physical sends. For any later authorized RF session first provision a private DASHBOARD_TOKEN and authenticate in Settings → Access. Never put the channel PSK in either variable.
+
+```bash
+export MESH_HMAC_KEY="$(sed -n 's/^MESH_HMAC_KEY=//p' .env)"
+export DASHBOARD_TOKEN="$(sed -n 's/^DASHBOARD_TOKEN=//p' .env)"
+```
+
+Fully SIMULATED
+
+```bash
+MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 DJANGO_DEBUG=1 NODE_AUTOSTART=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+Physical radio-only inspection on the isolated bench
+
+```bash
+A=/dev/serial/by-id/usb-Espressif_Systems_seeed-xiao-s3_B8F862F9FD48-if00
+B=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+test -c "$A" && test -c "$B" && ! test "$A" -ef "$B" &&
+MCD_SIMULATE=0 MCD_RADIO_SIMULATE=0 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 MESHTASTIC_PORT="$B" DJANGO_DEBUG=1 NODE_AUTOSTART=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+B is the modem. Open Devices, scan USB and connect A only. Check both IDs in Radio Lab. Driver Mode must show NO DATA. Disconnect A before stopping. With the server stopped and A and B defined above, the independent USB diagnostic is
+
+```bash
+MCD_SIMULATE=0 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 .venv/bin/python -m sdc.radio_pair "$A" "$B"
+```
+
+The host bridge moves identity records in memory. It supplies no radio evidence. Earlier CLI transmit instructions are suspended.
+
+## Offline proposal only
+
+Both original profiles were read from identity-checked USB sessions. The private directory `~/.local/state/avs/phase3b` is mode 0700. Files are mode 0600. A.cfg and B.cfg preserve the reported owner names, channels, local config and module config. These are configuration backups, not flash images. A-proposal.cfg and B-proposal.cfg contain only the proposed channel, LoRa and MQTT sections. No changes were applied.
+
+| Setting | Both proposals |
+|---|---|
+| Channel 0 | Sole primary AVS_TEST, shared randomly generated 32-byte PSK stored privately, separate from the AVS signing key |
+| Modem | EU_868, use preset enabled, LONG_FAST, channel_num 0 (auto), offset and override frequency zero |
+| Isolation | MQTT module disabled, channel uplink and downlink disabled, ignore_mqtt true, config_ok_to_mqtt false |
+| Power | Candidate 5 dBm on each in place of 27, duty override false, existing TX enable unchanged |
+| Other settings | Preserve each node's settings |
+
+Both original profiles and offline proposals were parsed and checked for automatic selection. [Meshtastic radio settings](https://meshtastic.org/docs/overview/radio-settings/) specify one EU 868 slot for this 250 kHz preset. Expected slot 1 centers on 869.525 MHz. The effective tuning has not been observed. After configuration approval, verify both fresh device frequency readouts or startup logs and occupied spectrum on an isolated bench before release. A slot value of zero alone cannot establish actual tuning.
+
+## Romania and release conditions
+
+[ANCOM SRD-01](https://www.ancom.ro/wp-content/uploads/2026/01/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_cu_raza_mica_de_actiune_nespecifice_ro_2025.pdf) and [EU Decision 2025/105, band 54](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025D0105) specify 500 mW ERP in 869.40–869.65 MHz with spectrum access and interference mitigation requirements or a duty cycle of at most 10%. Under that alternative account for all emissions per transmitter over any continuous hour, at most 360 s including autonomous traffic, relays and protocol activity. Reserve airtime before each individual send. Unknown airtime blocks the trial.
+
+Verify conformity, variant, antenna, supported power steps and worst-case conducted output including tolerance. ERP in dBm equals maximum conducted dBm plus peak gain in dBi minus 2.15 minus verified feed loss in dB. Credit zero loss here. If actual maximum conducted power were 5 dBm, ERP would be 2.85 plus the unknown gain in dBi. No actual ERP is established. Obtain owner approval for the final settings before writing either board. Confirm post-write settings, identical private keys, disabled bridging, effective frequency and remaining airtime before each trial.
+
+## One trial at a time
+
+With both sessions open, select A or B and the opposite receiver, or use Swap. Select TEXT and enter 1–200 UTF-8 bytes, or CLEAR. Send SIMULATED remains independent. The physical button requires an authenticated dashboard and a local one-use operator release. No release was created.
+
+After all checks and approval, the responsible operator records a private `approved.json` in the same directory with source (A or B), kind (TEXT or CLEAR), issued (Unix seconds), hardware_erp_airtime_approved (true), tx_dbm and observed_hz (each a mapping of A and B to the individually verified numbers). Never fill observations from predictions. The release expires after 60 seconds and is consumed before submission. One pending trial at most. No automatic application retries. Confirm firmware behavior on the isolated bench.
+
+| Trial | Direction | Payload | Actual RF outcome |
+|---|---|---|---|
+| T1 | A → B | Custom text | BLOCKED |
+| T2 | B → A | Custom text | BLOCKED |
+| T3 | A → B | Signed AVS CLEAR | BLOCKED |
+| T4 | B → A | Signed AVS CLEAR | BLOCKED |
+
+SUBMITTED records a local packet ID. Require an independent receiving USB callback with matching addresses, ID, port and bytes, no MQTT and a valid HMAC for CLEAR. Inspect the row for payload, RSSI, SNR and elapsed host time from submission to callback. Missing metrics stay blank. TIMEOUT after 30 seconds never triggers a resend. RF VERIFIED describes peer delivery only.
+
+## Rollback after an approved change
+
+No rollback is currently needed. Stop AVS, isolate the bench, recheck both IDs against A and B above and restore only the changed node. These commands restore its original channel and LoRa and MQTT sections. Output is suppressed because the CLI can print channel URLs containing secrets. Stop on failure. Restoring the original power and MQTT options requires the same precautions.
+
+```bash
+D="$HOME/.local/state/avs/phase3b"
+restore_avs_profile() {
+    test -c "$1" && test -s "$D/$2-rollback.cfg" &&
+    .venv/bin/meshtastic --port "$1" --configure "$D/$2-rollback.cfg" >/dev/null 2>&1
+}
+restore_avs_profile "$A" A
+# Separately, only if B also needs restoration
+restore_avs_profile "$B" B
+```
+
+Reconnect each node and compare its freshly read channel settings, LoRa and MQTT sections privately against its original backup. The rollback files were parsed offline. No restore was executed.

@@ -13,10 +13,10 @@ The Raspberry Pi host exposed two USB serial devices. The [USB transcript](evide
 | Region and preset | EU_868 / LONG_FAST | EU_868 / LONG_FAST |
 | Primary channel 0 | Empty name | Custom name withheld |
 | Cached other node IDs, count only | 4 | 3 |
-| Physical RF variant | UNKNOWN | UNKNOWN |
+| Physical RF variant | Wio-SX1262, 862–930 MHz | Wireless Paper V1.1, band unconfirmed |
 | Application session | Registry link ready | Modem ready |
 
-The device response confirms the user's tentative Wireless Paper identification. No Heltec V3 or XBee appeared. The suspected 433/868 MHz split remains unverified. Neither a user-editable name nor a region setting establishes a physical variant. Check the actual radio module labels or purchase records for both boards before RF work. Cached peers do not establish current reachability.
+The device response confirms the user's tentative Wireless Paper identification. No Heltec V3 or XBee appeared. A user-editable name or region setting cannot identify the Heltec frequency variant. Cached peers do not establish current reachability.
 
 **RF blocked.** The configuration comparison returned INCOMPATIBLE because primary names differed. Keys were neither printed nor compared. No application transmission, peer receipt, latency, RSSI or SNR measurement took place. No flashing or configuration writes occurred. The XIAO USB device number changed between enumerations. Use the by-id identity.
 
@@ -25,3 +25,11 @@ Both device files were root:dialout. No owner was visible to fuser around the se
 ## Phase 3A
 
 [Simultaneous USB inspection](evidence/phase3a/inventory.md) confirmed both node IDs and firmware. Primary names and configured PSK bytes differ. Physical bands, antennas and peer delivery remain unverified. GPIO was disabled.
+
+## Phase 3B · Owner-reported photo findings
+
+* A, !62f9fd48. XIAO ESP32-S3 with CE-marked Wio-SX1262 daughterboard and articulated antenna on a coaxial pigtail. [Seeed](https://wiki.seeedstudio.com/wio_sx1262_with_xiao_esp32s3_kit/) specifies 862–930 MHz. The [enclosure kit](https://wiki.seeedstudio.com/wio_sx1262_and_xiao_esp32s3_kit_with_3dprinted_enclosure_introduction_and_assembly_guide/) lists a 2 dBi antenna. Appearance alone cannot establish that this antenna is fitted.
+* B, !43591484. Wireless Paper V1.1, P287-240422, ESP32-S3 and SX1262, short external antenna on a coaxial pigtail. The [Heltec datasheet, table 1.1](https://resource.heltec.cn/download/Wireless_Paper/Wireless-Paper.pdf#page=4) distinguishes HF (863–928 MHz) from LF (470–510 MHz). [Ordering options](https://heltec.org/project/wireless-paper) include 863–870 and 902–928 MHz. No manufacturer mapping of that PCB code or V1.1 component markings to an RF variant was found. The [published V0.4 schematic](https://resource.heltec.cn/download/Wireless_Paper/) cannot establish the V1.1 assembly. Existing e-ink messages do not prove reception on this band.
+* Request a Wireless Paper-HF or EU868 package label, original 863–870 MHz order line, or Heltec confirmation for this assembly using the lot/serial and clear photos of both sides including any RF filter codes. For each antenna obtain its part number, rated range covering 869.40–869.65 MHz and peak gain with units. Confirm the RF connector path. Neither gain nor cable loss was measured.
+
+Both devices reached [USB protocol readiness](screenshots/phase3b/radio-usb-current.png) together. See [RF acceptance](REAL_LORA_TESTING.md).
