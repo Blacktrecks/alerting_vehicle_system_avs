@@ -144,3 +144,12 @@ class IntegrationTests(TestCase):
             finally:
                 node.NODE_vStop()
             self.assertFalse(node.NODE_bIsRunning())
+
+    def test_hybrid_receiver_event_provenance(self):
+        from app.node import NodeRuntime
+        from web.timeline import collect
+        runtime = NodeRuntime()
+        runtime.log("remote alert via mesh: node 0x62f9fd48 kind 1 level 2", physical_rx=True)
+        rows = collect(dict(ids=monitor.IDS, nodes={}, history=[]), runtime.events)
+        remote = next(r for r in rows if r["kind"] == "Remote")
+        self.assertEqual((remote["vehicle"], remote["source"], remote["level"]), ("A","Physical","2"))

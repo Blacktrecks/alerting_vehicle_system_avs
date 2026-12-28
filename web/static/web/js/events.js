@@ -21,7 +21,8 @@
     if(!visible.length)byId("history").insertRow().insertCell().textContent="No events";
   }
   byId("filters").onchange=render;
-  byId("csv").onclick=()=>{
+  byId("csv").onclick=async()=>{
+    if(!(await api("/api/access/token/","POST",{})).ok)return toast("Check dashboard access",true);
     const csv=["UTC,Vehicle,Type,Level,Source,Detail",...visible.map(row=>row.map(v=>
       '"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(","))].join("\r\n");
     const a=el("a");

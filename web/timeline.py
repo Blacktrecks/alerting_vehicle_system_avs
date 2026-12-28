@@ -37,12 +37,14 @@ def collect(pair, events):
         match = re.search(r"level (?:\d -> )?([0-3])", text)
         if "remote alert" in text:
             vehicle = next((k for k in ("V2", "V3") if k in text), "Peer")
+            if text.startswith("LoRa RF VERIFIED"):
+                vehicle = next((k for k, identity in pair["ids"].items() if identity[1:] in text), "Peer")
             kind = "Remote"
         else:
             vehicle = "Pi"
             kind = "Impact" if "impact detected" in text else "Proximity" if match else "Runtime"
         source = "SIMULATED" if "SIMULATED" in text else "Physical"
-        if kind == "Remote" and vehicle == "Peer":
+        if kind == "Remote" and vehicle == "Peer" and not text.startswith("LoRa RF VERIFIED"):
             source = "Runtime"
         rows.append(dict(time=event["time"], vehicle=vehicle, kind=kind, source=source,
                          level=match[1] if match else "3" if kind == "Impact" else "—",

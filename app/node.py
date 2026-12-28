@@ -118,9 +118,11 @@ class NodeRuntime:
         return ("SIMULATED" if ok else "FAIL", "SIMULATED signed request and reply",
                 {"message_id": self.test_id, "correlated": ok, "simulated": True})
 
-    def log(self, text, level="INFO"):
+    def log(self, text, level="INFO", *, physical_rx=False):
         """One event for the dashboard, and the same line as a real log record (D1)."""
-        if not gpio_disabled() and RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated" and "SIMULATED" not in text:
+        if physical_rx:
+            text = "LoRa RF VERIFIED " + text
+        elif not gpio_disabled() and RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated" and "SIMULATED" not in text:
             text = "SIMULATED " + text
         entry = diag.DIAG_vLog(text, level)
         self.events.append({"time": time.time(), "text": text})
@@ -159,7 +161,8 @@ class NodeRuntime:
             self.last_rx_ms[radio] = now_ms
             self.rpt.add_rx(radio)
             self.log("remote alert via %s: %s kind %d level %d" % (
-                radio, APP_node_name(alert["node"]), alert["kind"], alert["level"]))
+                radio, APP_node_name(alert["node"]), alert["kind"], alert["level"]),
+                physical_rx=bool(alert.get("receiver")))
 
         if self.alr.active:                                 # a real alert always wins over a test pulse
             self.pulses.clear()
