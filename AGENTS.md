@@ -8,11 +8,11 @@ measures distance (ultrasonic), detects impacts (vibration), warns with a buzzer
 over Zigbee (short range) and LoRa Meshtastic (long range). **Warning only: never control brakes or engine.**
 
 **Current graded deliverable: L5 RTE.** It consists of `rte/__init__.py`, `rte/test.py` (the lab's `unit.c`) and
-`docs/rte_api.md`. Anything else is supporting code. Do not add features outside the open-work list (section 9). L5 baseline is DONE and must
+`docs/rte_api.md`. Anything else is supporting code. L5 baseline is DONE and must
 stay green: the 26 RTE functions, their tables and `rte/test.py` change only as section 9 says.
 
 Core (must stay small and clean): `mcd`, `ioc`, `sched`, `rte`, `app`, `sdc` links and packets.
-Optional (frozen, fix bugs only): `sim`, `sdc/registry.py`, kiosk scripts.
+Optional (fix bugs or support the approved dual-node integration only): `sim`, `sdc/registry.py`, kiosk scripts.
 
 **Amendment (owner, 2026-12-08, UI redesign task):** the whole web UI (templates, `app.css`, JS) may be redesigned.
 Python behaviour of `web/api.py` may only gain NEW fields (additive); no existing key, URL or status code changes.
@@ -26,8 +26,10 @@ Docker may add OS packages in the image only.
 - Vibration modules (SW-420 type), digital: VIB1=GPIO22, optional VIB2=GPIO25, powered from 3.3 V. Count rising edges.
 - Zigbee: ONE XBee3 on a USB adapter, 9600 baud, transparent mode. With one module there is no peer, so Zigbee
   receive can only be tested in simulation. Never claim a Zigbee link was verified over the air.
-- LoRa Meshtastic, stock firmware, no custom firmware: Heltec V3 = the Pi's modem (USB serial); Heltec e-ink and Seeed
-  XIAO = simulated remote vehicles V2 and V3. Write "LoRa Meshtastic", never "LoRaWAN".
+- LoRa Meshtastic, stock firmware, no custom firmware: Raspberry Pi 5 hosts independent USB sessions for Seeed XIAO ESP32-S3
+  with Wio-SX1262 and Heltec Wireless Paper. Both may represent independent vehicles and simultaneously
+  transmit and receive under appropriate operating conditions. Heltec V3 is optional. Full simulation
+  and hybrid SIMULATED sensors with real radios are supported. Write "LoRa Meshtastic", never "LoRaWAN".
 - NOT present: GPS, MPU6050 or any I2C sensor. No code, docs or UI for them.
 - Serial names are unstable: identify devices through `/dev/serial/by-id/*`, overrides `ZIGBEE_PORT`, `MESHTASTIC_PORT`.
 - Anything simulated must be labelled `SIMULATED` in logs, API and UI.
@@ -92,15 +94,16 @@ MCD_HW_TESTS=1 MCD_SIMULATE=0 python -m mcd.test        # on the Pi only, with t
 3. Buzzer and LED pulse test (`MCD_HW_TESTS=1`), then the vibration edge test (tap the sensor).
 4. Ultrasonic: 20 reads at a known distance (for example 50 cm, 100 cm). Record the spread; valid if within +-2 cm
    after the PRX debounce. Check the ECHO divider with a multimeter before connecting.
-5. Meshtastic: Heltec V3 on USB, send a test text, then receive a scripted alert from V2 or V3.
+5. Meshtastic: check both USB identities and RF conditions, then validate decoded text and signed alerts both ways.
 6. Zigbee: only check that the serial port answers (`+++` then `OK`, `ATVR`). Report it as "serial verified, radio link
    not verified" unless a second XBee exists.
 7. `sudo ./scripts/install-service.sh`; reboot; confirm buzzer and LED are off at boot and after `systemctl stop`.
 
 ## 9. Work status and open work
-Done, see PIANO.md (owner authorization: the UI redesign prompt of 2026-12-08 replaces the old open-work list;
-Prompts 1-3 in `docs/agent_prompts.md` are complete). Hardware behaviour of the radio and sensor fixes is
-**not verified** until section 8 is run on the Pi.
+Continue development aligned with AVS objectives. Phase 3C and subsequent work may include real dual-node
+Meshtastic communication, bidirectional messaging, signed alerts, serial recovery, Engineering Workbench
+and Driver Mode integration, hardware validation, hybrid demonstrations, automated tests, documentation,
+necessary bug fixes and architectural improvements. Preserve the L5 contract and report hardware evidence separately.
 
 ## 10. Rules for the agent
 - Work on the current branch. One small commit per open-work item, message `fix(layer): ...` or `docs: ...`.
