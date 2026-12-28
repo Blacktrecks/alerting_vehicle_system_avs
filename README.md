@@ -1,10 +1,14 @@
 # Alerting Vehicle System (AVS)
 
-**Phase 3D** · After [installation](docs/INSTALLATION_GUIDE.md), run `./scripts/start-avs.sh simulation` and open http://127.0.0.1:8033/. See the [final demo](docs/FINAL_DEMO_SCRIPT.md), [results](docs/PHASE_3D_REPORT.md) and [operating profiles](docs/RUN_PROFILES.md).
+**Phase 3E · Software feature freeze** · After [installation](docs/INSTALLATION_GUIDE.md), run `./scripts/start-avs.sh simulation` and open http://127.0.0.1:8033/live/. Select **Guided demonstration** and press **Play**. See the [final demo](docs/FINAL_DEMO_SCRIPT.md), [results and recording](docs/PHASE_3E_REPORT.md) and [operating profiles](docs/RUN_PROFILES.md).
 
 AVS is a Raspberry Pi 5 warning node for the university course *Proiectarea sistemelor incorporate*. It estimates proximity from ultrasonic echoes, detects possible impacts from vibration edges and warns the driver through one LED, an active buzzer and a dashboard. The project supports two physical LoRa Meshtastic nodes, hybrid operation with SIMULATED sensors and a fully SIMULATED demonstration. **AVS only issues warnings. It never controls the engine or brakes.**
 
 [Demonstration](docs/DEMO_SCRIPT.md) · [Installation](docs/INSTALLATION_GUIDE.md) · [Academic index](docs/INDEX.md) · [Phase 2.6 report](docs/PHASE_2_6_REPORT.md)
+
+## Academic scope
+
+AVS is an embedded laboratory prototype for local and cooperative hazard warnings. The road, vehicle icons, motion, closing rate and map positions are demonstration aids. AVS makes no autonomous driving or certified ADAS claims. The software feature set is frozen. Remaining work covers hardware integration, defect correction, validation and academic documentation.
 
 ## Readiness for 4 January 2027
 
@@ -33,7 +37,7 @@ For a computer without Pi hardware use `requirements.txt` in a Python venv. In a
 MCD_SIMULATE=1 MCD_HW_TESTS=0 MCD_GPIO_ENABLED=0 MCD_RADIO_SIMULATE=1 AVS_IMPACT_MIN_EDGES=3 NODE_AUTOSTART=1 DJANGO_DEBUG=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
 ```
 
-Open [Driver Mode](http://127.0.0.1:8000/) and [Simulation](http://127.0.0.1:8000/simulation/). Check Running, SIMULATED and two SIMULATED LINK labels. Choose **Reset scenario**, wait for VALID at 300 cm and select **Start demo**. Watch 120 cm CAUTION, 80 cm WARNING, 30 cm DANGER, IMPACT and recovery. Stop with Ctrl+C.
+Open [Live Experience](http://127.0.0.1:8000/live/) and run the guided sequence. For the separate five-step check, open [Driver Mode](http://127.0.0.1:8000/) and [Simulation](http://127.0.0.1:8000/simulation/). Check Running, SIMULATED and two SIMULATED LINK labels. Choose **Reset scenario**, wait for VALID at 300 cm and select **Start demo**. Watch 120 cm CAUTION, 80 cm WARNING, 30 cm DANGER, IMPACT and recovery. Stop with Ctrl+C.
 
 ### Driver Mode · SIMULATED
 

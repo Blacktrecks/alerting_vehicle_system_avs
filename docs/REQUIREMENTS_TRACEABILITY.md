@@ -1,6 +1,6 @@
 # Requirements and evidence
 
-PASS is scoped to the method in the row. The [Phase 3D report](PHASE_3D_REPORT.md) records the software runs.
+PASS is scoped to the method in the row. See the [Phase 3E report](PHASE_3E_REPORT.md) for software runs and evidence boundaries.
 
 | ID | Requirement and implementation | Method | Result | Evidence |
 | --- | --- | --- | --- | --- |
@@ -16,6 +16,11 @@ PASS is scoped to the method in the row. The [Phase 3D report](PHASE_3D_REPORT.m
 | INT-04 | Current simulated sensor event over physical RF | Supervised hybrid trial | NOT RUN | [Protocol](HYBRID_DEMONSTRATION.md) |
 | INT-05 | Zigbee peer delivery | Physical | BLOCKED | Only one XBee |
 | UI-01 | Driver states, engineering navigation and dimensions | SIMULATED Firefox | PASS | [Captures](screenshots/phase3d/) |
+| UI-02 | L2–L6 warning path, impact priority, commanded outputs and shared playback | SIMULATED node and Firefox | PASS | [Guided run](screenshots/phase3e/guided-2x.mp4) |
+| INT-06 | Staged signed A–B warning, clearance and expiry | SIMULATED transport and receiver | PASS | tests/test_phase3e.py |
+| INT-07 | Hybrid playback isolation, remote hold and session continuity | Mocked radios | PASS with doubles | tests/test_phase3e.py and tests/test_phase2_5.py |
+| UI-03 | Mobile, touchscreen, map fallback, reduced motion and expanded presentation | Firefox | PASS for tested layouts | [Captures](screenshots/phase3e/) |
+| UI-04 | Native fullscreen and touch interaction on the target display | Physical presentation setup | OPEN | [Limitations](PHASE_3E_REPORT.md) |
 
 ## Hardware architecture
 

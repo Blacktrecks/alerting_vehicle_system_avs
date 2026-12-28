@@ -100,6 +100,13 @@ MCD_HW_TESTS=1 MCD_SIMULATE=0 python -m mcd.test        # on the Pi only, with t
 7. `sudo ./scripts/install-service.sh`; reboot; confirm buzzer and LED are off at boot and after `systemctl stop`.
 
 ## 9. Work status and open work
+
+**Owner amendment after Phase 3E · software feature freeze.** Only hardware integration,
+defect correction, validation and academic documentation remain in scope. This supersedes
+earlier permissions to add features. Road motion, closing rate and positions are demonstration
+aids only. Preserve the warning-only L2–L6 scope and the L5 contract.
+
+### Historical Phase 3C–3E scope
 Continue development aligned with AVS objectives. Phase 3C and subsequent work may include real dual-node
 Meshtastic communication, bidirectional messaging, signed alerts, serial recovery, Engineering Workbench
 and Driver Mode integration, hardware validation, hybrid demonstrations, automated tests, documentation,

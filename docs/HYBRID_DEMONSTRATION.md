@@ -1,5 +1,11 @@
 # Hybrid demonstration protocol
 
+## Phase 3E · Live Experience
+
+Use the existing authorized worker. Open `/live/` and confirm HYBRID, SIMULATED sensors and the actual radio connection indicators. Guided playback automatically pauses at the WARNING plateau when the mesh route is physical. Playback commands never authorize a send. For a separately approved trial use **Radio Lab** and the supervised procedure below. Without fresh observations, skip that trial. Resume continues the isolated SIMULATED A–B example. A verified SIMULATED frame provides no evidence of bench delivery.
+
+Stop, reset and changing playback speed leave physical connections, receive processing, authorization expiry and remote holds on the node clock. With both transports physical, V2/V3 packet injection is unavailable. Their availability controls only change virtual metadata. Current physical acceptance remains blocked.
+
 **Phase 3D.1 RF acceptance BLOCKED on 28 December 2026.** Both protocol sessions matched AVS_TEST. Fresh independent frequency observations were unavailable. The nominal center for slot 1 and the zero override fields do not satisfy the operator observation step. [Phase 3C broadcast results](PHASE_3C_REPORT.md) remain historical evidence.
 
 Use the [bench prerequisites](REAL_LORA_TESTING.md) and [launcher](RUN_PROFILES.md). Both boards share one Pi. Firmware may transmit independently of AVS. Only proceed on the approved bench with the responsible operator present.
@@ -8,7 +14,7 @@ Use the [bench prerequisites](REAL_LORA_TESTING.md) and [launcher](RUN_PROFILES.
 
 Open Simulation Studio on the existing worker. Check **SIMULATED sensors and GPIO** and each transport label. REAL indicates the configured radio path. Connection status alone does not prove RF delivery.
 
-- Apply 60 cm and wait for WARNING, then 20 cm for DANGER. Inject six vibration edges and check IMPACT. Reset to 300 cm. Start or step through Approach obstacle, Collision or the five-step demonstration. An incoming remote alert interrupts the five-step demonstration.
+- Apply 60 cm and wait for WARNING, then 20 cm for DANGER. Inject six vibration edges and check IMPACT. Reset to 300 cm. Start or step through Approach obstacle, Collision or the five-step demonstration. An incoming remote alert interrupts the separate five-step demonstration.
 - Hybrid reset clears local stimuli and restores virtual peers. It preserves physical sessions, unread radio packets and remote holds. Wait for an active remote alert to clear before starting the five-step demonstration.
 - Radio loss and recovery change only V2 or V3 availability. Queue alert and remote scenarios require a SIMULATED transport. With two physical transports these controls are disabled. Use the Simulation profile for both virtual routes.
 - Check Radio Lab throughout. Studio actions must create no physical submissions, even during an authorized session. Only the supervised procedure below sends a current sample.

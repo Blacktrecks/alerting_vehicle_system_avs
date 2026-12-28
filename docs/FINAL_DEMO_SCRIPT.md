@@ -1,5 +1,16 @@
 # Final AVS demonstration
 
+## Primary presentation · Phase 3E
+
+1. Start `./scripts/start-avs.sh simulation`. Open the forwarded port at `/live/`. If authentication is enabled, use Settings → Access first. Check **SIMULATED**, both link labels and the 300 cm baseline after Reset.
+2. Select **Guided demonstration** and 1×. Press **Present**, then **Play**. Explain that A represents the one Pi sensor pipeline on a schematic road. B is a receiving identity. Neither icon supplies a second range measurement.
+3. Watch the front gap move toward 120, 60 and 20 cm. Read the actual classification after debounce. Describe the path from the sensor through MCD and RTE to PRX. The two architecture labels are illustrations. Point out the LED and buzzer commands. No physical output is expected.
+4. Watch the impact marker and the priority change. The impact hold can end while proximity is still DANGER. Read the submission and pending state before reception. Select B, check the signature result, remote IMPACT and the timestamp in **Event timeline & telemetry**. The displayed SIMULATED latency includes the intentional stage delay.
+5. Watch signed CLEAR, the return to 300 cm and local recovery. To show expiry separately, replay and pause after B receives the impact. Wait more than 12.5 real seconds. Observe expiry and resume for CLEAR. Use **Exit presentation** to restore navigation.
+6. Select V2 and queue DANGER to demonstrate the Pi receiving a remote warning while the local reading is clear. Queue CLEAR from the same vehicle. Use **Network** for the position exercise below. **Drive** returns to the shared session. Reset and stop the isolated server with Ctrl+C.
+
+The [recorded run](screenshots/phase3e/guided-2x.mp4) uses 2× playback. The detailed workspaces remain available for repeatable checks.
+
 ## Rehearsal with no bench hardware
 
 1. Run `./scripts/start-avs.sh simulation` from the repository root. Open http://127.0.0.1:8033/ and authenticate under Settings → Access when configured.

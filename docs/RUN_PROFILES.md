@@ -1,6 +1,14 @@
 # Execution profiles
 
-## Phase 3D launcher
+## Phase 3E demonstration
+
+Use `/live/` for the [guided presentation](FINAL_DEMO_SCRIPT.md). Each browser controls the same sequence in one worker. Reloading a page reads its state. Restarting the process discards it. Keep Driver Mode at `/` for read-only inspection.
+
+- **Simulation** enables all scenarios. No hardware is required.
+- **Hybrid** keeps the Pi inputs and outputs SIMULATED. The guided pair is isolated. The optional supervised pause is described in the [Hybrid protocol](HYBRID_DEMONSTRATION.md).
+- **Physical** keeps sensor inputs read-only on Live Experience. Road positions are always illustrative. Physical startup requires the existing electrical acceptance procedure.
+
+## Profile launcher
 
 Use the private trusted .env and dependencies from [installation](INSTALLATION_GUIDE.md). Run one command at a time from the repository root. Use Ctrl+C and confirm shutdown before changing profiles.
 
