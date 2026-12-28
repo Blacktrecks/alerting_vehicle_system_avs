@@ -1,5 +1,10 @@
 # Plan
 
+## Phase 1.5 · 28 December 2026
+
+- [x] [Software readiness](docs/PHASE_1_5_REPORT.md) verified in SIMULATED mode with 497 passes and five skips.
+- [ ] [Physical acceptance](docs/BREADBOARD_ACCEPTANCE_CHECKLIST.md) blocked pending the board and electrical checks. Keep RF blocked.
+
 ## Phase 1 update · 28 December 2026
 
 This update supersedes earlier board assumptions and task status. See [the report](docs/PHASE_1_REPORT.md).

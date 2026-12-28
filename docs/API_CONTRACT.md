@@ -21,3 +21,20 @@ Use JSON POST bodies with the Django CSRF header. When DASHBOARD_TOKEN is config
 Use outcome when present and status otherwise. Legacy component status PASS can mean a software assertion passed. SIMULATED identifies simulated success. SKIPPED and BLOCKED describe unavailable prerequisites. An absent result means NOT RUN. No dashboard component PASS alone proves physical actuation or RF receipt. A stopped runtime displays RUNTIME STOPPED, an unavailable sample displays NO DATA unless a higher priority warning applies, and loss of polling displays CONNECTION LOST.
 
 The five tabs remain. /devices/ loads the registry page. /simulation/ and /tests/ select the corresponding Hardware subtab. No Phase 2 redesign is included.
+
+## Phase 1.5 Hardware Lab additions
+
+All routes and status codes remain unchanged. Read the following fields together from GET /api/state/ while running.
+
+| Field | Interpretation |
+| --- | --- |
+| sensor_status | VALID, NO_TARGET, NO_DATA, FAULT, STALE or DISABLED. Require VALID and a non-null distance before displaying a clear range |
+| sample_age_ms | Monotonic milliseconds since the last acquisition, including an invalid read. Null before acquisition or following a step error. At 500 ms the distance becomes null |
+| vibration_state | Latest combined raw digital input, 0 or 1. Null without a fresh snapshot. Use vibration_edges_total for activity |
+| impact_min_edges | Configured threshold for the 300 ms window. The existing impact flag reports the active hold |
+| alert_pattern | OFF, MANUAL, PROXIMITY_1, PROXIMITY_2, PROXIMITY_3, IMPACT, REMOTE or DISABLED. The pattern persists through silent phases |
+| output_source | SIMULATED, GPIO or DISABLED. Existing buzzer and led values are commanded levels. Physical feedback is unavailable |
+
+GET /api/system/ includes bcm, header, default and enabled on GPIO entries in pins.rows. Count enabled LED rows for the configured inventory. Enabled describes configuration. Check mode.subsystems.sensors separately for availability. An omitted VIB2 has no live pin reading.
+
+GET /api/sensors/history/ adds source (SIMULATED or GPIO) to newly recorded sample and vibration rows. Filter on valid before plotting raw distance_cm, which retains the 65535 sentinel. POST /api/outputs/off/ also cancels pending output jobs. See [integration scenarios](HARDWARE_INTEGRATION.md) and [state transitions](ALERT_STATE_MACHINES.md).
