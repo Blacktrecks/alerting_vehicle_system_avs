@@ -35,14 +35,14 @@ Inspect both boards privately with an authorized read-only client, one owner at 
 
 | Compare A against B | Required evidence |
 | --- | --- |
-| RF hardware | Verify module markings, purchase SKU and antenna band against the manufacturer specifications. Resolve the suspected 433/868 split. Names and firmware region cannot prove the variant |
+| RF hardware | Confirm a supported EU868 assembly and matching antenna from the order, label or manufacturer. Names and firmware region cannot prove the variant |
 | Region and preset | Confirm locally permitted region on both, preset mode enabled and identical preset. Previous reports showed EU_868 and LONG_FAST only |
 | Frequency | Compare configured frequency slot, effective frequency and any overrides. If automatic, confirm the actual selection agrees. Unknown means blocked |
 | Channels | Compare enabled indices, roles and exact names, especially primary index 0. Previous primary names differed |
 | Channel key | Have the custodian verify both against the same controlled provisioning record or compare locally in a trusted client. Record only match, mismatch or unknown. Never export keys, sharing URLs, QR codes or screenshots |
 | Application | Provision the separate MESH_HMAC_KEY securely for signed AVS messages. Distinguish application IDs from board IDs |
 
-## Standalone diagnostic for a later approved session
+## AVS diagnostic for a later approved session
 
 With the venv active, both paths verified and free, use the inspection step only on a cleared bench. It opens real serial sessions. No direction is supplied.
 
@@ -63,8 +63,4 @@ Do not guess a region to satisfy the check. Stop on BLOCKED, failure or timeout.
 
 ## Phase 3A · Romania
 
-RF BLOCKED. The [USB inspection](evidence/phase3a/inventory.md) found different primary names and unequal configured PSK bytes. Proposed change for later approval only — provision the same dedicated bench primary name and private key on both nodes, with MQTT bridging off and duty-cycle enforcement retained. Preserve existing settings privately before changes. Re-read the effective frequency and compare the keys locally without printing them. Confirm whether reducing TX power is necessary before any operation. No changes were applied.
-
-For non-specific short-range devices in 869.40–869.65 MHz, [ANCOM RO-IR 01-22](https://www.ancom.ro/uploads/links_files/RO-IR01-SRD-nespecifice_RED_ro_V2.pdf#page=29) and [EU Decision 2006/771/EC, band 54](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02006D0771%2801%29-20250123) specify 500 mW ERP and spectrum access/interference mitigation requirements, with a duty-cycle alternative of at most 10%. Verify the current national conditions and equipment conformity for the actual occupied band before use. A 27 dBm firmware setting cannot establish ERP. Check board SKU, antenna rating and gain, feed losses, actual power and occupied bandwidth. Account for all airtime including autonomous firmware traffic. A fixed delay between requests cannot prove compliance.
-
-Keep the manual transmit procedure above suspended. After hardware evidence, configuration approval, compliance review and explicit release, use one directed trial at a time with an independent serial receiver and no automatic retries. Never count MQTT, broker traffic or cached peers.
+For the approved private profile, Romanian operating limits and independent two-way text test, follow [standalone text acceptance](REAL_LORA_TESTING.md#standalone-text-acceptance). The signed diagnostic above is separate.

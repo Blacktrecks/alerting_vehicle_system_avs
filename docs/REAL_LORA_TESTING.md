@@ -1,8 +1,18 @@
 # Phase 3B · LoRa Meshtastic bench procedure
 
-**RF BLOCKED.** Both USB identities were verified. The [hardware inventory](HARDWARE_INVENTORY.md#phase-3b--owner-reported-photo-findings) lists outstanding evidence. A powered node may transmit autonomously. Use a suitable isolated bench until cleared. Keep physical GPIO off.
+## Standalone text acceptance
 
-## Startup
+On 2026-12-28 the official Meshtastic Python SerialInterface read A (!62f9fd48) and B (!43591484) over separate USB ports. Both reported firmware 2.6.11.60ec05e, EU_868, TX enabled, configured power 27 dBm and MQTT enabled. Neither used AVS_TEST. No writes or test sends were requested. The [inventory](HARDWARE_INVENTORY.md) still lacks the Heltec band option and confirmation of antenna suitability. Powered firmware may transmit autonomously.
+
+For ordinary operation accept applicable manufacturer EU conformity documentation and a supported radio, firmware configuration and antenna used as intended under [RED Article 7](https://eur-lex.europa.eu/eli/dir/2014/53/oj) and the Romanian limits below. A supplied matching antenna is sufficient. No separate laboratory ERP, bandwidth, feed loss or tuning measurements are required for that case. Resolve any incompatible or unidentified variant before transmitting.
+
+1. Stop AVS. Use the official Python library with one SerialInterface per by-id path. Confirm the two IDs and retain private backups. Apply the approved profile below and reconnect to verify both readbacks, comparing keys privately.
+2. Keep [EU_868 duty-cycle enforcement](https://meshtastic.org/docs/getting-started/initial-config/) active and respect firmware holdoffs and all traffic limits. No manual airtime ledger is required for normal compliant operation.
+3. Subscribe to meshtastic.receive.text before using sendText on channel 0 with a unique message, hopLimit=0 and wantAck=False to the opposite node. Repeat in reverse with different text. For each pass require the other USB interface to receive the matching packet ID, source, destination and text over radio without MQTT. Cached peers and send acknowledgements cannot establish delivery.
+
+The standalone test needs no AVS credentials, signed alert or per-message release. The dashboard controls below apply only to AVS.
+
+## AVS startup
 
 From the repository root in Bash with the existing private environment. Use one profile at a time and stop the foreground process with Ctrl+C. Keep the existing private dashboard token and MESH_HMAC_KEY out of commands and screenshots.
 
@@ -36,27 +46,25 @@ MCD_SIMULATE=0 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 .venv/bin/python -m sdc.radio_p
 
 The host bridge moves identity records in memory. It supplies no radio evidence. Earlier CLI transmit instructions are suspended.
 
-## Offline proposal only
+## Approved standalone profile
 
 Both original profiles were read from identity-checked USB sessions. The private directory `~/.local/state/avs/phase3b` is mode 0700. Files are mode 0600. A.cfg and B.cfg preserve the reported owner names, channels, local config and module config. These are configuration backups, not flash images. A-proposal.cfg and B-proposal.cfg contain only the proposed channel, LoRa and MQTT sections. No changes were applied.
 
-| Setting | Both proposals |
+| Setting | Both nodes |
 |---|---|
 | Channel 0 | Sole primary AVS_TEST, shared randomly generated 32-byte PSK stored privately, separate from the AVS signing key |
 | Modem | EU_868, use preset enabled, LONG_FAST, channel_num 0 (auto), offset and override frequency zero |
 | Isolation | MQTT module disabled, channel uplink and downlink disabled, ignore_mqtt true, config_ok_to_mqtt false |
-| Power | Candidate 5 dBm on each in place of 27, duty override false, existing TX enable unchanged |
+| Power | 5 dBm on each in place of 27, duty override false, existing TX enable unchanged |
 | Other settings | Preserve each node's settings |
 
-Both original profiles and offline proposals were parsed and checked for automatic selection. [Meshtastic radio settings](https://meshtastic.org/docs/overview/radio-settings/) specify one EU 868 slot for this 250 kHz preset. Expected slot 1 centers on 869.525 MHz. The effective tuning has not been observed. After configuration approval, verify both fresh device frequency readouts or startup logs and occupied spectrum on an isolated bench before release. A slot value of zero alone cannot establish actual tuning.
+Both original profiles and offline proposals were parsed and checked for automatic selection. [Meshtastic radio settings](https://meshtastic.org/docs/overview/radio-settings/) specify one EU 868 slot for this 250 kHz preset. Expected slot 1 centers on 869.525 MHz. This is the nominal center frequency.
 
 ## Romania and release conditions
 
-[ANCOM SRD-01](https://www.ancom.ro/wp-content/uploads/2026/01/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_cu_raza_mica_de_actiune_nespecifice_ro_2025.pdf) and [EU Decision 2025/105, band 54](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025D0105) specify 500 mW ERP in 869.40–869.65 MHz with spectrum access and interference mitigation requirements or a duty cycle of at most 10%. Under that alternative account for all emissions per transmitter over any continuous hour, at most 360 s including autonomous traffic, relays and protocol activity. Reserve airtime before each individual send. Unknown airtime blocks the trial.
+[ANCOM SRD-01](https://www.ancom.ro/wp-content/uploads/2026/01/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_cu_raza_mica_de_actiune_nespecifice_ro_2025.pdf) and [EU Decision 2025/105, band 54](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025D0105) specify 500 mW ERP in 869.40–869.65 MHz with spectrum access and interference mitigation requirements or a duty cycle of at most 10%. Under that alternative account for all emissions per transmitter over any continuous hour, at most 360 s including autonomous traffic, relays and protocol activity.
 
-Verify conformity, variant, antenna, supported power steps and worst-case conducted output including tolerance. ERP in dBm equals maximum conducted dBm plus peak gain in dBi minus 2.15 minus verified feed loss in dB. Credit zero loss here. If actual maximum conducted power were 5 dBm, ERP would be 2.85 plus the unknown gain in dBi. No actual ERP is established. Obtain owner approval for the final settings before writing either board. Confirm post-write settings, identical private keys, disabled bridging, effective frequency and remaining airtime before each trial.
-
-## One trial at a time
+## AVS dashboard trials only
 
 With both sessions open, select A or B and the opposite receiver, or use Swap. Select TEXT and enter 1–200 UTF-8 bytes, or CLEAR. Send SIMULATED remains independent. The physical button requires an authenticated dashboard and a local one-use operator release. No release was created.
 
