@@ -4,7 +4,27 @@
 
 **Software and SIMULATED walkthrough verified. Supervised physical hybrid acceptance remains open.** No new physical trial, RF configuration change, firmware operation or GPIO actuation was performed. [Phase 3C](PHASE_3C_REPORT.md) remains the evidence for prior broadcast delivery. The earlier [verified callback screenshot](screenshots/phase3c/dual-verified.png) belongs to that run.
 
-## Run and inspect
+## Phase 3D.1 · 28 December 2026
+
+**Physical RF acceptance BLOCKED.** At 19:34:42 EET the existing AVS listener on port 8033 (PID 55741) owned both ttyACM0 and ttyUSB0. Read-only state and Radio Lab requests confirmed a running hybrid worker, SIMULATED sensors and output commands, and both connected LoRa Meshtastic protocol identities. The worker reported AVS_TEST matched, EU_868, LONG_FAST, slot 1, +1 dBm configured on both, no offset, no frequency override and duty override off. Connection timestamps were 17:22:56 UTC for B (Wireless Paper) and 17:23:15 UTC for A (XIAO). These are live session metadata from the existing owner. No second serial client was opened.
+
+The operator had no fresh independent frequency observations. The nominal 869525000 Hz cannot fill either observation field. No release or trial was requested. Firmware, radio profiles and physical GPIO were untouched. Bidirectional text, signed HMAC callbacks, proximity through physical RF to Driver Mode, CLEAR, expiry, Event Center correlation and receiver latency remain unverified in this run. [Phase 3C](PHASE_3C_REPORT.md) records earlier broadcast results and delays for test packets. It does not establish delivery of the current sensor sample.
+
+### Map and interface evidence
+
+The network response used Django's same-origin referrer policy, suppressing the cross-origin Referer required by the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/). The bundled Leaflet version creates images without a policy option. Only tile images now request strict-origin before assigning the URL. The browser supplies its own origin, user agent and normal HTTP cache handling. The official HTTPS layer remains opt-in with linked attribution, no bulk downloads or automatic retry after failure. The original 403 response was not independently captured.
+
+Firefox 157 rendered [Bucharest streets and attribution](screenshots/phase3d1/online-1280x800.png) with 12 decoded 256-pixel-wide tiles. A dispatched image error removed the layer and retained all four markers. A 12-second loading timeout also returns to the grid. Marker selection, Fit Vehicles and Reset View were exercised. The [Pi grid](screenshots/phase3d1/map-800x480.png) shows all four positions. Physical identities have solid borders, virtual identities dashed borders and selection a gold ring. New pair RX events draw brief links when both positions are known. [SIMULATED signed reception](screenshots/phase3d1/delivery-800x480.png) was checked separately from physical delivery.
+
+The [driver](screenshots/phase3d1/driver-remote-800x480.png) uses validated range for the obstacle and updates numeric and warning text immediately. Reduced motion suppresses decorative transitions. The [RF form](screenshots/phase3d1/authorization-1280x800.png) starts with four empty required fields. All [25 screenshots](screenshots/phase3d1/) use isolated SIMULATED AVS data. The revision shown in diagnostics predates the commits.
+
+### Verification
+
+With the project environment and hardware tests off, `python -m mcd.test` ran 79 with 4 skipped, `python -m rte.test` passed 81 and `MCD_SIMULATE=1 DJANGO_DEBUG=1 python manage.py test` ran 546 with 5 skipped. Django check and syntax checks for project JavaScript passed. `node --test tests/*.js` passed 15 tests. The first Django run forced an extra radio simulation override that interfered with four mode tests. The documented environment resolved those failures. Replacing the obsolete duplicate theme with a compatibility import reduced the frontend to 114436 bytes under the existing 122880-byte limit.
+
+`AVS_CHECK_OSM=1 python scripts/phase3d_screenshots.py` exercised online tiles, four viewport sizes and ten SIMULATED scenarios. The focused offline follow-up `python scripts/phase3d_screenshots.py --network` checked the final touchscreen scroll position, authorization fields and signed delivery animation. Engineering pages can scroll vertically.
+
+## Original Phase 3D run and inspection
 
 Run `./scripts/start-avs.sh simulation 8034` and open http://127.0.0.1:8034/. The default port 8033 already had a Python listener during validation. It was left running. The 8034 launcher smoke test observed a valid sample, all three simulation flags and SIMULATED output. Vehicle Network, Radio Lab, Leaflet JS and the network API responded with HTTP 200. SIGINT exited with code 0.
 

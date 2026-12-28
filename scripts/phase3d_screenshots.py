@@ -13,7 +13,7 @@ import time
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs/screenshots/phase3d"
+OUT = ROOT / "docs/screenshots/phase3d1"
 sys.path.insert(0, str(ROOT))
 os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", DJANGO_DEBUG="1", NODE_AUTOSTART="0",
                   MCD_SIMULATE="1", MCD_GPIO_ENABLED="0", MCD_HW_TESTS="0", MCD_RADIO_SIMULATE="1", AVS_IMPACT_MIN_EDGES="3")
@@ -144,32 +144,7 @@ def exercise(sock, origin):
         time.sleep(.32)
         check(pi, "driver-" + name if name else None)
 
-    print(call("NewSession", capabilities={"alwaysMatch": {}})["capabilities"]["browserVersion"])
-    pi = size(800, 480)
-    offline.set()
-    visit("/")
-    driver("CONNECTION LOST")
-    offline.clear()
-    wait("document.getElementById('heartbeat').textContent==='Running'")
-    driver("CLEAR", "clear")
-    for cm, level in [(120, "CAUTION"), (80, "WARNING"), (30, "DANGER")]:
-        assert api.sim_distance(cm)[0] == 200
-        driver(level, level.lower())
-    check(size(390, 844), "driver-mobile")
-    check(size(1920, 1080))
-    size(*pi)
-    assert api.sim_vibration(6)[0] == 200
-    driver("IMPACT", "impact")
-    assert api.sim_distance(0)[0] == 200
-    driver("NO DATA", "no-data")
-    assert api.sim_distance(300)[0] == 200
-    driver("CLEAR")
-    assert api.sim_remote_alert("V2","danger")[0] == 200
-    wait("document.getElementById('hazard-level').textContent==='DANGER'")
-    check(pi, "driver-remote")
-    check(size(1280,800))
-    check(size(1920,1080),"desktop")
-    for page in ("radio","overview","network","simulation","hardware","events","logs","tests","system"):
+    def inspect_page(page):
         view = size(1280,800)
         visit("/"+page+"/")
         if page == "network":
@@ -180,18 +155,88 @@ def exercise(sock, origin):
                 click("#save")
                 time.sleep(.6)
             wait("document.querySelectorAll('.marker').length===4")
+            js("document.querySelector('.marker').click()")
+            wait("document.getElementById('chooseA').getAttribute('aria-pressed')==='true'")
+            click("#reset-view")
+            click("#fit")
             check(view,"map")
+            size(*pi)
+            click("#fit")
+            wait("document.getElementById('map').getBoundingClientRect().bottom<=innerHeight")
+            check(pi,"map")
+            from sim import radio_lab
+            trial = dict(mode="SIMULATED", source="A", dest="B", kind="WARNING")
+            assert node.execute(radio_lab.run, trial)[0] == 200
+            wait("document.querySelector('.delivery') && document.getElementById('traffic').textContent.includes('SIMULATED')")
+            check(pi,"delivery")
+            wait("!document.querySelector('.delivery')")
+            size(*view)
+            if os.environ.get("AVS_CHECK_OSM") == "1":
+                click("#tiles")
+                wait("!document.getElementById('map-info').textContent.startsWith('Loading')", 16)
+                print(js("return document.getElementById('map-info').textContent"), flush=True)
+                tiles = js("""return [...document.querySelectorAll('img.leaflet-tile')]
+                            .map(i=>[i.naturalWidth,i.referrerPolicy])""")
+                print("Browser tile evidence", tiles, flush=True)
+                assert tiles, "Online rendering unavailable"
+                assert all(t == [256, "strict-origin"] for t in tiles)
+                check(view,"online")
+                js("document.querySelector('img.leaflet-tile').dispatchEvent(new Event('error'))")
+                wait("document.getElementById('map-info').textContent.includes('Tiles unavailable')"
+                     " && !document.querySelector('img.leaflet-tile')")
+                assert js("return document.querySelectorAll('.marker').length") == 4
             click("#scheme")
         if page == "simulation":
             click("#play")
             wait("document.getElementById('progress').value===1")
         if page == "radio":
+            js("document.querySelector('#supervision details').open=true")
+            assert js("return document.getElementById('open-rf').disabled")
+            assert js("""return [...document.querySelectorAll('.observations input')]
+                         .filter(i=>i.required && !i.value).length===4""")
+            check(view, "authorization")
+            js("document.querySelector('#supervision details').open=false")
             js("const t=document.getElementById('pair-text'); t.value='Bench check'; t.dispatchEvent(new Event('input'))")
             click("#pair-send")
             wait("document.getElementById('pair-result').textContent.includes('SIMULATED')")
         check(view,page)
         for dims in [(390,844),(800,480),(1920,1080)]:
             check(size(*dims),page+"-pi" if dims[0]==800 and page in ("network","simulation") else None)
+
+    print(call("NewSession", capabilities={"alwaysMatch": {}})["capabilities"]["browserVersion"])
+    pi = size(800, 480)
+    if "--network" in sys.argv:
+        for page in ("radio","network"):
+            inspect_page(page)
+        call("DeleteSession")
+        return
+    offline.set()
+    visit("/")
+    driver("CONNECTION LOST")
+    offline.clear()
+    wait("document.getElementById('heartbeat').textContent==='Running'")
+    driver("CLEAR", "clear")
+    for cm, level in [(120, "CAUTION"), (80, "WARNING"), (30, "DANGER")]:
+        assert api.sim_distance(cm)[0] == 200
+        driver(level, level.lower())
+        assert js("return document.querySelector('.obstacle').style.transform")
+    check(size(390, 844), "driver-mobile")
+    check(size(1920, 1080))
+    size(*pi)
+    assert api.sim_vibration(6)[0] == 200
+    driver("IMPACT", "impact")
+    assert api.sim_distance(0)[0] == 200
+    driver("NO DATA", "no-data")
+    assert js("return getComputedStyle(document.querySelector('.obstacle')).display==='none'")
+    assert api.sim_distance(300)[0] == 200
+    driver("CLEAR")
+    assert api.sim_remote_alert("V2","danger")[0] == 200
+    wait("document.getElementById('hazard-level').textContent==='DANGER'")
+    check(pi, "driver-remote")
+    check(size(1280,800))
+    check(size(1920,1080),"desktop")
+    for page in ("radio","overview","network","simulation","hardware","events","logs","tests","system"):
+        inspect_page(page)
     size(1280,800)
     visit("/simulation/")
     for index, count in enumerate([1,4,1,1,1,2,1,2,1,2]):
