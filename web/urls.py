@@ -5,6 +5,7 @@ from . import auth, views
 token = auth.require_token          # D8: POST and export only; the read-only queries stay open
 
 urlpatterns = [
+    path("live/", views.api_live, name="api_live"),
     path("network/", views.api_network, name="api_network"),
     path("state/", views.api_state, name="api_state"),
     path("system/", views.api_system, name="api_system"),

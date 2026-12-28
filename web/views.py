@@ -6,7 +6,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
-from . import api, timeline
+from . import api, timeline, playback
 from .auth import require_token
 from sim import devices, radio_lab, supervision, network
 from .auth import configured
@@ -180,7 +180,7 @@ def api_sim_reset(request):
 def _reset_local():
     if not node.reset_scenario(local_only=True):
         return 409, {"error": "Requires SIMULATED GPIO and no other test job running"}
-    network.reset_peers()
+    playback.player.reset()
     return 200, {"ok": True, "source": "SIMULATED", "distance_cm": demo.CLEAR_CM}
 
 
@@ -188,26 +188,34 @@ def _reset_local():
 def _reset_demo():
     result = api.sim_reset()
     if result[0] == 200:
-        network.reset_peers()
+        playback.player.reset()
+    return result
+
+
+@api.owned
+def _manual(fn, *args):
+    result = fn(*args)
+    if result[0] == 200 and playback.player.status in ("playing", "paused"):
+        playback.player.finish(reason="Manual input took over.")
     return result
 
 
 @require_POST
 def api_sim_distance(request):
-    return _json(api.sim_distance(_params(request).get("distance_cm")))
+    return _json(_manual(api.sim_distance, _params(request).get("distance_cm")))
 
 
 @require_POST
 def api_sim_vibration(request):
-    return _json(api.sim_vibration(_params(request).get("count")))
+    return _json(_manual(api.sim_vibration, _params(request).get("count")))
 
 
 @require_POST
 def api_sim_remote_alert(request):
     p = _params(request)
     if p.get("cm") is not None:
-        return _json(_custom_peer(p))
-    return _json(api.sim_remote_alert(p.get("vehicle", ""), p.get("script", ""), p.get("radio", "mesh")))
+        return _json(_manual(_custom_peer, p))
+    return _json(_manual(api.sim_remote_alert, p.get("vehicle", ""), p.get("script", ""), p.get("radio", "mesh")))
 
 
 @api.owned
@@ -343,4 +351,28 @@ def api_network(request):
 @require_POST
 @require_token
 def _configure_vehicle(request):
-    return _json(api.owned(network.configure)(_params(request)))
+    p = _params(request)
+    if "available" in p:
+        return _json(_manual(network.configure, p))
+    return _json(api.owned(network.configure)(p))
+
+
+@api.owned
+def _live(studio):
+    state = api.state(instruments=True)
+    state.update(playback=playback.player.snapshot(), vehicles=network.snapshot()["vehicles"])
+    if not studio:
+        state["history"] = radio_lab.history()[:24]
+    return 200, state
+
+
+def api_live(request):
+    if request.method == "GET":
+        return _json(_live(request.GET.get("studio") == "1"))
+    return _playback(request)
+
+
+@require_POST
+@require_token
+def _playback(request):
+    return _json(api.owned(playback.player.control)(_params(request)))

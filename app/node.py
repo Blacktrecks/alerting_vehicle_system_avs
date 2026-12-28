@@ -105,6 +105,7 @@ class NodeRuntime:
         self._bucket_edges = 0            # D3 vibration bucket: edges counted in the current second
         self._bucket_started_ms = 0
         self._edges_seen = 0
+        self.scenario_step = None       # optional owner-thread input sequencer
         self.jobs = {}                    # D5: job name -> generator advanced by the runtime thread
         self.job_results = {}             # D5: last result of each test job
 
@@ -131,6 +132,8 @@ class NodeRuntime:
     def step(self, now_ms):
         self.now_ms = now_ms
         started = time.monotonic()
+        if self.scenario_step:
+            self.scenario_step(now_ms)
         self.step_edges = 0 if gpio_disabled() else RTE_u16GetVibrationEdges()
         for name, gen in list(self.jobs.items()):
             if JOBS_vAdvance(gen, self, now_ms) is not None:
@@ -321,6 +324,8 @@ def NODE_bRequestJob(name, params=None):
         return {"name": name, "status": "REFUSED", "detail": "unknown test job", "data": {}}
     with _lock:
         # One job at a time: the runtime thread advances a single generator.
+        if _runtime.scenario_step:
+            return {"name": name, "status": "REFUSED", "detail": "Stop scenario playback first", "data": {}}
         if _runtime.jobs:
             return {"name": name, "status": "REFUSED",
                     "detail": "another test job is running: %s" % sorted(_runtime.jobs)[0], "data": {}}
