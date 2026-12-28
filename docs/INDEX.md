@@ -1,5 +1,7 @@
 # Academic submission index
 
+[Phase 3D report](PHASE_3D_REPORT.md) · [Final walkthrough](FINAL_DEMO_SCRIPT.md) · [HMI](HMI_DESIGN.md) · [Vehicle Network](VEHICLE_NETWORK.md) · [Hybrid demonstration](HYBRID_DEMONSTRATION.md) · [Traceability](REQUIREMENTS_TRACEABILITY.md)
+
 [Phase 3C results and evidence](PHASE_3C_REPORT.md) · [Startup and shutdown](RUN_PROFILES.md) · [Physical radio trials](REAL_LORA_TESTING.md)
 
 For the 4 January 2027 presentation, start with the [project overview](../README.md), [demo script](DEMO_SCRIPT.md) and [Phase 2.6 verification report](PHASE_2_6_REPORT.md). No external PDF, DOCX or PowerPoint presentation was found in the checkout. The Markdown walkthrough is available for rehearsal.

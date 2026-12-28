@@ -1,5 +1,7 @@
 # Alerting Vehicle System (AVS)
 
+**Phase 3D** · After [installation](docs/INSTALLATION_GUIDE.md), run `./scripts/start-avs.sh simulation` and open http://127.0.0.1:8033/. See the [final demo](docs/FINAL_DEMO_SCRIPT.md), [results](docs/PHASE_3D_REPORT.md) and [operating profiles](docs/RUN_PROFILES.md).
+
 AVS is a Raspberry Pi 5 warning node for the university course *Proiectarea sistemelor incorporate*. It estimates proximity from ultrasonic echoes, detects possible impacts from vibration edges and warns the driver through one LED, an active buzzer and a dashboard. The project supports two physical LoRa Meshtastic nodes, hybrid operation with SIMULATED sensors and a fully SIMULATED demonstration. **AVS only issues warnings. It never controls the engine or brakes.**
 
 [Demonstration](docs/DEMO_SCRIPT.md) · [Installation](docs/INSTALLATION_GUIDE.md) · [Academic index](docs/INDEX.md) · [Phase 2.6 report](docs/PHASE_2_6_REPORT.md)

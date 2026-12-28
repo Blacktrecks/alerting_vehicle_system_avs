@@ -1,5 +1,7 @@
 # Phase 3C · Real LoRa Meshtastic trials
 
+For Phase 3D use the [local supervised session](HYBRID_DEMONSTRATION.md) after the checks below. Each deliberate trial uses the same approval checks with a single-use in-memory release. The session additionally requires slot 1 and +1 dBm on both expected identities. The file workflow below is retained for individual legacy trials. Never combine both methods.
+
 Read [current results](PHASE_3C_REPORT.md) first. Use the [profile preparation](RUN_PROFILES.md) to define A (XIAO) and B (Wireless Paper). Both boards must report the expected ID, EU_868, LONG_FAST, slot 1, +1 dBm, TX enabled, no offset or override, duty enforcement, MQTT off, ignore MQTT on and only primary AVS_TEST with both bridges off. The test Pi retains the private channel material under ~/.local/state/avs/phase3b. Never print it. Confirm the attached antennas, band, permission, ERP, available airtime and observed center frequency before sending. The numbers below are specific to the operator-confirmed bench. Do not reuse observations after a change.
 
 ## Standalone
