@@ -1,13 +1,53 @@
 """Bounded observations of the bench pair. Never consume a link's operational queue."""
 from collections import deque
-from threading import Lock
+from threading import RLock
+from time import monotonic
+from datetime import datetime, timezone
+from uuid import uuid4
 
-from .packets import decode_alert, PacketError
+from .packets import encode_alert, decode_alert, PacketError
 
 IDS = {"A": "!62f9fd48", "B": "!43591484"}
 LIMIT = 60
 _rows = deque(maxlen=LIMIT)
-_lock = Lock()
+_lock = RLock()
+TIMEOUT_SECONDS = 30
+_pending = None
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def busy():
+    global _pending
+    with _lock:
+        if _pending and monotonic() - _pending["start"] >= TIMEOUT_SECONDS:
+            record(**dict(_pending["tx"], direction="RESULT", timestamp=_now(), outcome="TIMEOUT"))
+            _pending = None
+        return _pending is not None
+
+
+def start(link, source, dest, kind, text):
+    """Submit once on the runtime thread. Never poll the operational RX queue."""
+    global _pending
+    token = uuid4().hex
+    src, dst = IDS[source], IDS[dest]
+    is_text = kind == "TEXT"
+    raw = text.encode() if is_text else encode_alert(int(token[:2], 16), 1, 0, 300, int(src[1:], 16))
+    with _lock:
+        if busy() or kind not in ("TEXT", "CLEAR"):
+            raise ValueError("invalid or pending RF test")
+        start_time, ts = monotonic(), _now()
+        sent, packet_id = link.transmit_test(dst, raw, is_text)
+        ok = sent == len(raw) and bool(packet_id)
+        tx = record(source=src, dest=dst, timestamp=ts, direction="TX", kind=kind,
+                    packet_id=packet_id, test_id=token, provenance="USB",
+                    outcome="SUBMITTED" if ok else "FAILED",
+                    payload=text if is_text else decode_alert(raw), signature=None if is_text else "SIGNED")
+        if ok:
+            _pending = dict(tx=tx, start=start_time, raw=raw.hex(), port=1 if is_text else 256)
+        return tx
 
 
 def record(**fields):
@@ -20,11 +60,14 @@ def record(**fields):
 
 def history():
     with _lock:
+        busy()
         return list(_rows)
 
 
 def clear():
+    global _pending
     with _lock:
+        _pending = None
         _rows.clear()
 
 
@@ -44,7 +87,19 @@ def observe(event, receiver, text_port):
             payload, signature = None, "INVALID"
         else:
             kind, signature = "AVS", "VALID"
-    record(source=src, dest=dst, timestamp=event["ts"], direction="RX", kind=kind,
-           packet_id=event["id"], payload=payload, signature=signature,
-           provenance="MQTT" if event["via_mqtt"] else "USB", outcome="UNVERIFIED",
-           rssi=event["rssi"], snr=event["snr"])
+    global _pending
+    with _lock:
+        extra = dict(outcome="UNVERIFIED")
+        if busy():
+            tx = _pending["tx"]
+            elapsed = event.get("monotonic", -1) - _pending["start"]
+            if (not event["via_mqtt"] and 0 <= elapsed < TIMEOUT_SECONDS
+                    and (src, dst, event["id"]) == (tx["source"], tx["dest"], tx["packet_id"])
+                    and event["portnum"] == _pending["port"] and event["payload"] == _pending["raw"]
+                    and payload == tx["payload"]):
+                extra.update(outcome="RF VERIFIED", test_id=tx["test_id"], latency_ms=round(elapsed * 1000, 1))
+                _pending = None
+        record(source=src, dest=dst, timestamp=event["ts"], direction="RX", kind=kind,
+               packet_id=event["id"], payload=payload, signature=signature,
+               provenance="MQTT" if event["via_mqtt"] else "USB", **extra,
+               rssi=event["rssi"], snr=event["snr"])

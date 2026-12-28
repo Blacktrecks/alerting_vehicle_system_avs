@@ -1,5 +1,6 @@
 """Two independent USB sessions. Inventory and host bridging never send on air."""
 import argparse
+from pathlib import Path
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 
 from mcd import config
 from .meshtastic_link import MeshtasticLink
+from .pair_monitor import IDS, busy
 from .packets import encode_alert, decode_alert
 
 
@@ -38,6 +40,65 @@ def metadata(iface):
             "duty_override": getattr(lora, "override_duty_cycle", None),
             "use_preset": getattr(lora, "use_preset", None), "channels": channels,
             "peer_count_cached": len(set(iface.nodes or {}) - {user.get("id")})}
+
+
+PRIVATE = Path.home() / ".local/state/avs/phase3b"
+APPROVAL = PRIVATE / "approved.json"
+APPROVAL_SECONDS = 60
+EU_LONG_FAST_HZ = 869_525_000
+MAX_TEST_DBM = 5
+
+
+def approved_trial(links, request=None):
+    """Require a fresh local operator release. Only a matching POST consumes it."""
+    if (busy() or not config.gpio_disabled() or not config.forces_hardware()
+            or not os.getenv("MESH_HMAC_KEY") or not os.getenv("DASHBOARD_TOKEN")):
+        return None
+    try:
+        if PRIVATE.stat().st_mode & 0o077:
+            return None
+        release = json.loads(APPROVAL.read_text())
+        key = (PRIVATE / "AVS_TEST.psk").read_bytes()
+        source, kind = release["source"], release["kind"]
+        if (len(key) != 32 or source not in IDS or kind not in ("TEXT", "CLEAR")
+                or release["hardware_erp_airtime_approved"] is not True
+                or not 0 <= time.time() - release["issued"] < APPROVAL_SECONDS):
+            return None
+        pair = {}
+        for link in links:
+            if not isinstance(link, MeshtasticLink) or link.simulated:
+                continue
+            info = link.info()
+            if not (info["connected"] and info["owned"] and info["usb_present"]
+                    and info["transport"] == "serial"):
+                continue
+            d = info["device"]
+            label = next((k for k, v in IDS.items() if v == d["node"]), None)
+            if not label:
+                continue
+            local = link._iface.localNode
+            radio = local.localConfig.lora
+            if (label in pair or d["region"] != "EU_868" or d["preset"] != "LONG_FAST"
+                    or not d["use_preset"] or d["slot"] != 0 or d["offset"] != 0 or d["frequency"] != 0
+                    or release["observed_hz"][label] != EU_LONG_FAST_HZ
+                    or d["duty_override"] is not False or not radio.tx_enabled or not radio.ignore_mqtt
+                    or radio.config_ok_to_mqtt or not local.moduleConfig.HasField("mqtt")
+                    or local.moduleConfig.mqtt.enabled or not 0 < radio.tx_power <= MAX_TEST_DBM
+                    or radio.tx_power != release["tx_dbm"][label]
+                    or d["channels"] != [{"index": 0, "role": "PRIMARY", "name": "AVS_TEST"}]
+                    or local.channels[0].settings.psk != key
+                    or any(c.settings.uplink_enabled or c.settings.downlink_enabled for c in local.channels)):
+                return None
+            pair[label] = link
+        if pair.keys() != IDS.keys() or os.path.samefile(pair["A"].port, pair["B"].port):
+            return None
+        if request is None:
+            return {"source": source, "kind": kind}
+        if request == (source, kind):
+            APPROVAL.unlink()
+            return pair[source]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
+        return None
 
 
 def host_bridge(source, target):
@@ -118,6 +179,8 @@ def main():
     parser.add_argument("--direction", choices=["AB", "BA", "both"])
     parser.add_argument("--text", help="omit for signed clear alert")
     args = parser.parse_args()
+    if args.direction or args.verified_region or args.text:
+        parser.error("Use Radio Lab for one approved trial. CLI is USB diagnostics only.")
     if config.forces_simulation() or os.path.samefile(*args.ports):
         parser.error("two distinct physical ports and non-simulation mode required")
     logging.disable(logging.CRITICAL)
@@ -133,12 +196,6 @@ def main():
         a, b = links
         print("Compatibility", compatibility(a.info().get("device"), b.info().get("device"), args.verified_region))
         print("USB bridge", host_bridge(a, b), host_bridge(b, a))
-        if args.direction and args.verified_region:
-            for index, direction in enumerate(["AB", "BA"] if args.direction == "both" else [args.direction]):
-                if index:
-                    time.sleep(60)
-                src, dst = (a, b) if direction == "AB" else (b, a)
-                print(json.dumps(rf_test(src, dst, args.verified_region, args.text)), flush=True)
 
 
 if __name__ == "__main__":

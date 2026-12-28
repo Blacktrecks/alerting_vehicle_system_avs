@@ -246,10 +246,10 @@ def api_access(request):
 @api.owned
 def _pair_request(params):
     if params is not None:
-        return radio_lab.run(params)
+        return radio_lab.run(params, devices.bench_links() if params.get("mode") == "RF" else ())
     links = [devices.radio_info()["meshtastic"]]
     links.extend(d.get("link") or {} for d in devices.list_devices())
-    return 200, radio_lab.inventory(links)
+    return 200, radio_lab.inventory(links, devices.bench_links())
 
 
 def api_radio_lab(request):

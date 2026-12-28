@@ -79,3 +79,102 @@ class LabTests(unittest.TestCase):
             finally:
                 node.NODE_vStop()
             self.assertFalse(lab.history())
+
+    def test_one_shot_pair_callback(self):
+        from sdc import pair_monitor as monitor
+        from unittest.mock import Mock
+        import time
+        link = Mock()
+        link.transmit_test.return_value = (5, 42)
+        tx = monitor.start(link, "A", "B", "TEXT", "hello")
+        self.assertEqual(tx["outcome"], "SUBMITTED")
+        event = dict(id=42, payload="hello".encode().hex(), via_mqtt=False, text="hello",
+                     to=lab.IDS["B"], portnum=1, monotonic=time.monotonic(), ts="fixture",
+                     rssi=-75, snr=0, **{"from":lab.IDS["A"]})
+        for change in (dict(id=41), dict(payload="00"), dict(via_mqtt=True), dict(monotonic=0)):
+            monitor.observe(dict(event, **change), lab.IDS["B"], 1)
+            self.assertEqual(lab.history()[0]["outcome"], "UNVERIFIED")
+        monitor.observe(event, lab.IDS["B"], 1)
+        rx = lab.history()[0]
+        self.assertEqual((rx["outcome"], rx["test_id"], rx["snr"]), ("RF VERIFIED", tx["test_id"], 0))
+        self.assertGreaterEqual(rx["latency_ms"], 0)
+        link.transmit_test.assert_called_once()
+
+    def test_signed_timeout_without_retry(self):
+        from sdc import pair_monitor as monitor
+        from unittest.mock import Mock
+        link = Mock()
+        link.transmit_test.return_value = (14, 11)
+        with patch("sdc.pair_monitor.monotonic", return_value=0):
+            monitor.start(link, "B", "A", "CLEAR", "")
+        self.assertEqual(lab.history()[0]["outcome"], "TIMEOUT")
+        link.transmit_test.assert_called_once()
+
+    def test_operator_release_checks_live_pair_and_is_consumed_once(self):
+        import json
+        import os
+        from pathlib import Path
+        import tempfile
+        import time
+        from unittest.mock import Mock
+        from sdc import radio_pair as pair
+        from sdc.meshtastic_link import MeshtasticLink
+
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,
+                MCD_GPIO_ENABLED="0", MCD_SIMULATE="0", MESH_HMAC_KEY="fixture", DASHBOARD_TOKEN="fixture"):
+            directory = Path(root)
+            approval = directory / "approved.json"
+            key = os.urandom(32)
+            (directory / "AVS_TEST.psk").write_bytes(key)
+            release = dict(source="B", kind="CLEAR", issued=time.time(), tx_dbm={"A":1,"B":1},
+                           hardware_erp_airtime_approved=True, observed_hz={"A":869525000, "B":869525000})
+            approval.write_text(json.dumps(release))
+            links = []
+            for label, identity in lab.IDS.items():
+                link = Mock(spec=MeshtasticLink)
+                link.port = directory / label
+                link.port.touch()
+                link.simulated = False
+                link.info.return_value = dict(connected=True, owned=True, usb_present=True, transport="serial",
+                    device=dict(node=identity, region="EU_868", preset="LONG_FAST", use_preset=True,
+                                slot=0, offset=0, frequency=0, duty_override=False,
+                                channels=[dict(index=0, role="PRIMARY", name="AVS_TEST")]))
+                local = Mock()
+                link._iface = Mock(localNode=local)
+                local.localConfig.lora = Mock(tx_power=1, tx_enabled=True, ignore_mqtt=True, config_ok_to_mqtt=False)
+                local.moduleConfig.mqtt.enabled = False
+                local.channels = [Mock(settings=Mock(psk=key, uplink_enabled=False, downlink_enabled=False))]
+                links.append(link)
+            params = dict(source="B", dest="A", mode="RF", kind="CLEAR")
+            with patch.object(pair, "PRIVATE", directory), patch.object(pair, "APPROVAL", approval):
+                local.moduleConfig.mqtt.enabled = True
+                self.assertEqual(lab.run(params, links)[0], 409)
+                local.moduleConfig.mqtt.enabled = False
+                local.channels[0].settings.psk = b"wrong"
+                self.assertEqual(lab.run(params, links)[0], 409)
+                local.channels[0].settings.psk = key
+                self.assertEqual(lab.run(dict(params, kind="TEXT", text="test"), links)[0], 409)
+                local.localConfig.lora.tx_power = 27
+                self.assertEqual(lab.run(params, links)[0], 409)
+                local.localConfig.lora.tx_power = 1
+                del release["observed_hz"]
+                approval.write_text(json.dumps(release))
+                self.assertEqual(lab.run(params, links)[0], 409)
+                release["observed_hz"] = {"A":869525000, "B":869525000}
+                approval.write_text(json.dumps(release))
+                self.assertTrue(approval.exists())
+                links[1].transmit_test.return_value = (14, 17)
+                status, tx = lab.run(params, links)
+                self.assertEqual(status, 202)
+                links[0].transmit_test.assert_not_called()
+                self.assertFalse(approval.exists())
+                raw = links[1].transmit_test.call_args.args[1]
+                from sdc.pair_monitor import observe
+                observe(dict(id=17, payload=raw.hex(), via_mqtt=False, portnum=256,
+                             to=lab.IDS["A"], monotonic=time.monotonic(), ts="fixture",
+                             rssi=-66, snr=1, **{"from":lab.IDS["B"]}), lab.IDS["A"], 1)
+                rx = lab.history()[0]
+                self.assertEqual((rx["outcome"], rx["signature"], rx["test_id"]),
+                                 ("RF VERIFIED", "VALID", tx["test_id"]))
+                self.assertEqual(lab.run(params, links)[0], 409)
+                links[1].transmit_test.assert_called_once()

@@ -65,6 +65,14 @@ def _own_ports():
     return ports
 
 
+def bench_links():
+    """Runtime thread only. Reuse the modem and connected registry sessions."""
+    modem, _ = SIM_tGetLinks()
+    registry = _reg()
+    with registry._mutex:
+        return (modem, *registry._active_links.values())
+
+
 def list_devices():
     """Saved devices; each has ``in_use_by_pi`` True when it is the Pi's own modem / XBee port."""
     own = _own_ports()

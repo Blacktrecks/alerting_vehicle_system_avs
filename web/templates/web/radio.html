@@ -15,7 +15,7 @@
       <p id="send-result" role="status"></p><p id="reply"></p>
     </article>
     <article class="card">
-      <h2>Real RF test <span class="skip">RF BLOCKED</span></h2>
+      <h2>Real RF test <span class="skip" id="pair-status">RF BLOCKED</span></h2>
       <p><span id="pair-block">Physical compatibility unverified. Peer RX unverified.</span></p>
       <details><summary>Host broker · CLI only</summary>
         <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. Records move between host sessions only. Neither board receives the transfer.</p>
@@ -24,7 +24,8 @@
       <a class="btn" href="/devices/">Discover &amp; manage devices →</a>
     </article>
     <article class="card card-wide">
-      <h2>Bidirectional test <span class="badge badge-sim">SIMULATED</span></h2>
+      <h2>Bidirectional test</h2>
+      <p>Connect the second board in Devices. Physical tests require a one-use local approval.</p>
       <div id="pair-nodes">Checking USB sessions…</div>
       <div class="toolbar">
         <label>Sender <select id="pair-source"><option value="A">A · XIAO</option><option value="B">B · Wireless Paper</option></select></label>
@@ -36,8 +37,8 @@
       <p id="pair-preview"></p>
       <div class="toolbar">
         <button class="btn-primary" id="pair-send">Send SIMULATED</button>
-        <button disabled>Send real RF text</button>
-        <button disabled>Send real RF test alert</button>
+        <button disabled id="pair-rf-text">Send real RF text</button>
+        <button disabled id="pair-rf-clear">Send real RF test alert · CLEAR</button>
       </div>
       <p id="pair-result" role="status"></p>
     </article>

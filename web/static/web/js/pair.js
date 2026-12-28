@@ -5,7 +5,12 @@
   const source = field("source"), dest = field("dest"), kind = field("kind"), text = field("text");
   const columns = {timestamp:"UTC", direction:"Flow", route:"Route", kind:"Type",
     provenance:"Transport", outcome:"Result", signature:"HMAC", latency_ms:"ms", details:"Message & metrics"};
-  let rendered;
+  let rendered, approval, awaiting, sending = false;
+  function guard() {
+    const ready = !sending && approval?.source === source.value && approval.kind === kind.value;
+    field("rf-text").disabled = !ready || kind.value !== "TEXT";
+    field("rf-clear").disabled = !ready || kind.value !== "CLEAR";
+  }
   const show = v => v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
   const summary = r => [r.timestamp, r.provenance, r.source + " → " + r.dest, r.kind,
     show(r.payload), r.signature && "HMAC " + r.signature, r.outcome].filter(Boolean).join(" · ");
@@ -15,6 +20,14 @@
       const row = data.history.find(r => r.direction === "RX");
       latest.textContent = row ? summary(row) : "No pair reception recorded";
       return;
+    }
+    approval = data.approval;
+    guard();
+    field("status").textContent = approval ? "APPROVED · " + approval.source + " · " + approval.kind : "RF BLOCKED";
+    const result = awaiting && data.history.find(r => r.test_id === awaiting && r.direction !== "TX");
+    if (result) {
+      field("result").textContent = summary(result);
+      awaiting = null;
     }
     field("block").textContent = data.block + " Reported configuration: " + data.compatibility;
     field("nodes").replaceChildren(...Object.entries(data.ids).map(([label, id]) => {
@@ -56,12 +69,17 @@
     const r = await api("/api/radio-lab/");
     pending = false;
     if (r.ok) render(r.data);
-    else (latest || field("nodes")).textContent = "Pair monitor offline · status unavailable";
+    else {
+      approval = null;
+      if (!latest) guard();
+      (latest || field("nodes")).textContent = "Pair monitor offline · status unavailable";
+    }
   }
 
   if (!latest) {
     Object.values(columns).forEach(title => field("head").append(el("th", title)));
     function preview() {
+      guard();
       text.hidden = kind.value !== "TEXT";
       field("preview").textContent = "SIMULATED · " + source.value + " → " + dest.value + " · " +
         (text.hidden ? "Signed " + kind.value + " test · isolated from road alerts" : "Text · software only");
@@ -72,15 +90,26 @@
     field("swap").onclick = () => { source.value = dest.value; source.onchange(); };
     kind.onchange = preview;
     preview();
-    field("send").onclick = async () => {
+    async function send(mode) {
+      if (mode === "RF" && !confirm("Submit one physical " + kind.value + " from " + source.value + " to " + dest.value + "?")) return;
+      sending = true;
+      guard();
       field("send").disabled = true;
-      field("result").textContent = "SIMULATED · Sending…";
+      field("result").textContent = mode + " · Sending…";
       const r = await api("/api/radio-lab/", "POST", {source:source.value, dest:dest.value,
-        mode:"SIMULATED", kind:kind.value, text:text.value});
+        mode, kind:kind.value, text:text.value});
       field("result").textContent = r.ok ? summary(r.data) : r.data.error || r.data.outcome || "Request failed";
+      if (mode === "RF") {
+        approval = null;
+        awaiting = r.data.test_id;
+        if (!r.status) field("result").textContent = "Outcome unknown · Check history before any further action";
+      }
+      sending = false;
       field("send").disabled = false;
       refresh();
-    };
+    }
+    field("send").onclick = () => send("SIMULATED");
+    field("rf-text").onclick = field("rf-clear").onclick = () => send("RF");
   }
   refresh();
   setInterval(refresh, 2000);
