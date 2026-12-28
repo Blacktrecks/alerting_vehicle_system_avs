@@ -40,7 +40,7 @@ class SessionTests(TestCase):
 
     def test_hybrid(self):
         p = dict(self.request, hybrid=True, cm=60, ticket=gate.status(self.links)["ticket"])
-        sample = dict(running=True, output_source="SIMULATED", sensor_status="VALID",
+        sample = dict(sample_age_ms=10, running=True, output_source="SIMULATED", sensor_status="VALID",
                       mesh=dict(simulated=False), impact=False, level=2, distance_cm=60)
         for changes in (dict(level=0), dict(output_source="GPIO"), dict(sensor_status="STALE")):
             self.assertEqual(radio_lab.run(p, self.links, sample=dict(sample, **changes))[0], 409)

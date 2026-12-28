@@ -5,12 +5,13 @@
 <section id="banner" data-state="NO DATA" aria-label="Driver Mode">
   <div class="instrument">
     <div>
-      <h1>Ultrasonic range</h1>
+      <h1>Front proximity</h1>
       <div class="distance"><b id="distance">—</b> cm</div>
       <strong id="banner-word" role="status">NO DATA</strong>
       <p id="sensor">Waiting for sample</p>
     </div>
     <svg viewBox="0 0 320 320" class="vehicle" role="img" aria-label="Single sensor proximity level">
+      <rect class="obstacle" x="116" y="1" width="88" height="9" rx="4"/>
       <g class="bands" fill="none" stroke-linecap="round" stroke-width="10">
         <path d="M32 58Q160 -20 288 58"/>
         <path d="M51 83Q160 20 269 83"/>
@@ -25,10 +26,16 @@
         <path stroke="#ef4444" stroke-width="4" d="M117 296L136 300M203 296L184 300"/>
       </g>
     </svg>
+    <aside id="hazard" aria-live="polite">
+      <h3>Remote hazard</h3>
+      <strong id="hazard-level">Waiting</strong>
+      <div id="origin"></div><p id="reception"></p>
+      <div id="link-health"></div>
+    </aside>
   </div>
   <div class="telemetry">
     <span><svg><use href="#i-alert"/></svg>Impact <b id="impact">—</b></span>
-    <span><svg><use href="#i-radio"/></svg>Remote <b id="remote">—</b></span>
+    <span><svg><use href="#i-radio"/></svg><b id="remote">—</b></span>
     <span><svg><use href="#i-led"/></svg>LED cmd <b id="led">—</b></span>
     <span><svg><use href="#i-buzzer"/></svg>Buzzer cmd <b id="buzzer">—</b></span>
   </div>

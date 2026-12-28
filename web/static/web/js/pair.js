@@ -5,9 +5,12 @@
   const source = field("source"), dest = field("dest"), kind = field("kind"), text = field("text");
   const columns = {timestamp:"UTC", direction:"Flow", route:"Route", kind:"Type",
     provenance:"Transport", ack:"Routing ACK", outcome:"Result", signature:"HMAC", latency_ms:"ms", details:"Message & metrics"};
-  let rendered, approval, awaiting, sending = false;
+  const address = field("address"), hybrid = byId("use-sample");
+  let session, sample, rendered, approval, awaiting, sending = false;
   function guard() {
-    const ready = !sending && approval?.source === source.value && approval.kind === kind.value;
+    const authorized = session ? session.ready : !hybrid.checked && approval?.source === source.value &&
+      approval.kind === kind.value && approval.broadcast === (address.value === "Broadcast");
+    const ready = !sending && authorized && (!hybrid.checked || sample?.kind === kind.value);
     field("rf-text").disabled = !ready || kind.value !== "TEXT";
     field("rf-clear").disabled = !ready || kind.value === "TEXT";
   }
@@ -21,15 +24,18 @@
       latest.textContent = row ? summary(row) : "No pair reception recorded";
       return;
     }
+    session = data.session;
+    put("session-state", session ? session.remaining+" remaining · "+session.seconds+" s · "+(session.ready?"Ready":"Waiting") : "Session closed");
+    put("audit", data.audit.map(a=>clockTime(a.time)+" "+a.action).join(" · "));
     approval = data.approval;
     guard();
-    field("status").textContent = approval ? "APPROVED · " + approval.source + " · " + approval.kind + (approval.broadcast ? " · CHANNEL BROADCAST" : " · DIRECT") : "RF BLOCKED";
+    field("status").textContent = session ? "Supervised" : approval ? "APPROVED · " + approval.source + " · " + approval.kind + (address.value==="Broadcast" ? " · CHANNEL BROADCAST" : " · DIRECT") : "RF BLOCKED";
     const result = awaiting && data.history.find(r => r.test_id === awaiting && ["RX","RESULT"].includes(r.direction));
     if (result) {
       field("result").textContent = summary(result);
       awaiting = null;
     }
-    field("block").textContent = data.block + " Reported configuration: " + data.compatibility;
+    field("block").textContent = (session ? "Confirm each send." : data.block) + " Reported configuration: " + data.compatibility;
     field("nodes").replaceChildren(...Object.entries(data.ids).map(([label, id]) => {
       const n = data.nodes[label];
       const status = n ? ["USB CONNECTED", "PROTOCOL READY", n.region, n.preset,
@@ -40,9 +46,11 @@
     const fingerprint = JSON.stringify(data.history);
     if (rendered === fingerprint) return;
     rendered = fingerprint;
+    byId("statistics").replaceChildren(...["USB","SIMULATED"].map(mode=>el("p",
+      (mode==="USB"?"LoRa RF · USB host":mode)+" · "+trialStats(data.history,mode))));
     field("rows").replaceChildren(...data.history.map(row => {
       const tr = el("tr");
-      const values = {...row, timestamp:row.timestamp.slice(11, 23), route:row.source + (row.broadcast ? " ⇢ Channel ⇢ " : " → ") + row.dest};
+      const values = {...row, provenance:row.provenance==="USB"?"LoRa RF / USB":row.provenance, timestamp:row.timestamp.slice(11, 23), route:row.source + (row.broadcast ? " ⇢ Channel ⇢ " : " → ") + row.dest};
       const more = el("details");
       const level = row.payload?.level;
       const title = level == null ? "Inspect" : (level === 0 ? "CLEAR" : "Level " + level);
@@ -73,7 +81,8 @@
     pending = false;
     if (r.ok) render(r.data);
     else {
-      approval = null;
+      approval = session = null;
+      if (!latest) put("session-state","Unknown · offline");
       if (!latest) guard();
       (latest || field("nodes")).textContent = "Pair monitor offline · status unavailable";
     }
@@ -85,25 +94,46 @@
       guard();
       text.hidden = kind.value !== "TEXT";
       field("preview").textContent = "Route · " + source.value + " → " + dest.value + " · " +
-        (text.hidden ? "Signed " + kind.value + " · Physical alerts reach Driver Mode after verified reception" : "Text");
+        (text.hidden ? "Signed " + kind.value + " · Physical alerts reach Driver Mode after verified reception" : new TextEncoder().encode(text.value).length+" / 200 bytes");
     }
     const other = v => v === "A" ? "B" : "A";
     source.onchange = () => { dest.value = other(source.value); preview(); };
     dest.onchange = () => { source.value = other(dest.value); preview(); };
     field("swap").onclick = () => { source.value = dest.value; source.onchange(); };
-    kind.onchange = preview;
+    kind.onchange = hybrid.onchange = address.onchange = text.oninput = preview;
+    onState(s=>{
+      const enabled = s.running && s.output_source==="SIMULATED" && s.mesh.expected && !s.mesh.simulated;
+      byId("sample-set").disabled = !enabled;
+      sample = enabled && rangeCm(s)!=null && !s.impact ? {cm:s.distance_cm,kind:["CLEAR","CAUTION","WARNING","DANGER"][s.level]} : null;
+      put("sample-status",sample ? "SIMULATED "+sample.cm+" cm · Select "+sample.kind : "Requires a valid hybrid reading");
+      guard();
+    });
+    byId("sample-set").onclick=async()=>{
+      const r=await api("/api/sim/distance/","POST",{distance_cm:byId("sample-cm").value});
+      toast(r.ok?"SIMULATED input applied locally":r.data.error,!r.ok);
+    };
+    async function control(action){
+      const values=id=>({A:Number(byId(id+"-A").value),B:Number(byId(id+"-B").value)});
+      if(action==="open" && !confirm("I verified antennas, board bands, permission, ERP, channel, frequency, power and airtime for both radios. Open one supervised session?")) return;
+      const r=await api("/api/radio-lab/","POST",{action,confirmed:true,observed_hz:values("hz"),tx_dbm:values("db")});
+      toast(r.ok?"Session updated":r.data.error || "Check session state",!r.ok);
+      refresh();
+    }
+    byId("open-rf").onclick=()=>control("open");
+    byId("cancel-rf").onclick=()=>control("cancel");
     preview();
     async function send(mode) {
-      if (mode === "RF" && !confirm("Submit one physical " + kind.value + " from " + source.value + (approval.broadcast ? " on AVS_TEST broadcast, observing " : " to ") + dest.value + "?")) return;
+      if (mode === "RF" && !confirm("Submit one physical " + kind.value + " from " + source.value + (address.value==="Broadcast" ? " on AVS_TEST broadcast, observing " : " to ") + dest.value + (hybrid.checked?" with SIMULATED "+sample.cm+" cm":"")+"?")) return;
       sending = true;
       guard();
       field("send").disabled = true;
       field("result").textContent = mode + " · Pending…";
       const r = await api("/api/radio-lab/", "POST", {source:source.value, dest:dest.value,
-        mode, kind:kind.value, text:text.value, broadcast:approval?.broadcast === true});
+        mode, kind:kind.value, text:text.value, broadcast:address.value==="Broadcast",
+        ...(mode==="RF" && session ? {ticket:session.ticket,confirm:true,hybrid:hybrid.checked,cm:sample?.cm} : {})});
       field("result").textContent = r.ok ? summary(r.data) : r.data.error || r.data.outcome || "Request failed";
       if (mode === "RF") {
-        approval = null;
+        approval = session = null;
         awaiting = r.data.test_id;
         if (!r.status) field("result").textContent = "Outcome unknown · Check history before any further action";
       }

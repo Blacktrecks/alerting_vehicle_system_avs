@@ -11,6 +11,7 @@ import time
 from functools import wraps
 
 from app import demo
+from app.alr import ALR_REMOTE_HOLD_MS
 from app import jobs as JOBS
 from app import node
 from app.names import APP_node_name
@@ -115,6 +116,9 @@ def state():
         "remote_level": RTE_u8ReadRemoteAlertLevel(),
         "last_remote_alert": remote,
         "remote_alerts": alerts,
+        "hold_ms": ALR_REMOTE_HOLD_MS,
+        "xiao_connected": radios.get("xiao", {}).get("connected"),
+        "steps": status.get("steps"),
         "mesh": mesh,
         "zigbee": zigbee,
         "simulation": {

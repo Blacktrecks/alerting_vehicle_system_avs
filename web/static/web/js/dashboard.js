@@ -9,14 +9,22 @@ if (byId("banner")) {
     put("banner-word", word);
     put("distance", cm);
     const hybrid = s.simulation?.sensors && s.mesh?.expected;
+    const hazard = remoteHazard(s);
+    byId("hazard").dataset.severity = hazard.level;
+    put("hazard-level", hazard.word);
+    put("origin", hazard.origin);
+    put("reception", hazard.detail);
+    put("link-health", !s.running ? "Links unavailable" : s.mesh?.simulated ? "SIMULATED links" :
+      s.mesh?.connected && s.xiao_connected ? "LoRa · Both ready" :
+      s.mesh?.connected || s.xiao_connected ? "LoRa · Degraded" : "LoRa · Disconnected");
     const remoteSim = s.simulation?.meshtastic && s.simulation?.zigbee;
     put("sensor", !s.running ? "Sensor unavailable" : s.output_source === "DISABLED" ?
       "Local sensor disabled" : "Local · " +
       (s.sensor_status === "NO_TARGET" ? "NO DATA · No echo" : (s.sensor_status || "NO DATA").replaceAll("_"," ")) +
-      " · " + s.output_source + (hybrid ? " · HYBRID" : "") + (s.impact && s.level ? " · Level " + s.level : ""));
+      " · " + s.output_source + (s.sample_age_ms == null ? "" : " · " + s.sample_age_ms + " ms") + (hybrid ? " · HYBRID" : "") + (s.impact && s.level ? " · Level " + s.level : ""));
     for (const id of ["impact","led","buzzer","remote"]) {
       const active = s.running && (id === "remote" ? s.remote_level : s[id]);
-      put(id, !s.running ? "—" : id === "remote" ? (active ? "L" + active + (remoteSim ? " · SIMULATED" : s.last_remote_alert?.receiver ? " · LoRa" : "") : "None") :
+      put(id, !s.running ? "—" : id === "remote" ? (active ? "L" + active + (remoteSim ? " · SIMULATED" : s.last_remote_alert?.receiver ? " · LoRa" : "") : "Remote idle") :
           active ? "On" : "Off");
       byId(id).classList.toggle("lit", !!active);
     }

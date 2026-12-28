@@ -3,7 +3,45 @@
 {% block title %}Radio — AVS{% endblock %}
 {% block content %}
   <div class="grid" id="nodes">Checking device sessions…</div>
+  <section class="card" id="supervision">
+    <div class="toolbar"><h2>Supervised LoRa RF · USB host</h2>
+    <div class="toolbar"><strong id="session-state">Closed</strong><button id="cancel-rf">Cancel session</button></div></div>
+    <details><summary>Authorize up to four deliberate trials · 60 seconds</summary>
+      <p>Verify both board bands, antennas, permission, ERP, airtime budget and private channel before opening. Enter observed frequency and TX power for each board.</p>
+      <div class="toolbar">{% for label in "AB" %}<label>{{ label }} Hz <input id="hz-{{ label }}" inputmode="numeric" size="10"></label>
+        <label>{{ label }} dBm <input id="db-{{ label }}" type="number"></label>{% endfor %}
+        <button id="open-rf">Review conditions</button></div>
+      <div id="audit"></div>
+    </details>
+  </section>
   <section class="grid">
+    <article class="card card-wide">
+      <h2>Bidirectional test</h2>
+      <p>Hybrid mode connects both boards automatically. Physical tests require a one-use local approval.</p>
+      <details><summary>Inspect channel assignments</summary><div id="pair-nodes">Checking USB sessions…</div></details>
+      <div class="toolbar">
+        <label>Sender <select id="pair-source"><option value="A">A · XIAO</option><option value="B">B · Wireless Paper</option></select></label>
+        <button id="pair-swap">⇄ Swap</button>
+        <label>Monitor <select id="pair-dest"><option value="B">B · Wireless Paper</option><option value="A">A · XIAO</option></select></label>
+        <label>Physical address <select id="pair-address"><option>Broadcast</option><option>Direct</option></select></label>
+        <label>Test <select id="pair-kind"><option>TEXT</option><option>CLEAR</option><option>CAUTION</option><option>WARNING</option><option>DANGER</option><option>IMPACT</option></select></label>
+        <input id="pair-text" aria-label="Test message" maxlength="200" placeholder="Message · 200 bytes">
+      </div>
+      <p>AVS_TEST broadcast reaches channel members. Monitor selects the expected callback. Direct previously returned NO_CHANNEL.</p>
+      <details><summary>Hybrid · SIMULATED sensor and outputs → physical LoRa</summary>
+        <div class="toolbar"><input id="sample-cm" aria-label="Centimeters" type="number" min="2" max="400" value="60">
+        <button id="sample-set" disabled>Apply cm locally</button>
+        <label><input id="use-sample" type="checkbox"> Sign current proximity from selected sender</label></div>
+        <p id="sample-status"></p>
+      </details>
+      <p id="pair-preview"></p>
+      <div class="toolbar">
+        <button class="btn-primary" id="pair-send">Send SIMULATED</button>
+        <button disabled id="pair-rf-text">Send real RF text</button>
+        <button disabled id="pair-rf-clear">Send real RF alert</button>
+      </div>
+      <p id="pair-result" role="status"></p>
+    </article>
     <article class="card">
       <h2>SIMULATED communication</h2>
       <p>Local sends and signed replies stay in software.</p>
@@ -24,26 +62,7 @@
       <a class="btn" href="/devices/">Discover &amp; manage devices →</a>
     </article>
     <article class="card card-wide">
-      <h2>Bidirectional test</h2>
-      <p>Hybrid mode connects both boards automatically. Physical tests require a one-use local approval.</p>
-      <div id="pair-nodes">Checking USB sessions…</div>
-      <div class="toolbar">
-        <label>Sender <select id="pair-source"><option value="A">A · XIAO</option><option value="B">B · Wireless Paper</option></select></label>
-        <button id="pair-swap">⇄ Swap</button>
-        <label>Receiver <select id="pair-dest"><option value="B">B · Wireless Paper</option><option value="A">A · XIAO</option></select></label>
-        <label>Test <select id="pair-kind"><option>TEXT</option><option>CLEAR</option><option>CAUTION</option><option>WARNING</option><option>DANGER</option><option>IMPACT</option></select></label>
-        <input id="pair-text" aria-label="Test message" maxlength="200" placeholder="Message · 200 bytes">
-      </div>
-      <p id="pair-preview"></p>
-      <div class="toolbar">
-        <button class="btn-primary" id="pair-send">Send SIMULATED</button>
-        <button disabled id="pair-rf-text">Send real RF text</button>
-        <button disabled id="pair-rf-clear">Send real RF alert</button>
-      </div>
-      <p id="pair-result" role="status"></p>
-    </article>
-    <article class="card card-wide">
-      <h2>Pair history</h2>
+      <h2>Pair history</h2><div id="statistics"></div>
       <p>Latest 60 events · UTC · RF VERIFIED requires decoded destination reception. ACK is separate. Dashes indicate unavailable values.</p>
       <div class="scroll"><table><thead><tr id="pair-head"></tr></thead><tbody id="pair-rows"></tbody></table></div>
     </article>

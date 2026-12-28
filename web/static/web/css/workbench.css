@@ -153,3 +153,27 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
 
 #pair-head th, #pair-rows td {white-space:nowrap; vertical-align:top}
 #pair-rows details {white-space:normal; min-width:10rem; max-width:20rem; overflow-wrap:anywhere}
+
+/* Independent front sensor and remote hazard */
+.instrument {grid-template-columns:35% 33% 32%;padding:0 4%}
+.distance b {font-size:min(12vw,23dvh,180px)}
+#sensor {font:clamp(12px,1.3vw,17px)/1.55 system-ui}
+#hazard {background:var(--surface);padding:clamp(14px,2vw,34px);border-left:5px solid var(--offline);border-radius:8px;margin-left:6%}
+#hazard strong {display:block;font-size:clamp(20px,2.4vw,36px);line-height:1.2;margin-bottom:12px}
+#hazard[data-severity="1"] {color:var(--caution);border-color:currentColor}
+#hazard[data-severity="2"] {color:var(--warning);border-color:currentColor;background:#322117}
+#hazard[data-severity="3"] {color:#ff8585;border-color:var(--danger);background:#36191e}
+#link-health {border-top:1px solid var(--line);padding-top:10px;font-size:14px;color:var(--text)}
+.obstacle {fill:var(--signal)}
+[data-level=""] .obstacle {display:none}
+@media(prefers-reduced-motion:no-preference){.bands path {transition:stroke .25s,background-color .25s}}
+@media(max-width:750px){
+.instrument {grid-template-columns:55% 45%;grid-template-rows:1fr auto;padding:10px 4%}
+.distance b {font-size:17vw}
+#hazard {grid-column:1/-1;margin:0;text-align:left}
+#hazard p,#hazard h3 {margin:4px 0}
+#hazard strong {margin:0}
+.vehicle {max-height:30dvh}
+}
+#supervision {margin-bottom:16px}
+#supervision .toolbar,#supervision h2 {margin-bottom:0}

@@ -34,6 +34,37 @@ function resolveState(s) {
   return "CLEAR";
 }
 
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = { STATE_PRIORITY, resolveState, rangeCm, linkStatus };
+function remoteHazard(s) {
+  const idle = {level:0, word:s.running && !s.connection_lost ? "No active alert" : "Unavailable", origin:"", detail:""};
+  if (!s.running || s.connection_lost) return idle;
+  const a = s.remote_alerts?.find(row => row.level === s.remote_level) || s.last_remote_alert;
+  if (!a) return idle;
+  const left = s.hold_ms?.[a.radio] / 1000 - a.age_s;
+  const level = left > 0 && a.level === s.remote_level ? a.level : 0;
+  const transport = a.receiver ? "LoRa RF VERIFIED" :
+    (s.simulation?.[a.radio === "mesh" ? "meshtastic" : "zigbee"] ? "SIMULATED " : "") + a.radio;
+  return {level, word:["No active alert","CAUTION","WARNING","DANGER"][level],
+    origin:(a.name || a.node) + " · " + (a.kind === 2 ? "Impact" : "Proximity"),
+    detail:transport + " · HMAC valid · " + a.age_s + " s ago · " +
+      (level ? left.toFixed(1) + " s left" : a.level ? "Expired" : "Cleared")};
 }
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { remoteHazard, STATE_PRIORITY, resolveState, rangeCm, linkStatus };
+}
+
+function trialStats(rows, mode) {
+  const tx = rows.filter(r=>r.provenance===mode && r.direction==="TX");
+  const results = tx.map(t=>rows.find(r=>r.test_id===t.test_id && ["RX","RESULT"].includes(r.direction)));
+  const latencies = results.filter(r=>r && ["RF VERIFIED","SIMULATED"].includes(r.outcome))
+    .map(r=>r.latency_ms).sort((a,b)=>a-b);
+  const n=latencies.length, mid=Math.floor(n/2);
+  const failed=tx.filter(t=>t.outcome==="FAILED").length;
+  const count=tx.length-failed;
+  const median=n%2?latencies[mid]:(latencies[mid-1]+latencies[mid])/2;
+  return count+" submitted · "+n+" verified · "+failed+" failed · "+
+    results.filter(r=>r?.outcome==="TIMEOUT").length+" timed out · "+
+    (count?(100*n/count).toFixed(1)+"% delivered":"—")+
+    (n?" · min / median / max ms "+[latencies[0],median.toFixed(2),latencies[n-1]].join(" / "):"");
+}
+if (typeof module !== "undefined") module.exports.trialStats=trialStats;

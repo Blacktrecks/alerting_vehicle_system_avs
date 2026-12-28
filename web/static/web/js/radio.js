@@ -125,7 +125,7 @@ function panel(title, model, records) {
   const link = records.find(l => !l.simulated && (l.device?.node === id || l.expected === id));
   const t = link?.traffic || {};
   const d = link?.device || {};
-  if (!link) card.append(el("p","No live board metadata. Connect through Devices to inspect this model."));
+  if (!link) card.append(el("p","Offline · No live board metadata."));
   const details = el("dl");
   const fields = {
     "Name / ID":d.node || link?.expected,
@@ -143,10 +143,13 @@ function panel(title, model, records) {
     "TX enabled":d.tx_enabled == null ? null : d.tx_enabled ? "Yes" : "No", "Error":link?.error
   };
   for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",String(value ?? "—")));
-  if (link) card.append(details);
-  else {
+  if (link) {
+    card.append(el("b", fields.Protocol+" · "+id), el("p",[d.firmware,fields["Region / preset"],d.channels?.[0]?.name].filter(Boolean).join(" · ")),
+      el("p","TX / RX "+fields["TX / RX"]+" · Reconnects "+t.reconnects+" · Last verified "+(t.last_verified || "—")));
+  }
+  {
     const more = el("details");
-    more.append(el("summary","Session fields · unavailable"),details);
+    more.append(el("summary",link ? "Serial and protocol details" : "Session fields · unavailable"),details);
     card.append(more);
   }
   return card;

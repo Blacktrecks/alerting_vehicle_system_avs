@@ -57,7 +57,7 @@ def run(params, sessions=(), *, sample=None):
         broadcast = params.get("broadcast") is True
         hybrid = params.get("hybrid") is True
         if hybrid and (not sample or sample.get("output_source") != "SIMULATED"
-                       or not sample["running"] or sample["sensor_status"] != "VALID"
+                       or sample.get("sample_age_ms") is None or sample["sample_age_ms"] >= 500 or not sample["running"] or sample["sensor_status"] != "VALID"
                        or sample["mesh"]["simulated"] or sample["impact"] or kind in ("TEXT", "IMPACT")
                        or LEVELS[kind] != sample["level"] or sample["distance_cm"] != params.get("cm")):
             return 409, {"error": "Wait for a stable matching SIMULATED proximity reading."}
