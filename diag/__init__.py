@@ -222,10 +222,12 @@ def DIAG_lSensor(limit=RING_MAX["sensor"]):
     return list(reversed(list(_rings["sensor"])[-limit:]))
 
 
-def DIAG_vRecordVibration(edge_count, state, now_s=None):
+def DIAG_vRecordVibration(edge_count, state, now_s=None, source=None):
     """One 1 s bucket of the vibration history (D3)."""
     bucket = {"time": datetime.now(timezone.utc).isoformat() if now_s is None else now_s,
              "edges": edge_count, "state": state}
+    if source:
+        bucket["source"] = source
     return _record("vibration", bucket)
 
 

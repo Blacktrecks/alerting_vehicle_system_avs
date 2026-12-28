@@ -34,6 +34,22 @@ def _refused(name, reason):
     return _result(name, REFUSED, reason, {})
 
 
+def _step_edges(runtime):
+    # The node reads the destructive counter once for both IMP and diagnostics.
+    return runtime.step_edges if hasattr(runtime, "step_edges") else RTE_u16GetVibrationEdges()
+
+
+OUTPUT_JOBS = ("buzzer_pulse", "led_pulse", "buzzer_vibration")
+
+
+def cancel_outputs(runtime):
+    for name in OUTPUT_JOBS:
+        job = runtime.jobs.pop(name, None)
+        if job is not None:
+            job.close()
+            _record(runtime, _result(name, FAIL, "output test cancelled", {}))
+
+
 def _needs_hardware(name):
     if SIM_bSensorsSimulated():
         return "%s is refused in simulation: it only makes sense on real hardware" % name
@@ -137,7 +153,7 @@ def buzzer_vibration(runtime, params):
         if runtime.alr.active:
             _cancel_pulses(runtime)
             return _result(name, FAIL, "aborted by a real alert", {"counts": counts})
-        counts["off_before"] += RTE_u16GetVibrationEdges()
+        counts["off_before"] += _step_edges(runtime)
         if runtime.buzzer != 0:
             return _result(name, FAIL, "the buzzer was already on before the test", {"counts": counts})
         runtime.pulses["buzzer"] = now + seconds * 1000
@@ -148,7 +164,7 @@ def buzzer_vibration(runtime, params):
         now = yield
         if runtime.alr.active:
             return _abort(runtime, name, {"counts": counts})
-        counts["on"] += RTE_u16GetVibrationEdges()
+        counts["on"] += _step_edges(runtime)
         if now - on_started >= seconds * 1000:
             break
 
@@ -156,7 +172,7 @@ def buzzer_vibration(runtime, params):
         now = yield
         if runtime.alr.active:
             return _abort(runtime, name, {"counts": counts})
-        counts["off_after"] += RTE_u16GetVibrationEdges()
+        counts["off_after"] += _step_edges(runtime)
         if runtime.buzzer == 0 and now - (on_started + seconds * 1000) >= 2000:
             return _result(name, PASS, "three phases counted", {
                 "edges_off_before": counts["off_before"],
@@ -239,7 +255,7 @@ def vibration_watch(runtime, params):
             started = now
             levels.append(RTE_u8GetVibrationState())
             continue                      # the edge read at the start instant belongs to the previous second
-        edges = RTE_u16GetVibrationEdges()
+        edges = _step_edges(runtime)
         total += edges
         current += edges
         levels.append(RTE_u8GetVibrationState())

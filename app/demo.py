@@ -20,7 +20,7 @@ DEMO_STEPS = [
     {"step": "warning", "distance_cm": 80, "expect_level": 2},
     {"step": "danger", "distance_cm": 30, "expect_level": 3},
     {"step": "impact", "edges": 6, "expect_level": 4},
-    {"step": "clear", "distance_cm": 500, "expect_level": 0},
+    {"step": "clear", "distance_cm": 300, "expect_level": 0},
 ]
 
 state = {"running": False, "steps": [], "summary": "", "started_at": None}
@@ -52,10 +52,11 @@ def demo(runtime, params):
                 return _result(name, FAIL, "aborted by a remote alert", snapshot())
 
         level = 4 if (runtime.impact or runtime.imp.total > declared) else runtime.level
+        valid = spec["step"] != "clear" or runtime.distance_cm == spec["distance_cm"]
         state["steps"].append({
             "step": spec["step"],
             "time": round(time.time(), 3),
-            "result": PASS if level == spec["expect_level"] else FAIL,
+            "result": PASS if valid and level == spec["expect_level"] else FAIL,
             "detail": "level %d expected %d" % (level, spec["expect_level"]),
             "observed": runtime.distance_cm,
         })

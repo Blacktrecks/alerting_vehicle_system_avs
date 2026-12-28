@@ -60,7 +60,7 @@ def _use_backend(write, read, now_ns, edge=None):
 
 
 def _restore_backend():
-    _io.update(write=pcs.PCS_vSetOutputGpio, read=pcs.PCS_u8GetGpio, now=time.perf_counter_ns)
+    _io.update(write=pcs.PCS_vSetOutputGpio, read=pcs.PCS_u8GetGpio, now=time.perf_counter_ns, edge=None)
 
 
 def US_vInit():
@@ -78,7 +78,7 @@ def US_vInit():
 
 def US_vDeinit():
     """Release the sensor and reset the simulation state (TRIG is left low)."""
-    global _initialized, _simulated, _sim_distance, _last_valid
+    global _initialized, _simulated, _sim_distance, _last_valid, _last_status, _last_echo_us, _last_measure_ms
     with _lock:
         if _initialized and not _simulated:
             _io["write"](config.GPIO_US_TRIG, 0)
@@ -87,6 +87,7 @@ def US_vDeinit():
         _simulated = True
         _sim_distance = US_SIM_DEFAULT_CM
         _last_valid = False
+        _last_status, _last_echo_us, _last_measure_ms = US_READ_NO_TARGET, None, 0.0
 
 
 def US_bIsSimulated():
@@ -119,7 +120,7 @@ def _kernel_edge_available():
     return wait is not None and pcs._handle is not None
 
 
-def _kernel_edge(pin, timeout_ns):
+def _kernel_edge(pin, timeout_ns, falling=False):
     """Kernel timestamp of the next edge on a pin, or None if lgpio cannot do it here.
 
     Uses lgpio.gpio_wait_for_edge when the installed lgpio has it (the name must be confirmed on
@@ -130,7 +131,7 @@ def _kernel_edge(pin, timeout_ns):
     if wait is None or pcs._handle is None:
         return None
     try:
-        event = wait(pcs._handle, pin, lgpio.RISING_EDGE, timeout_ns / 1000.0)
+        event = wait(pcs._handle, pin, lgpio.FALLING_EDGE if falling else lgpio.RISING_EDGE, timeout_ns // 1000)
     except Exception:
         return None
     if not event:
@@ -151,7 +152,7 @@ def _measure_echo_us():
     write, read, now = _io["write"], _io["read"], _io["now"]
     trig, echo = config.GPIO_US_TRIG, config.GPIO_US_ECHO
     edge_fn = _io.get("edge") or (_kernel_edge if _kernel_edge_available() else None)
-    if edge_fn is None and read(echo) == 1:        # cannot be a real echo: the line is stuck high
+    if read(echo) == 1:        # cannot be a real echo: the line is stuck high
         return None, US_READ_FAULT
     write(trig, 0)
     write(trig, 1)
@@ -159,13 +160,13 @@ def _measure_echo_us():
     while now() - t0 < US_TRIGGER_PULSE_NS:
         pass
     write(trig, 0)
-    edge_fn = _io.get("edge") or (_kernel_edge if _kernel_edge_available() else None)
     if edge_fn is not None:
         rise = edge_fn(echo, US_TIMEOUT_NS)
         if rise is None:
             return None, US_READ_NO_TARGET       # no echo inside the timeout: no target
-        fall = edge_fn(echo, US_TIMEOUT_NS)
-        if fall is None:
+        fall = (_kernel_edge(echo, US_TIMEOUT_NS, falling=True) if edge_fn is _kernel_edge
+                else edge_fn(echo, US_TIMEOUT_NS))
+        if fall is None or not 0 < fall - rise <= US_TIMEOUT_NS:
             return None, US_READ_FAULT           # echo stuck high until the timeout
         return (fall - rise) / 1000.0, US_READ_VALID
     # No kernel edge available here: fall back to the polling loop.

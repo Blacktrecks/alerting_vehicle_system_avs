@@ -79,7 +79,7 @@ def IOC_u8GetDistanceReadStatus():
 
 def IOC_mode_forces_simulation():
     """True when the mode itself forces simulation, whatever the hardware is (D4)."""
-    return config.forces_simulation()
+    return config.forces_simulation() or config.simulate_radios()
 
 
 def IOC_vSetMode(mode):
@@ -98,8 +98,8 @@ def IOC_tModeState():
     """
     mode = config.simulation_mode()
     hw_reason = pcs.hw_reason()
-    if config.forces_simulation():
-        state, reason = "simulated", "mode forces simulation"
+    if config.simulate_gpio():
+        state, reason = "simulated", "mode forces simulation" if config.forces_simulation() else "SIMULATED GPIO override"
     elif config.gpio_disabled():
         state, reason = "disabled", "GPIO wiring not enabled"
     elif hw_reason is None:
@@ -130,16 +130,18 @@ def IOC_tGpioChip():
 
 
 def pin_table():
-    return [dict(row) for row in config.PIN_TABLE]
+    return [dict(row, enabled=row["bcm"] in config.vibration_pins()
+                 if row["signal_name"].startswith("VIB") else True)
+            if "bcm" in row else dict(row) for row in config.PIN_TABLE]
 
 
 def IOC_tPinLevels():
     """Level of every GPIO pin in config.PIN_TABLE (the diagnostics pin snapshot, D3); non-GPIO
     rows are skipped."""
     levels = {}
-    for row in config.PIN_TABLE:
-        pin = config.pin_number(row["pin"])
-        if pin is None:
+    for row in pin_table():
+        pin = row.get("bcm")
+        if pin is None or not row["enabled"]:
             continue
         levels[row["signal_name"]] = pcs.PCS_u8GetGpio(pin)
     return levels

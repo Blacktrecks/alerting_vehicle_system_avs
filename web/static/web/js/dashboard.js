@@ -11,25 +11,27 @@ function paint(s) {
   const banner = document.getElementById("banner");
   banner.dataset.state = word;
   document.getElementById("banner-word").textContent = word;
-  const distance = s.connection_lost ? "--" :
+  const distance = s.connection_lost || s.running === false || word === "NO DATA" ? "--" :
       (s.distance_cm === null || s.distance_cm === undefined ? "--" : s.distance_cm);
   document.body.classList.toggle("lost", !!s.connection_lost);
   document.getElementById("banner-distance").textContent = distance + " cm";
   const trend = typeof s.trend === "string" ? s.trend
       : (s.trend && s.trend.state !== undefined ? s.trend.state + " " + s.trend.cm_per_s + " cm/s" : "");
-  document.getElementById("banner-trend").textContent = trend;
+  document.getElementById("banner-trend").textContent = distance === "--" ? "" : trend;
   document.getElementById("distance").innerHTML = distance + '<small> cm</small>';
 
   const marker = document.getElementById("proximity-marker");
   const cm = typeof distance === "number" ? distance : null;
-  marker.style.left = Math.min(100, (cm / MAX_CM) * 100) + "%";
+  marker.hidden = cm === null;
+  if (cm !== null) marker.style.left = Math.min(100, (cm / MAX_CM) * 100) + "%";
 
-  history.push(cm);
+  if (cm === null) history.length = 0;
+  else history.push(cm);
   if (history.length > HISTORY_POINTS) history.shift();
   drawSparkline();
 
   document.querySelectorAll("#levels span").forEach(function (node) {
-    node.classList.toggle("active", Number(node.dataset.level) === Number(s.level));
+    node.classList.toggle("active", (cm !== null || s.level > 0) && Number(node.dataset.level) === Number(s.level));
   });
 
   setInd("ind-buzzer", s.buzzer);
@@ -54,13 +56,11 @@ function setInd(id, on) {
 }
 
 function drawSparkline() {
-  // No target reads as null: plot them at the baseline so a flat "nothing detected"
-  // line is still visible inside the box instead of hugging the top edge.
   // x spans the box by the points actually held, so a short history is not a stub.
   const n = Math.max(history.length, 2);
   const points = history.map(function (cm, i) {
     const x = (i / (n - 1)) * 300;
-    const y = cm === null ? 56 : 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
+    const y = 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
     return x.toFixed(1) + "," + y.toFixed(1);
   }).join(" ");
   document.getElementById("spark").setAttribute("points", points);

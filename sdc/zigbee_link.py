@@ -41,7 +41,7 @@ class ZigbeeLink(AlertLinkMixin):
             self._config_error = config.serial_error(config.USB_CH_ZIGBEE, cfg)
         if simulated is None:
             exists = bool(self.port) and os.path.exists(self.port)
-            simulated = config.use_simulation(exists or self._config_error is not None)
+            simulated = config.simulate_radios() or config.use_simulation(exists or self._config_error is not None)
         self.simulated = bool(simulated)
         if self.simulated:
             self.transport = SimulatedTransport(name=name, loopback=loopback)
@@ -80,10 +80,10 @@ class ZigbeeLink(AlertLinkMixin):
         return bool(self.transport.is_open())
 
     def send_text(self, dest: str, text: str) -> int:
-        return int(self.transport.send_text(dest, text))
+        return int(self.transport.send_text(dest, text)) if self.simulated else 0
 
     def send_packet(self, dest: str, payload: bytes, portnum: int = 256) -> int:
-        return int(self.transport.send_packet(dest, payload, portnum=portnum))
+        return int(self.transport.send_packet(dest, payload, portnum=portnum)) if self.simulated else 0
 
     def poll(self) -> list[dict[str, Any]]:
         return list(self.transport.poll())
@@ -110,7 +110,7 @@ class ZigbeeLink(AlertLinkMixin):
     # -- AlertLinkMixin hooks ---------------------------------------------------------------
     def _send_wire(self, payload: bytes) -> int:
         frame = frame_encode(payload)
-        return int(self.transport.send_packet("zigbee", frame))
+        return self.send_packet("zigbee", frame)
 
     def _rx_frames(self, events: list[dict]) -> list[bytes]:
         frames: list[bytes] = []

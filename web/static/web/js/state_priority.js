@@ -14,7 +14,8 @@ function resolveState(s) {
   if (level === 2) return "WARNING";
   if (level === 1) return "CAUTION";
   if (s.no_target) return "NO TARGET";
-  if (s.distance_cm === null || (s.running && s.distance_cm === undefined)) return "NO DATA";
+  if (s.sensor_status && s.sensor_status !== "VALID") return "NO DATA";
+  if (s.distance_cm === null || s.distance_cm === 0 || (s.running && s.distance_cm === undefined)) return "NO DATA";
   return "CLEAR";
 }
 

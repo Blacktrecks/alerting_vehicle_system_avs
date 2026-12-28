@@ -33,7 +33,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 STATE_KEYS = {"time", "running", "distance_cm", "sensor_fault", "no_target", "trend", "level", "buzzer",
               "led", "impact", "remote_level", "last_remote_alert", "remote_alerts", "mesh", "zigbee",
               "simulation", "counters", "vibration_edges_total", "impacts_total", "report", "events",
-              "server_time"}
+              "server_time", "sensor_status", "sample_age_ms", "vibration_state", "impact_min_edges",
+              "alert_pattern", "output_source"}
 _ENV = {"MCD_SIMULATE": "1", "MESH_HMAC_KEY": "web-test-key", "MESH_NODE_ID": "0x01020304"}
 _CLEAR = ("ZIGBEE_PORT", "MESHTASTIC_PORT", "MCD_ZIGBEE_PORT", "MCD_MESHTASTIC_PORT", "MCD_SERIAL_BY_ID_DIR",
           "SIM_V2_PORT", "SIM_V2_HOST", "SIM_V3_PORT", "SIM_V3_HOST")

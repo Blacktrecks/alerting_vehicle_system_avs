@@ -67,7 +67,7 @@ class MeshtasticLink(AlertLinkMixin):
         if simulated is None:
             exists = bool(host) or (bool(self.port) and os.path.exists(self.port)) \
                 or self._config_error is not None
-            simulated = config.use_simulation(exists)
+            simulated = config.simulate_radios() or config.use_simulation(exists)
         self.simulated = bool(simulated)
         self._error: str | None = None
         self._iface = None

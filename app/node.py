@@ -11,20 +11,20 @@ import time
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from rte.sim_support import gpio_disabled, maintain_links, simulated_roundtrip
+from rte.sim_support import SIM_bSensorsSimulated, gpio_disabled, maintain_links, simulated_roundtrip
 
 import diag
 
 from rte import (RTE_DISTANCE_INVALID, RTE_tLastMeasurement, RTE_tPinLevels,
                  RTE_u8GetDistanceReadStatus, RTE_u8GetTick60s, RTE_u8GetTick100ms,
-                 RTE_u8GetVibrationState, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit,
+                 RTE_u8GetVibrationState, RTE_u16GetVibrationEdges, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit,
                  RTE_tModeState, RTE_vSetMode)
 
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
-from .jobs import JOBS, advance as JOBS_vAdvance, start as JOBS_tStart
+from .jobs import JOBS, advance as JOBS_vAdvance, cancel_outputs, start as JOBS_tStart
 from .names import APP_node_name
-from .prx import PRX, PRX_vStep
+from .prx import PRX, PRX_STALE_MS, PRX_vStep
 from .rpt import RPT
 
 NODE_STEP_S = 0.1
@@ -90,6 +90,9 @@ class NodeRuntime:
         self.buzzer = 0
         self.led = 0
         self.now_ms = _now_ms()
+        self.sample_ms = None
+        self.vibration = None
+        self.pattern = "OFF"
         self.test_id = 0
         self.steps = 0
         self._fault_prev = False
@@ -122,6 +125,7 @@ class NodeRuntime:
     def step(self, now_ms):
         self.now_ms = now_ms
         started = time.monotonic()
+        self.step_edges = 0 if gpio_disabled() else RTE_u16GetVibrationEdges()
         for name, gen in list(self.jobs.items()):
             if JOBS_vAdvance(gen, self, now_ms) is not None:
                 self.jobs.pop(name, None)
@@ -129,6 +133,8 @@ class NodeRuntime:
         if not gpio_disabled():
             self.level = PRX_vStep(self.prx, now_ms)
             self.distance_cm = RTE_u16ReadDistanceCm()
+            self.sample_ms = _now_ms()
+            self.vibration = RTE_u8GetVibrationState()
         valid = self.distance_cm != RTE_DISTANCE_INVALID
         self.rpt.add_sample(self.distance_cm, self.level, valid)
         if self.level != old_level:
@@ -140,10 +146,7 @@ class NodeRuntime:
             self.log("sensor recovered")
         self._fault_prev = self.prx.fault
 
-        if not gpio_disabled():
-            self._record_history(now_ms, valid)
-
-        if not gpio_disabled() and IMP_vStep(self.imp, now_ms):
+        if not gpio_disabled() and IMP_vStep(self.imp, now_ms, self.step_edges):
             self.rpt.add_impact()
             self.log("impact detected", "WARNING")
         self.impact = 1 if self.imp.active(now_ms) else 0
@@ -162,6 +165,22 @@ class NodeRuntime:
                             buzzer_min=1 if "buzzer" in self.pulses else 0,
                             led_min=1 if "led" in self.pulses else 0)
         self.buzzer, self.led = actions["buzzer"], actions["led"]
+        if self.alr.active:
+            self.pulses.clear()
+        if gpio_disabled():
+            self.buzzer = self.led = 0
+            self.pattern = "DISABLED"
+        elif self.impact:
+            self.pattern = "IMPACT"
+        elif self.level:
+            self.pattern = f"PROXIMITY_{self.level}"
+        elif self.alr.active:
+            self.pattern = "REMOTE"
+        else:
+            self.pattern = "MANUAL" if self.pulses else "OFF"
+        if not gpio_disabled():
+            self._record_history(now_ms, valid)
+
         if RTE_u8GetTick60s():
             self.last_report = self.rpt.snapshot(reset=True)
             self.log("report: %d samples, max level %d, %d impacts" % (
@@ -172,7 +191,9 @@ class NodeRuntime:
     def _record_history(self, now_ms, valid):
         """Sensor history and pin snapshot (D3). Display only: it never changes level, buzzer or LED."""
         info = RTE_tLastMeasurement()
+        source = "SIMULATED" if SIM_bSensorsSimulated() else "GPIO"
         diag.DIAG_vRecordSensor({
+            "source": source,
             "distance_cm": self.distance_cm,
             "valid": 1 if valid else 0,
             "status": RTE_u8GetDistanceReadStatus(),
@@ -184,7 +205,7 @@ class NodeRuntime:
         edges = self.imp.edges_total - self._edges_seen
         self._edges_seen = self.imp.edges_total
         if now_ms - self._bucket_started_ms >= diag.VIBRATION_BUCKET_S * 1000:
-            diag.DIAG_vRecordVibration(self._bucket_edges, RTE_u8GetVibrationState())
+            diag.DIAG_vRecordVibration(self._bucket_edges, self.vibration, source=source)
             self._bucket_edges = 0
             self._bucket_started_ms = now_ms
         self._bucket_edges += edges
@@ -214,11 +235,13 @@ def _loop(stop):
                     NODE_vStep()
                     maintain_links()
                 except Exception as exc:                  # keep running, but never leave outputs on
-                    ALR_vShutdown()
+                    NODE_vClearPulses()
+                    with _lock:
+                        _runtime.sample_ms = None
                     _runtime.log("step error: %s" % exc)
             stop.wait(0.01)
     finally:
-        ALR_vShutdown()
+        NODE_vClearPulses()
 
 
 def NODE_vStart():
@@ -228,8 +251,9 @@ def NODE_vStart():
             if _stop.is_set():
                 raise RuntimeError("previous worker still stopping")
             return
+        runtime = NodeRuntime()
         RTE_vInit()
-        _runtime = NodeRuntime()
+        _runtime = runtime
         _stop.clear()
         _thread = threading.Thread(target=_loop, args=(_stop,), name="node-runtime", daemon=True)
         try:
@@ -327,7 +351,7 @@ def NODE_bRequestPulse(output, duration_ms, now_ms=None):
     if output not in ("buzzer", "led") or type(duration_ms) is not int or not 1 <= duration_ms <= NODE_PULSE_MAX_MS:
         return False
     with _lock:
-        if _runtime.alr.active:
+        if gpio_disabled() or _runtime.alr.active:
             return False
         now = _now_ms() if now_ms is None else now_ms
         _runtime.pulses[output] = now + duration_ms
@@ -338,7 +362,10 @@ def NODE_vClearPulses():
     """Cancel manual test pulses and force buzzer and LED off (real alerts re-assert on the next step)."""
     with _lock:
         _runtime.pulses.clear()
-    ALR_vShutdown()
+        ALR_vShutdown()
+        _runtime.led = _runtime.buzzer = 0
+        _runtime.pattern = "OFF"
+        cancel_outputs(_runtime)
 
 
 def NODE_bAlertActive():
@@ -404,8 +431,28 @@ def NODE_tGetStatus():
     """Snapshot for the dashboard: distance, level, buzzer, LED, impact, fault, last remote alert, report."""
     with _lock:
         r = _runtime
+        age = None if r.sample_ms is None else max(0, _now_ms() - r.sample_ms)
+        if gpio_disabled():
+            sensor = "DISABLED"
+        elif age is None:
+            sensor = "NO_DATA"
+        elif age >= PRX_STALE_MS:
+            sensor = "STALE"
+        elif r.prx.fault:
+            sensor = "FAULT"
+        elif r.prx.no_target:
+            sensor = "NO_TARGET"
+        elif r.distance_cm == RTE_DISTANCE_INVALID:
+            sensor = "NO_DATA"
+        else:
+            sensor = "VALID"
         return {
-            "distance_cm": None if r.distance_cm == RTE_DISTANCE_INVALID else r.distance_cm,
+            "distance_cm": r.distance_cm if sensor == "VALID" else None,
+            "sensor_status": sensor,
+            "sample_age_ms": age,
+            "vibration_state": r.vibration if age is not None and age < PRX_STALE_MS else None,
+            "alert_pattern": r.pattern,
+            "impact_min_edges": r.imp.min_edges,
             "level": r.level,
             "buzzer": r.buzzer,
             "led": r.led,

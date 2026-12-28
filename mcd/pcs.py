@@ -240,7 +240,8 @@ def PCS_vInit():
     with _lock:
         if _initialized:
             return
-        _simulated = config.gpio_disabled() or config.use_simulation(_hw_available())
+        config.validate_gpio()
+        _simulated = config.gpio_disabled() or config.simulate_gpio() or config.use_simulation(_hw_available())
         if not _simulated:
             reason = hw_reason()
             if reason:
@@ -275,7 +276,7 @@ def PCS_bIsSimulated():
     with _lock:
         if _initialized:
             return _simulated
-        return config.gpio_disabled() or config.use_simulation(_hw_available())
+        return config.gpio_disabled() or config.simulate_gpio() or config.use_simulation(_hw_available())
 
 
 def PCS_vConfigInput(u8Pin):

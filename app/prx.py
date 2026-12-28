@@ -22,6 +22,7 @@ PRX_THRESHOLDS_CM = ((30, 3), (80, 2), (150, 1))   # (max distance, level), most
 PRX_CONFIRM_SAMPLES = 3
 PRX_HYSTERESIS_CM = 5
 PRX_FAULT_CONFIRM_MS = 3000
+PRX_STALE_MS = 500
 PRX_TREND_WINDOW_MS = 1000                                  # display only: last 1 s of valid samples
 PRX_TREND_STEADY_CM_PER_S = 2.0
 PRX_TREND_MAX_SAMPLES = 20                                  # 100 ms steps over the window
@@ -64,6 +65,7 @@ class PRX:
         self.level = 0
         self.fault = False
         self.no_target = False
+        self._last_update = None
         self._pending = 0
         self._count = 0
         self._fault_since = None
@@ -84,7 +86,11 @@ class PRX:
         level until PRX_FAULT_CONFIRM_MS of fault readings confirm it; NO_TARGET (invalid
         distance, no fault) debounces to level 0 through the same confirmation as any distance.
         """
+        if self._last_update is not None and now_ms - self._last_update >= PRX_STALE_MS:
+            self._count = 0
+        self._last_update = now_ms
         if read_status == RTE_READ_FAULT:
+            self._count = 0
             if self._fault_since is None:
                 self._fault_since = now_ms
             if now_ms - self._fault_since >= PRX_FAULT_CONFIRM_MS:

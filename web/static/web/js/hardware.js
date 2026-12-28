@@ -30,7 +30,7 @@ async function loadPins() {
     tr.appendChild(el("td", String(pin), "mono"));
     tr.appendChild(el("td", row.signal_name || row.label || ""));
     tr.appendChild(el("td", row.signal_type || row.role || ""));
-    const level = levels[row.signal_name];
+    const level = row.enabled === false ? "disabled" : levels[row.signal_name];
     tr.appendChild(el("td", level === undefined ? "-" : String(level), "num"));
     body.appendChild(tr);
   });
@@ -93,7 +93,8 @@ function drawChart(id, rows, key, max, colour) {
   const svg = document.getElementById(id);
   const polyline = svg.querySelector("polyline");
   const points = rows.slice().reverse().map(function (row, i) {
-    const value = Number(row[key] || 0);
+    if (row[key] == null || (key === "distance_cm" && !row.valid)) return "";
+    const value = Number(row[key]);
     const x = (i / Math.max(rows.length - 1, 1)) * 300;
     const y = 60 - (Math.min(value, max) / max) * 56;
     return x.toFixed(1) + "," + y.toFixed(1);

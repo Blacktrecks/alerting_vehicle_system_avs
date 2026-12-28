@@ -16,6 +16,7 @@ from rte import (RTE_KIND_IMPACT, RTE_KIND_PROXIMITY, RTE_tGetMeshAlert, RTE_tGe
                  RTE_u16SendMeshAlert, RTE_u16SendZigbeeAlert, RTE_vSetBuzzer, RTE_vSetLed,
                  RTE_vWriteRemoteAlertLevel)
 
+from rte.sim_support import SIM_bSensorsSimulated, SIM_tGetLinks
 from .names import APP_node_name
 
 ALR_LEVEL_PATTERNS_MS = {1: (200, 1000), 2: (200, 500)}     # level: (on time, period)
@@ -61,7 +62,7 @@ class AlertManager:
         self.remote_alerts.insert(0, entry)
         del self.remote_alerts[ALR_REMOTE_HISTORY:]
         if alert["level"] >= 1 or alert["kind"] == RTE_KIND_IMPACT:
-            escalated = (self._remote_level == 0 or alert["level"] > self._remote_level
+            escalated = (now_ms >= self._remote_hold_until or alert["level"] > self._remote_level
                          or alert["kind"] == RTE_KIND_IMPACT)
             if escalated:
                 self._remote_beep_start = now_ms
@@ -104,8 +105,12 @@ class AlertManager:
         else:
             local = 0
 
-        buzzer = 1 if (impact_on or local or self._remote_beep(now_ms)) else 0
-        led = 1 if (impact_led or local or now_ms < self._remote_hold_until) else 0
+        if impact_on:
+            buzzer, led = 1, int(impact_led)
+        elif level:
+            buzzer = led = local
+        else:
+            buzzer, led = self._remote_beep(now_ms), int(now_ms < self._remote_hold_until)
 
         send = []
         if level >= 2 or impact_on:
@@ -127,29 +132,35 @@ _SENDERS = {"zigbee": RTE_u16SendZigbeeAlert, "mesh": RTE_u16SendMeshAlert}
 
 def ALR_vShutdown():
     """Force buzzer and LED off. Safe to call at any time."""
-    RTE_vSetBuzzer(0)
-    RTE_vSetLed(0)
+    try:
+        RTE_vSetBuzzer(0)
+    finally:
+        RTE_vSetLed(0)
 
 
 def ALR_vStep(manager, now_ms, level, impact, distance_cm, on_rx=None, on_tx=None, buzzer_min=0, led_min=0):
     """Poll both radios for remote alerts, apply buzzer/LED outputs, send alerts.
 
     ``on_rx(radio, alert)`` / ``on_tx(radio, kind, level)`` are optional notification hooks.
-    ``buzzer_min`` / ``led_min`` (0/1) keep an output on for a manual test pulse; they are OR-ed with the pattern.
+    ``buzzer_min`` / ``led_min`` (0/1) keep an output on for a manual test pulse; alerts preempt tests.
     Returns the actions dict from ``AlertManager.update``.
     """
-    for radio, getter in (("zigbee", RTE_tGetZigbeeAlert), ("mesh", RTE_tGetMeshAlert)):
+    mesh, zigbee = SIM_tGetLinks()
+    for radio, getter, link in (("zigbee", RTE_tGetZigbeeAlert, zigbee), ("mesh", RTE_tGetMeshAlert, mesh)):
         for _ in range(ALR_RX_DRAIN_MAX):
             alert = getter()
             if alert is None:
                 break
+            if link is not None and link.simulated and not SIM_bSensorsSimulated():
+                continue
             manager.on_remote(now_ms, alert, radio)
             if on_rx:
                 on_rx(radio, alert)
     RTE_vWriteRemoteAlertLevel(manager.remote_level(now_ms))
     actions = manager.update(now_ms, level, impact, distance_cm)
-    actions["buzzer"] |= 1 if buzzer_min else 0
-    actions["led"] |= 1 if led_min else 0
+    if not manager.active:
+        actions["buzzer"] = int(bool(buzzer_min))
+        actions["led"] = int(bool(led_min))
     RTE_vSetBuzzer(actions["buzzer"])
     RTE_vSetLed(actions["led"])
     for radio, kind, send_level, distance in actions["send"]:

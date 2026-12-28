@@ -38,6 +38,7 @@ class DemoTests(unittest.TestCase):
                          ["approach", "warning", "danger", "impact", "clear"], steps)
         self.assertTrue(all(s["result"] == "PASS" for s in steps), steps)
         self.assertEqual(result["detail"], "5/5 steps passed")
+        self.assertTrue(150 < steps[-1]["observed"] <= 400)
 
     def test_refused_when_sensors_are_not_simulated(self):
         runtime = NodeRuntime()

@@ -192,20 +192,48 @@ def usb_config(channel):
 # Format required by L4: Pin | Signal type | Signal name | Definition
 # Types: DOP = digital output, DIP = digital input, COM = communication,
 #        PWR = power supply
+def gpio_assignments():
+    return dict(BUZZER=GPIO_BUZZER, LED=GPIO_LED, US_TRIG=GPIO_US_TRIG,
+                US_ECHO=GPIO_US_ECHO, VIB1=GPIO_VIB[0], VIB2=GPIO_VIB[1])
+
+
+def validate_gpio():
+    pins = gpio_assignments()
+    used = {}
+    for name, pin in pins.items():
+        if type(pin) is not int or not PCS_PIN_MIN <= pin <= PCS_PIN_MAX:
+            raise ValueError(f"invalid BCM pin for {name}")
+        if pin in used:
+            raise ValueError(f"duplicate BCM {pin} for {used[pin]} and {name}")
+        used[pin] = name
+    if pins != {row["signal_name"]: row["bcm"] for row in PIN_TABLE if "bcm" in row}:
+        raise ValueError("GPIO mapping disagrees with header inventory")
+
+
+_HEADER = {17: 11, 27: 13, 23: 16, 24: 18, 22: 15, 25: 22}
+
+
+def _pin(name, direction):
+    bcm = gpio_assignments()[name]
+    header = _HEADER[bcm]
+    return dict(signal_name=name, signal_type=direction, bcm=bcm, header=header,
+                pin=f"GPIO{bcm} (pin {header})", default=0 if direction == "DOP" else None)
+
+
 PIN_TABLE = [
-    {"pin": "GPIO17 (pin 11)", "signal_type": "DOP", "signal_name": "BUZZER",
+    {**_pin("BUZZER", "DOP"),
      "definition": "Audible alert: 1 kOhm resistor to NPN transistor base, "
                    "active buzzer between 5 V and collector, protection diode"},
-    {"pin": "GPIO27 (pin 13)", "signal_type": "DOP", "signal_name": "LED",
+    {**_pin("LED", "DOP"),
      "definition": "Visual alert: LED with a 330 Ohm resistor to GND"},
-    {"pin": "GPIO23 (pin 16)", "signal_type": "DOP", "signal_name": "US_TRIG",
+    {**_pin("US_TRIG", "DOP"),
      "definition": "Ultrasonic sensor TRIG: 10 us trigger pulse"},
-    {"pin": "GPIO24 (pin 18)", "signal_type": "DIP", "signal_name": "US_ECHO",
+    {**_pin("US_ECHO", "DIP"),
      "definition": "Ultrasonic sensor ECHO (5 V signal): 1 kOhm in series, then 2 kOhm to GND "
                    "(voltage divider), so the Pi pin sees about 3.3 V; high time = distance"},
-    {"pin": "GPIO22 (pin 15)", "signal_type": "DIP", "signal_name": "VIB1",
+    {**_pin("VIB1", "DIP"),
      "definition": "Vibration sensor 1 (digital output, e.g. SW-420): impact pulses, counted as edges"},
-    {"pin": "GPIO25 (pin 22)", "signal_type": "DIP", "signal_name": "VIB2",
+    {**_pin("VIB2", "DIP"),
      "definition": "Optional vibration sensor 2 (digital output): impact pulses, counted as edges"},
     {"pin": "5V (pin 2)", "signal_type": "PWR", "signal_name": "5V",
      "definition": "Supply of the ultrasonic sensor VCC and of the buzzer"},
@@ -240,5 +268,13 @@ def serial_error(channel, cfg=None):
     return None
 
 
+def simulate_gpio():
+    return forces_simulation() or os.getenv("MCD_GPIO_ENABLED") == "sim"
+
+
 def gpio_disabled():
-    return not forces_simulation() and os.getenv("MCD_GPIO_ENABLED", os.getenv("MCD_HW_TESTS", "0")) != "1"
+    return not simulate_gpio() and os.getenv("MCD_GPIO_ENABLED", os.getenv("MCD_HW_TESTS", "0")) != "1"
+
+
+def simulate_radios():
+    return os.getenv("MCD_RADIO_SIMULATE") == "1"
