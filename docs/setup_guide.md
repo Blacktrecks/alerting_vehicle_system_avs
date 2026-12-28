@@ -1,5 +1,7 @@
 # Setup Guide — Alerting Vehicle System (AVS)
 
+> **Historical deployment guidance.** For Phase 2.6 follow the [installation guide](INSTALLATION_GUIDE.md), [execution profiles](RUN_PROFILES.md) and [breadboard gates](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Earlier wiring, radio and startup examples do not authorize hardware activation. Physical RF remains blocked.
+
 How to install and run the app on **Linux**, a **Raspberry Pi 4 / Pi 5**, or **Windows**.
 
 Needs **Python 3.10+** (tested here with Python 3.14.4). Packages: Django >=5.2 <6, pyserial, meshtastic >=2.7.5, whitenoise (`requirements.txt`).

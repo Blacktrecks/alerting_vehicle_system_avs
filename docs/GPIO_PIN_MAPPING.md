@@ -1,6 +1,6 @@
 # GPIO pin mapping · proposed and UNVERIFIED
 
-The board is unavailable. This table describes the design in `mcd/config.py`. Check the actual module labels, polarity, pin order, supply limits and 40-pin header orientation with the teammate before connecting anything. All directions are relative to the Pi. Keep power disconnected during wiring.
+The assembled circuit has not been inspected in this phase. This table describes the design in `mcd/config.py`. Check the actual module labels, polarity, pin order, supply limits and 40-pin header orientation with the teammate before connecting anything. All directions are relative to the Pi. Keep power disconnected during wiring.
 
 | Signal | BCM | Header | Direction | Expected interface and reset state |
 | --- | ---: | ---: | --- | --- |
@@ -37,3 +37,20 @@ flowchart LR
 ```
 
 PCS validates unique BCM assignments, range and agreement with the configured inventory before opening a chip. The map reserves VIB2 even when omitted. IOC skips its diagnostic read when disabled. Hardware presence cannot be inferred from a low input or a valid configuration.
+
+## Configuration cross-check
+
+Phase 2.6 compared all six requested BCM values with [gpio_assignments and PIN_TABLE](../mcd/config.py). **No conflicts**. These are source constants. Changing an environment variable cannot remap a signal. Check the configuration without acquiring any pins.
+
+```bash
+MCD_SIMULATE=1 .venv/bin/python -c 'from mcd import config as c; c.validate_gpio(); print(c.gpio_assignments())'
+```
+
+| USB peripheral | BCM / header | Direction and power | Selection |
+| --- | --- | --- | --- |
+| Seeed XIAO S3 · A | None | Bidirectional USB data, rated USB supply | Registry or MESHTASTIC_PORT when sole modem |
+| Heltec Wireless Paper · B | None | Bidirectional USB data, rated USB supply | MESHTASTIC_PORT |
+| Compatible additional board or Heltec V3 candidate | None | Bidirectional USB via supported board interface | Registry for extra nodes, MESHTASTIC_PORT for replacement |
+| Optional XBee3 | None | Bidirectional USB through compatible regulated adapter | ZIGBEE_PORT |
+
+Use a powered hub within its current budget when required. Use only a board's rated USB input with a data cable. Verify 5 V USB input support separately from logic levels. Never route USB power to a bare radio's logic pins or join independent supply rails. See [component checks](HARDWARE_INTEGRATION.md#component-checks).

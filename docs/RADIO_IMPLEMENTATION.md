@@ -105,3 +105,7 @@ sequenceDiagram
 ```
 
 Loopback uses isolated links and the normal signer, replay checks and Zigbee framing. Scripted V2/V3 alerts use in-memory queues only. Legacy SIM_V2_PORT and SIM_V3_PORT overrides no longer permit RF. Script delivery indicates queue insertion only. The runtime rejects transmissions to physical links when local sensor data is simulated or disabled.
+
+## Deployment boundary
+
+Use [radio identification, replacement and operator checks](RADIO_CONFIGURATION_GUIDE.md) before the procedures above. The pair tool creates explicit physical links and requires two distinct paths. The application radio simulation override does not isolate this diagnostic. The [comparison code](../sdc/radio_pair.py) checks region, preset, enabled channel metadata, preset use and operator-supplied region. Frequency slot, physical module band, antenna suitability and secret equality require independent confirmation. Startup settings cannot replace these gates.

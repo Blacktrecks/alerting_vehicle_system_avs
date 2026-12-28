@@ -1,5 +1,7 @@
 # Architecture
 
+> **Historical deployment guidance.** For Phase 2.6 follow the [installation guide](INSTALLATION_GUIDE.md), [execution profiles](RUN_PROFILES.md) and [breadboard gates](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Earlier wiring, radio and startup examples do not authorize hardware activation. Physical RF remains blocked.
+
 ## Layers and dependency rules
 
 The code follows the AUTOSAR-style layering of lab L3. The RTE (lab L5) is the only way the application reaches the

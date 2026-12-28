@@ -1,5 +1,7 @@
 # Hardware
 
+> **Historical deployment guidance.** For Phase 2.6 follow the [installation guide](INSTALLATION_GUIDE.md), [execution profiles](RUN_PROFILES.md) and [breadboard gates](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Earlier wiring, radio and startup examples do not authorize hardware activation. Physical RF remains blocked.
+
 This is all the hardware the project uses. There is no GPS and no accelerometer.
 
 ## Bill of materials

@@ -1,5 +1,7 @@
 # Test plan
 
+> **Historical deployment guidance.** For Phase 2.6 follow the [installation guide](INSTALLATION_GUIDE.md), [execution profiles](RUN_PROFILES.md) and [breadboard gates](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Earlier wiring, radio and startup examples do not authorize hardware activation. Physical RF remains blocked.
+
 ## 1. Automated tests (no hardware)
 
 Run all three from the project folder with the virtual environment active.

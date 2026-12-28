@@ -1,4 +1,4 @@
-# Hardware integration · Phase 1.5
+# Hardware integration · Raspberry Pi 5
 
 Start with the [proposed pin map](GPIO_PIN_MAPPING.md) and [acceptance gates](BREADBOARD_ACCEPTANCE_CHECKLIST.md). The design assumes a compatible ultrasonic module, one active buzzer, **one** warning LED and digital vibration inputs. The teammate's assembly remains unverified. Only warning outputs are in scope.
 
@@ -13,7 +13,7 @@ python -m mcd.test
 python -m rte.test
 python manage.py test -v 2
 python manage.py check
-python manage.py runserver --noreload
+python manage.py runserver 127.0.0.1:8000 --noreload
 ```
 
 Use the [Phase 1 Node runner](testing.md#phase-1-verification) when Node is unavailable. The [API contract](API_CONTRACT.md) covers authorization, lab controls and result polling. With default settings, run the five-step SIMULATED demo. It uses 120, 80 and 30 cm, six edges, then a valid 300 cm clear sample. Separately inject distance 0 for no echo, then 50 cm for recovery. A simulated loopback checks signed packets locally.
@@ -89,3 +89,34 @@ sequenceDiagram
 ```
 
 See [state rules](ALERT_STATE_MACHINES.md) for rate limits. The existing [radio gates](RADIO_IMPLEMENTATION.md) still apply. Physical Zigbee and LoRa Meshtastic application sends are blocked. No USB handshakes or RF trials were repeated.
+
+## Component checks
+
+**PHYSICAL HARDWARE NOT VERIFIED.** Obtain model numbers and datasheets for the actual ultrasonic sensor, active buzzer, transistor and vibration boards before physical activation. Confirm the LED rating and polarity. Photograph the unpowered assembly and compare each net with the [header table and connection diagram](GPIO_PIN_MAPPING.md). Module labels and electrical measurements take precedence over assumed pin order. Stop on any mismatch.
+
+After electrical sign-off, compare `gpiodetect` with `python -c 'from mcd import pcs; print(pcs._resolve_gpiochip())'`. On Pi 5 require the pinctrl-rp1 number. Resolve a mismatch via MCD_GPIOCHIP before starting. Check `MCD_VIB2` against the fitted assembly. Use [profile C](RUN_PROFILES.md) for supervised Hardware Lab checks. Maintain a means to isolate power. Live acquisition can start warnings immediately.
+
+| Component and purpose | Individual procedure and expected observation | Stop and inspect if unexpected |
+| --- | --- | --- |
+| LED · visual warning | With a clear target beyond 150 cm, select LED pulse for 300 ms. Observe one lamp illuminate and extinguish. Check the buzzer stays off | BCM27 → 330 Ω → LED anode, cathode → common ground. Verify orientation and series resistance |
+| Active buzzer · audible warning | Request Buzzer pulse for 300 ms while clear. Confirm one tone and silence on expiry. Compare both outputs with commands and cancel with outputs off | BCM17 → 1 kΩ → base, emitter → ground, collector → load return. Verify supply, diode, off bias and driver current against ratings. Passive transducers require a different design |
+| VIB1 · impact | Tap only the first module. Observe digital changes and increasing vibration_edges_total. Three rising edges in 300 ms should trigger IMPACT for 2 s followed by rearming at 3 s from declaration | Verify 3.3 V DO to BCM22, ground, idle polarity, threshold adjustment and mounting. Avoid analog output |
+| VIB2 · optional coverage | With MCD_VIB2=1 tap only the second module after lockout. Inspect its pin separately and confirm combined count increases. Repeat with VIB1 still | Check DO to BCM25 and supply. Disable when absent. Shared counts alone cannot identify the source |
+| Ultrasonic · proximity | Check TRIG at BCM23 and the protected return at BCM24. Use Read distance at 50 and 100 cm. Expect VALID readings near the reference, then an unavailable reading for a missing echo | Verify supply, trigger threshold, target alignment, echo timing and level conversion. A stuck high return can yield FAULT |
+
+Use the [checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md) for the full series. An alert can interrupt a burst job. With a fixed target, use consecutive acquired rows from `/api/sensors/history/` when needed. Preserve invalid rows and count them separately. Never suppress warning logic for a measurement. A displayed command is not actuator feedback.
+
+### Communication connections
+
+```mermaid
+flowchart LR
+  Pi[Pi USB] --- Hub[Powered USB hub]
+  Hub --- B[Wireless Paper B · modem]
+  Hub --- A[XIAO S3 A · registry]
+  Hub -. optional .- C[Compatible Meshtastic USB board]
+  Hub -. optional .- D[Regulated XBee adapter] --- X[XBee3]
+```
+
+Use the [USB table](GPIO_PIN_MAPPING.md#configuration-cross-check) and [radio procedure](RADIO_CONFIGURATION_GUIDE.md). Check B by itself in D, then A by itself in D with its own path. Require the correct reported model and a distinct ID for each. Check both in E. Repeat the single-board check before adding any replacement. Resolve power, ownership and protocol errors before further work. Keep physical RF blocked.
+
+For the optional XBee3, confirm the adapter provides the required module voltage and logic conversion. After separate approval, with AVS stopped, use the actual identified adapter in a serial terminal at 9600 baud, 8N1, transparent mode. Respect the configured command guard silence before and after `+++` without a newline. Require OK, then `ATVR` with carriage return for a firmware response and `ATCN` with carriage return to exit. If command mode fails, stop before sending further characters. Check mode, guard time, baud and ownership. Record serial verification only if observed. One module cannot demonstrate Zigbee peer reception.
