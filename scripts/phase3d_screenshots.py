@@ -1,4 +1,4 @@
-"""Firefox Marionette viewport captures against an isolated SIMULATED Django worker."""
+"""Firefox on an isolated SIMULATED worker. Use --live for Phase 3E checks without writing images."""
 import base64
 import json
 import os
@@ -144,6 +144,103 @@ def exercise(sock, origin):
         time.sleep(.32)
         check(pi, "driver-" + name if name else None)
 
+    def select(control, value):
+        sent = len(posts)
+        js(f"""const field = document.getElementById('{control}');
+               field.value = {json.dumps(value)};
+               field.dispatchEvent(new Event('change'));""")
+
+        if control == "speed":
+            end = time.monotonic() + 3
+            while len(posts) == sent and time.monotonic() < end:
+                time.sleep(.05)
+            assert posts[sent:] == [("/api/live/", 200)]
+            time.sleep(.1)
+
+    def studio_scenarios():
+        # Phase 3E added a guided option and moved progression off the page.
+        visit("/simulation/")
+        select("speed", "4")
+        wait("document.getElementById('speed').value==='4' && !document.getElementById('scene').disabled")
+        for scene, count, expected in (
+            ("Normal driving", 1, "CLEAR"), ("Approach obstacle", 4, "DANGER"),
+            ("Critical proximity", 1, "DANGER"), ("Collision", 1, "IMPACT"),
+            ("Remote hazard", 1, "Remote L3"), ("Hazard cleared", 2, "Remote L0"),
+            ("Radio loss", 1, "V2 · Offline"), ("Radio recovery", 2, "V2 · Available"),
+            ("Sensor unavailable", 1, "NO TARGET"), ("Multiple alerts", 2, "Remote L3"),
+        ):
+            select("scene", scene)
+            click("#play")
+            wait(f"document.getElementById('stage').textContent.startsWith('COMPLETE · {count}/{count}')"
+                 f" && document.getElementById('expected').textContent.endsWith('{scene}')", 12)
+            target = "road" if scene.startswith("Radio") else "actual"
+            wait(f"document.getElementById('{target}').textContent.includes('{expected}')")
+            print(scene, expected, flush=True)
+
+    def live_experience():
+        visit("/live/")
+        check(pi)
+        wait("document.getElementById('gap').textContent==='300 cm'")
+        assert js("return matchMedia('(prefers-reduced-motion: reduce)').matches")
+        initial = js("return document.getElementById('barrier').style.transform")
+        select("distance-input", "60")
+        wait("document.getElementById('local').textContent==='WARNING'")
+        assert api.state()["distance_cm"] == 60
+        assert js("return document.getElementById('barrier').style.transform") != initial
+        assert js("return getComputedStyle(document.getElementById('car-A')).transitionDuration") == "0s"
+        click("#play")
+        wait("document.getElementById('stage').textContent.startsWith('PLAYING')")
+        click("#pause")
+        wait("document.getElementById('stage').textContent.startsWith('PAUSED')")
+        paused = js("return document.getElementById('stage').textContent")
+        visit("/live/")
+        assert js("return document.getElementById('stage').textContent") == paused
+        visit("/simulation/")
+        click("#step")
+        wait("document.getElementById('progress').value===2")
+        visit("/live/")
+        wait("document.getElementById('gap').textContent==='225 cm'")
+        click("#resume")
+        wait("document.getElementById('stage').textContent.startsWith('PLAYING')")
+        click("#stop")
+        wait("document.getElementById('stage').textContent.startsWith('STOPPED')")
+        click("#restart")
+        wait("document.getElementById('stage').textContent.startsWith('IDLE')")
+        select("speed", "2")
+        wait("document.getElementById('speed').value==='2'")
+        click("#play")
+        for index, word in enumerate(("CLEAR", "CLEAR", "CAUTION", "WARNING", "DANGER", "IMPACT",
+                                      None, None, None, None, None, "CLEAR"), 1):
+            wait(f"document.getElementById('progress').value==={index}", 8)
+            if word:
+                wait(f"document.getElementById('local').textContent==='{word}'")
+            if index == 8:
+                wait("document.getElementById('packet').textContent.includes('PENDING RECEPTION')")
+            if index == 9:
+                click("#selector button[data-pick=B]")
+                wait("document.getElementById('packet').textContent.includes('SIGNATURE VERIFIED')"
+                     " && document.getElementById('severity').textContent.includes('IMPACT')")
+            if index == 10:
+                click("#pause")
+                wait("document.getElementById('stage').textContent.startsWith('PAUSED')")
+                wait("document.getElementById('severity').textContent==='HAZARD EXPIRED'", 15)
+                click("#resume")
+            if index == 11:
+                wait("document.getElementById('severity').textContent==='HAZARD CLEARED'")
+            print("Guided", index, js("return document.getElementById('expected').textContent"), flush=True)
+        wait("document.getElementById('stage').textContent.startsWith('COMPLETE')")
+        assert api.state()["distance_cm"] == 300
+        assert js("return document.getElementById('packet').getBoundingClientRect().bottom<=innerHeight")
+        check(size(1280, 800))
+        check(size(390, 844))
+        size(1920, 1080)
+        click("#present")
+        wait("document.body.classList.contains('presenting')")
+        check((1920, 1080))
+        click("#present")
+        wait("!document.body.classList.contains('presenting')")
+        studio_scenarios()
+
     def inspect_page(page):
         view = size(1280,800)
         visit("/"+page+"/")
@@ -187,6 +284,7 @@ def exercise(sock, origin):
                 assert js("return document.querySelectorAll('.marker').length") == 4
             click("#scheme")
         if page == "simulation":
+            select("scene", "Normal driving")
             click("#play")
             wait("document.getElementById('progress').value===1")
         if page == "radio":
@@ -205,6 +303,11 @@ def exercise(sock, origin):
 
     print(call("NewSession", capabilities={"alwaysMatch": {}})["capabilities"]["browserVersion"])
     pi = size(800, 480)
+    if "--live" in sys.argv:
+        live_experience()
+        assert posts and all(200 <= status < 300 for _, status in posts)
+        call("DeleteSession")
+        return
     if "--network" in sys.argv:
         for page in ("radio","network"):
             inspect_page(page)
@@ -238,29 +341,21 @@ def exercise(sock, origin):
     for page in ("radio","overview","network","simulation","hardware","events","logs","tests","system"):
         inspect_page(page)
     size(1280,800)
-    visit("/simulation/")
-    for index, count in enumerate([1,4,1,1,1,2,1,2,1,2]):
-        js(f"const s=document.getElementById('scene'); s.selectedIndex={index}; s.dispatchEvent(new Event('change'))")
-        click("#play")
-        wait(f"document.getElementById('progress').value==={count}",12)
-        time.sleep(.8)
-        expected = ["CLEAR", "DANGER", "DANGER", "IMPACT", "Remote L3", "Remote L0",
-                    "Offline", "Available", "NO TARGET", "Remote L3"][index]
-        target = "road" if index in (6, 7) else "actual"
-        if target == "road":
-            expected = "V2 · " + expected
-        wait(f"document.getElementById('{target}').textContent.includes('{expected}')")
-        print(index, js(f"return document.getElementById('{target}').textContent"), flush=True)
+    studio_scenarios()
     assert all(200 <= status < 300 for _,status in posts)
     call("DeleteSession")
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True, parents=True)
+    if "--live" not in sys.argv:
+        OUT.mkdir(exist_ok=True, parents=True)
     host = "127.0.0.1"
     with tempfile.TemporaryDirectory() as profile, make_server(host, 0, serve, handler_class=Quiet) as server:
         with socket.socket() as reserve:
             reserve.bind((host, 0))
             port = reserve.getsockname()[1]
         Path(profile, "user.js").write_text(f'user_pref("marionette.port", {port});\n')
+        if "--live" in sys.argv:
+            with Path(profile, "user.js").open("a") as preferences:
+                preferences.write('user_pref("ui.prefersReducedMotion", 1);\n')
         node.NODE_vStart()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         firefox = subprocess.Popen(["firefox", "--headless", "--no-remote", "--profile", profile,
