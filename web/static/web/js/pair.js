@@ -7,6 +7,11 @@
     provenance:"Transport", ack:"Routing ACK", outcome:"Result", signature:"HMAC", latency_ms:"ms", details:"Message & metrics"};
   const address = field("address"), hybrid = byId("use-sample");
   let session, sample, rendered, approval, awaiting, sending = false;
+  const observations=[...document.querySelectorAll(".observations input")];
+  function review(){
+    byId("open-rf").disabled=!!session || !observations.every(input=>input.validity.valid);
+  }
+  observations.forEach(input=>input.oninput=review);
   function guard() {
     const authorized = session ? session.ready : !hybrid.checked && approval?.source === source.value &&
       approval.kind === kind.value && approval.broadcast === (address.value === "Broadcast");
@@ -27,6 +32,7 @@
       return;
     }
     session = data.session;
+    review();
     put("session-state", session ? session.remaining+" remaining · "+session.seconds+" s · "+(session.ready?"Ready":"Waiting") : "Session closed");
     put("audit", data.audit.map(a=>clockTime(a.time)+" "+a.action).join(" · "));
     approval = data.approval;
@@ -120,6 +126,10 @@
       const values=id=>({A:Number(byId(id+"-A").value),B:Number(byId(id+"-B").value)});
       if(action==="open" && !confirm("I verified antennas, board bands, permission, ERP, channel, frequency, power and airtime for both radios. Open one supervised session?")) return;
       const r=await api("/api/radio-lab/","POST",{action,confirmed:true,observed_hz:values("hz"),tx_dbm:values("db")});
+      if(r.ok){
+        observations.forEach(input=>input.value="");
+        review();
+      }
       toast(r.ok?"Session updated":r.data.error || "Check session state",!r.ok);
       refresh();
     }

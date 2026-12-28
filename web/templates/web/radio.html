@@ -8,9 +8,11 @@
     <div class="toolbar"><strong id="session-state">Closed</strong><button id="cancel-rf">Cancel session</button></div></div>
     <details><summary>Authorize up to four deliberate trials · 60 seconds</summary>
       <p>Verify both board bands, antennas, permission, ERP, airtime budget and private channel before opening. Enter observed frequency and TX power for each board.</p>
-      <div class="toolbar">{% for label in "AB" %}<label>{{ label }} Hz <input id="hz-{{ label }}" inputmode="numeric" size="10"></label>
-        <label>{{ label }} dBm <input id="db-{{ label }}" type="number"></label>{% endfor %}
-        <button id="open-rf">Review conditions</button></div>
+      <div class="toolbar">{% for label in "AB" %}<div class="observations">
+        <b>{{ label }} · {% if label == "A" %}XIAO{% else %}Wireless Paper{% endif %}</b>
+        <label>Observed Hz <input id="hz-{{ label }}" inputmode="numeric" pattern="[0-9]+" size="10" required autocomplete="off"></label>
+        <label>TX dBm <input id="db-{{ label }}" type="number" required autocomplete="off"></label></div>{% endfor %}
+        <button id="open-rf" disabled>Review conditions</button></div>
       <div id="audit"></div>
     </details>
   </section>
