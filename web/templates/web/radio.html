@@ -2,15 +2,29 @@
 {% load static %}
 {% block title %}Radio — AVS{% endblock %}
 {% block content %}
-  <h1>Radio</h1>
-  <div class="subtabs" role="tablist">
-    <span>Messages</span>
-    <a class="btn" href="{% url 'web:devices' %}">Devices</a>
-  </div>
-
+  <div class="grid" id="nodes">Checking device sessions…</div>
   <section class="grid">
+    <article class="card">
+      <h2>SIMULATED communication</h2>
+      <p>Local sends and signed replies stay in software.</p>
+      <div class="toolbar">
+        <input id="test-text" value="AVS link test" aria-label="Message">
+        <button class="btn-primary" id="mesh-test" disabled>Send text</button>
+        <button id="loop" disabled>Signed loopback</button>
+      </div>
+      <p id="send-result" role="status"></p><p id="reply"></p>
+    </article>
+    <article class="card">
+      <h2>Physical RF <span class="skip">BLOCKED</span></h2>
+      <p>Unknown bands and different primary channels. Latency, RSSI and SNR unavailable.</p>
+      <details><summary>Host broker · CLI only</summary>
+        <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. Records move between host sessions only. Neither board receives the transfer.</p>
+        <code>MCD_SIMULATE=auto MCD_GPIO_ENABLED=0 python -m sdc.radio_pair "$A" "$B"</code>
+      </details>
+      <a class="btn" href="/devices/">Discover &amp; manage devices →</a>
+    </article>
     <article class="card card-wide" id="messages-card">
-      <h2>Packet monitor</h2>
+      <h2>Packet monitor</h2><p>Select a record to inspect payload and identifiers. IDs identify local records. TX does not confirm delivery.</p>
       <div class="toolbar">
         <label>Radio <select id="filter-radio">
           <option value="">all</option><option value="modem">LoRa Meshtastic</option><option value="zigbee">Zigbee</option>
@@ -22,30 +36,21 @@
           <option value="">all</option><option value="ok">ok</option>
           <option value="bad_crc">bad_crc</option><option value="no_key">no_key</option>
         </select></label>
-        <label>Within <input id="filter-within" type="number" value="300" min="10" max="3600" aria-label="Seconds window"></label>
+        <label>Seconds <input id="filter-within" type="number" value="300" min="10" max="3600" aria-label="Seconds window"></label>
         <input id="filter-text" placeholder="Text contains" aria-label="Text filter">
         <button type="button" class="btn" id="pause">Pause</button>
         <button type="button" class="btn" id="resume" disabled>Resume</button>
         <a class="btn" href="/api/export/packets.csv/">Download packets.csv</a>
       </div>
-      <table>
+      <div class="scroll"><table>
         <thead><tr><th>Time</th><th>Radio</th><th>From</th><th>Level</th><th>Distance</th><th>Text</th></tr></thead>
         <tbody id="packets"></tbody>
-      </table>
-    </article>
-
-    <article class="card card-wide" id="send-card">
-      <h2>Send a test message</h2>
-      <div class="toolbar">
-        <input id="test-text" value="TEST-MESH Pi proximity-warning" aria-label="Test text">
-        <button type="button" class="btn btn-primary" id="mesh-test">Test local SIMULATED text</button>
-      </div>
-      <p class="small" id="send-result"></p>
+      </table></div>
     </article>
 
     <div class="sheet" id="packet-detail" hidden>
       <h2>Packet</h2>
-      <p class="small" id="packet-detail-body"></p>
+      <pre id="packet-detail-body"></pre>
       <p class="toolbar"><button type="button" class="btn" id="packet-close">Close</button></p>
     </div>
   </section>

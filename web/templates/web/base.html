@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}AVS — Proximity and Impact Warning{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2300e676' d='M12 2L2 22h20L12 2zm0 6l6.5 13h-13L12 8z'/%3E%3C/svg%3E" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'web/css/app.css' %}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2338bdf8' d='M12 2L2 22h20L12 2zm0 6l6.5 13h-13L12 8z'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'web/css/workbench.css' %}">
 </head>
 <body data-page="{{ page }}">
   <svg hidden aria-hidden="true">
@@ -34,36 +34,45 @@
       d="M12 3a6 6 0 0 1 0 12 6 6 0 0 1 0-12zM12 15v6M9 18h6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6"
       d="M12 3v12M8 11l4 4 4-4M4 20h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12l5 5L20 6"/></symbol>
+    <symbol id="i-brand" viewBox="0 0 40 30"><path fill="currentColor" d="M0 29L17 1h7L7 29zm12 0L26 6l14 23h-8l-6-10-6 10z"/></symbol>
   </svg>
 
   <div class="shell">
+    {% if page != "dashboard" %}
     <nav class="rail" aria-label="Main navigation">
+      <strong class="brand"><svg><use href="#i-brand"/></svg>AVS</strong>
       {% for item in nav %}
         <a class="rail-item{% if item.key == active %} active{% endif %}" href="{{ item.url }}" data-nav="{{ item.key }}"{% if item.key == active %} aria-current="page"{% endif %}>
           <svg><use href="#i-{{ item.icon }}"/></svg><span class="label">{{ item.label }}</span></a>
       {% endfor %}
     </nav>
+    {% endif %}
 
     <div class="main">
       <header class="topbar">
-        <div class="brand-block">
-          <span class="brand">AVS</span>
-          <span class="subtitle">Proximity and Impact Warning</span>
-        </div>
-        <div class="mode-pill" role="group" aria-label="Mode">
-          <button type="button" id="mode-sim" data-mode="simulation">SIM</button>
-          <button type="button" id="mode-hw" data-mode="hardware">HW</button>
-        </div>
-        <div class="chips">
-          <span class="chip" id="chip-mesh"><span class="dot"></span>LoRa --</span>
-          <span class="chip" id="chip-zigbee"><span class="dot"></span>Zigbee --</span>
-          <span class="heartbeat" id="heartbeat" title="Last successful poll"></span>
+        {% if page == "dashboard" %}
+        <a class="brand" data-nav="dashboard" href="/" aria-label="Proximity and Impact Warning"><svg><use href="#i-brand"/></svg>AVS</a>
+        {% else %}
+        <strong>Engineering Mode</strong><span class="subtitle">Proximity and Impact Warning</span>
+        {% endif %}
+        <span id="heartbeat" role="status">Connecting…</span>
+        <div class="chips mode-pill" aria-label="Local links and HARDWARE or SIMULATION profile">
+          <span class="chip" id="chip-mesh">LoRa —</span>
+          <span class="chip" id="chip-zigbee">Zigbee —</span>
           <span class="badge badge-sim" id="badge-sim" hidden>SIM</span>
         </div>
-        <button type="button" class="btn btn-stop" id="stop-all">Outputs off</button>
+        {% if page == "dashboard" %}
+        <a class="btn" href="/overview/"><svg><use href="#i-chip"/></svg>Engineering</a>
+        {% else %}
+        <button type="button" class="btn btn-stop" id="stop-all" disabled>Outputs off</button>
+        {% endif %}
       </header>
 
       <main class="content">
+        {% if page != "dashboard" %}
+        {% for item in nav %}{% if item.key == active %}<h1>{{ item.label }}</h1>{% endif %}{% endfor %}
+        {% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>

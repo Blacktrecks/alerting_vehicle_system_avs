@@ -10,11 +10,14 @@ from . import api
 from . import exports as exporter
 
 NAV_ITEMS = [
-    {"key": "dashboard", "label": "Dashboard", "url": "/", "icon": "dashboard"},
-    {"key": "radio", "label": "Radio", "url": "/radio/", "icon": "radio"},
-    {"key": "hardware", "label": "Hardware", "url": "/hardware/", "icon": "hardware"},
-    {"key": "logs", "label": "Logs", "url": "/logs/", "icon": "logs"},
-    {"key": "system", "label": "System", "url": "/system/", "icon": "system"},
+    {"key": "dashboard", "label": "Driver Mode", "url": "/", "icon": "dashboard"},
+    {"key": "overview", "label": "Overview", "url": "/overview/", "icon": "dashboard"},
+    {"key": "radio", "label": "Radio Lab", "url": "/radio/", "icon": "radio"},
+    {"key": "hardware", "label": "Hardware Lab", "url": "/hardware/", "icon": "hardware"},
+    {"key": "simulation", "label": "Simulation", "url": "/simulation/", "icon": "flask"},
+    {"key": "logs", "label": "Diagnostics", "url": "/logs/", "icon": "logs"},
+    {"key": "tests", "label": "Validation", "url": "/tests/", "icon": "check"},
+    {"key": "system", "label": "Settings", "url": "/system/", "icon": "system"},
 ]
 
 
@@ -48,18 +51,23 @@ def page_dashboard(request):
 
 
 @require_GET
+def page_overview(request):
+    return render(request, "web/overview.html", _page_context(request, "overview"))
+
+
+@require_GET
 def page_devices(request):
     return render(request, "web/devices.html", _page_context(request, "radio"))
 
 
 @require_GET
 def page_simulation(request):
-    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab="sim-inputs"))
+    return render(request, "web/simulation.html", _page_context(request, "simulation"))
 
 
 @require_GET
 def page_tests(request):
-    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab="test-report"))
+    return render(request, "web/tests.html", _page_context(request, "tests"))
 
 
 @require_GET
@@ -69,7 +77,10 @@ def page_radio(request):
 
 @require_GET
 def page_hardware(request):
-    return render(request, "web/hardware.html", _page_context(request, "hardware", subtab=request.GET.get("sub", "bench")))
+    legacy = {"sim-inputs": page_simulation, "test-report": page_tests}
+    if request.GET.get("sub") in legacy:
+        return legacy[request.GET["sub"]](request)
+    return render(request, "web/hardware.html", _page_context(request, "hardware"))
 
 
 @require_GET

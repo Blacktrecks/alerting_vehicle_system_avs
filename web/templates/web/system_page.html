@@ -2,14 +2,15 @@
 {% load static %}
 {% block title %}System — AVS{% endblock %}
 {% block content %}
-  <h1>System</h1>
+
   <section class="grid">
-    <article class="card card-wide" id="mode-card">
-      <h2>Mode</h2>
+    <article class="card" id="mode-card">
+      <h2>Operating profile</h2>
       <p class="small" id="mode-line">--</p>
-      <div class="toolbar">
-        <button type="button" class="btn btn-primary" id="to-sim">Switch to SIM</button>
-        <button type="button" class="btn btn-primary" id="to-hw">Switch to HW</button>
+      <div class="toolbar mode-pill">
+        <button type="button" id="to-sim" data-mode="sim">SIMULATED</button>
+        <button type="button" id="to-hw" data-mode="hw">Hardware</button>
+        <button id="to-auto" data-mode="auto">Auto</button>
       </div>
       <table>
         <thead><tr><th>Subsystem</th><th>State</th><th>Reason</th></tr></thead>
@@ -17,6 +18,7 @@
       </table>
     </article>
 
+    <article class="card"><h2>GPIO assignments</h2>{% include "web/pins.html" %}<a href="/devices/">Radio assignments →</a></article>
     <article class="card card-wide" id="system-card">
       <h2>System info</h2>
       <table>

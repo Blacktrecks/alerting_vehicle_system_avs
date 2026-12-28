@@ -1,67 +1,50 @@
 {% extends "web/base.html" %}
-{% block title %}Dashboard — AVS{% endblock %}
+{% block title %}AVS · {{ page|capfirst }}{% endblock %}
 {% block content %}
-  <h1>Dashboard</h1>
-  <section class="banner card" id="banner" data-state="NO DATA">
-    <svg aria-hidden="true"><use href="#i-alert"/></svg>
-    <span class="word" id="banner-word">NO DATA</span>
-    <span class="num" id="banner-distance">--</span>
-    <span class="small" id="banner-trend"></span>
-  </section>
-
-  <div class="grid">
-    <section class="card card-wide" id="distance-card">
-      <h2>Distance</h2>
-      <p class="distance" id="distance">--<small> cm</small></p>
-      <div class="proximity" id="proximity" aria-label="Proximity scale, 0 to 200 cm">
-        <span class="tick" style="left:15%"><span>30</span></span>
-        <span class="tick" style="left:40%"><span>80</span></span>
-        <span class="tick" style="left:75%"><span>150</span></span>
-        <span class="marker" id="proximity-marker" style="left:0"></span>
-      </div>
-      <svg class="sparkline" id="sparkline" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Last 30 seconds">
-        <polyline id="spark" fill="none" stroke="var(--purple)" stroke-width="1.5" points=""/>
-      </svg>
-      <div class="levels" id="levels">
-        <span data-level="0">CLEAR</span><span data-level="1">CAUTION</span>
-        <span data-level="2">WARNING</span><span data-level="3">DANGER</span>
-      </div>
-    </section>
-
-    <section class="card" id="outputs-card">
-      <h2>Outputs</h2>
-      <div class="indicators">
-        <span class="ind" id="ind-buzzer"><i></i>Buzzer</span>
-        <span class="ind" id="ind-led"><i></i>LED</span>
-        <span class="ind" id="ind-impact"><i></i>Impact latch</span>
-      </div>
-      <p class="small" id="counters"></p>
-    </section>
-
-    <section class="card" id="remote-card">
-      <h2>Remote alerts (last 3)</h2>
-      <div id="remote-alerts"><p class="small">None received.</p></div>
-    </section>
-
-    <section class="card" id="log-card">
-      <h2>Recent log lines</h2>
-      <ul class="log" id="last-log"></ul>
-      <p class="toolbar"><a class="btn" href="{% url 'web:logs' %}">Open the Logs tab</a></p>
-    </section>
-  </div>
-
-  <div class="drawer" id="demo-drawer">
-    <h2>Demo</h2>
-    <div class="toolbar">
-      <button type="button" class="btn btn-primary" id="demo-start">Run demo</button>
-      <button type="button" class="btn btn-stop" id="demo-stop">Stop</button>
-      <span class="small" id="demo-state">idle</span>
+{% if page == "dashboard" %}
+<section id="banner" data-state="NO DATA" aria-label="Driver Mode">
+  <div class="instrument">
+    <div>
+      <h1>Ultrasonic range</h1>
+      <div class="distance"><b id="distance">—</b> cm</div>
+      <strong id="banner-word" role="status">NO DATA</strong>
+      <p id="sensor">Waiting for sample</p>
     </div>
-    <ol class="log" id="demo-steps"></ol>
-    <p class="small" id="demo-summary"></p>
-    <p class="toolbar">
-      <a class="btn" href="/api/export/logs.txt/">Download logs.txt</a>
-    </p>
+    <svg viewBox="0 0 320 320" class="vehicle" role="img" aria-label="Single sensor proximity level">
+      <g class="bands" fill="none" stroke-linecap="round" stroke-width="10">
+        <path d="M32 58Q160 -20 288 58"/>
+        <path d="M51 83Q160 20 269 83"/>
+        <path d="M70 108Q160 58 250 108"/>
+        <path d="M89 133Q160 97 231 133"/>
+      </g>
+      <g stroke="#94a3b8" stroke-width="2" fill="#263548">
+        <path d="M112 184Q112 150 134 147Q160 142 186 147Q208 150 208 184L210 276Q210 304 192 306Q160 312 128 306Q110 304 110 276Z"/>
+        <path fill="#0b1018" d="M119 196Q160 179 201 196L193 224Q160 217 127 224ZM117 209L123 232V261L117 273ZM203 209L197 232V261L203 273ZM127 270Q160 275 193 270L199 287Q160 295 121 287Z"/>
+        <path d="M112 208L101 214V220L112 217M208 208L219 214V220L208 217"/>
+        <path stroke="#f1f5f9" stroke-width="5" d="M119 162L139 155M201 162L181 155"/>
+        <path stroke="#ef4444" stroke-width="4" d="M117 296L136 300M203 296L184 300"/>
+      </g>
+    </svg>
   </div>
+  <div class="telemetry">
+    <span><svg><use href="#i-alert"/></svg>Impact <b id="impact">—</b></span>
+    <span><svg><use href="#i-radio"/></svg>Remote <b id="remote">—</b></span>
+    <span><svg><use href="#i-led"/></svg>LED cmd <b id="led">—</b></span>
+    <span><svg><use href="#i-buzzer"/></svg>Buzzer cmd <b id="buzzer">—</b></span>
+  </div>
+</section>
+{% else %}
+<fieldset id="scenarios" disabled>
+  {% block inputs %}{% endblock %}
+  <article class="card">
+    <h2>Five-step demonstration <span class="badge" id="demo-state">Loading</span></h2>
+    <p>120 cm → 80 cm → 30 cm → 6 vibration edges → 300 cm recovery</p>
+    <p id="demo-gate"></p>
+    <div class="toolbar"><button class="btn-primary" id="demo-start" disabled>Start demo</button>
+      <button id="demo-stop" disabled>Stop demo</button><a href="/">View Driver Mode →</a></div>
+    <ol id="demo-steps"></ol><p id="demo-summary"></p>
+  </article>
+</fieldset>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/web/js/dashboard.js"></script>{% endblock %}

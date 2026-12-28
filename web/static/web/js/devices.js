@@ -23,7 +23,7 @@ function deviceRow(d) {
   const row = el("div", undefined, "row");
   row.append(el("b", d.label || d.id), el("span", d.state || "", "badge"),
     el("span", (d.role || "") + "  " + (d.address || d.port || ""), "small"));
-  if (d.link) row.append(el("span", d.link.error || JSON.stringify(d.link.device || {}), "small"));
+  if (d.link) row.append(el("span", d.link.error || d.link.device?.model || "", "small"));
   if (d.in_use_by_pi) {
     row.append(el("span", "used by the Pi's own radio", "badge badge-warn"));
     return row;
@@ -34,6 +34,9 @@ function deviceRow(d) {
       if (a[1] === "test" && d.transport !== "sim" && !(d.link && d.link.simulated)) return;
       const b = el("button", a[0], "btn");
       b.type = "button";
+      if (a[1] === "connect" && d.transport !== "sim" && (!lastGood?.running || lastGood.mesh.simulated || connectionLost)) {
+        b.disabled = true; b.textContent = "Requires a hardware modem";
+      }
       b.addEventListener("click", function () { action(d.id, a[1], a[2]); });
       row.append(b);
     });
@@ -42,10 +45,10 @@ function deviceRow(d) {
 
 async function load() {
   const r = await api("/api/devices/");
-  if (!r.ok) { return; }
+  if (!r.ok) { put("devices","Registry unavailable"); return; }
   const radios = document.getElementById("radios");
   radios.replaceChildren(
-    linkRow("LoRa Meshtastic modem", r.data.radios.meshtastic, r.data.radios.meshtastic.error || JSON.stringify(r.data.radios.meshtastic.device || {})),
+    linkRow("LoRa Meshtastic modem", r.data.radios.meshtastic, r.data.radios.meshtastic.error || r.data.radios.meshtastic.device?.model || ""),
     linkRow("Zigbee (XBee3)", r.data.radios.zigbee, r.data.radios.zigbee.error || ""));
   const vehicles = document.getElementById("vehicles");
   vehicles.replaceChildren();
@@ -75,5 +78,5 @@ document.getElementById("tcp-add").addEventListener("click", async function () {
   toast(r.ok ? "Device saved" : (r.data.message || "failed"), !r.ok);
   load();
 });
-load();
-setInterval(load, 3000);
+
+repeat(load, 3000);

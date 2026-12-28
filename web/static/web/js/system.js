@@ -29,7 +29,8 @@ async function loadSystem() {
     Object.keys(data.env || {}).forEach(function (key) { addRow(env, key, data.env[key]); });
   }
 
-  paintCounters(data);
+  renderPins(data.pins);
+  put("counters-line",JSON.stringify(lastGood?.counters || {}));
   paintMode(data);
 }
 
@@ -40,16 +41,11 @@ function addRow(body, name, value) {
   body.appendChild(tr);
 }
 
-async function paintCounters() {
-  const result = await api("/api/state/");
-  if (!result.ok) return;
-  const counters = result.data.counters || {};
-  document.getElementById("counters-line").textContent = JSON.stringify(counters);
-}
 
 function paintMode(data) {
   const mode = data.mode || {};
-  document.getElementById("mode-line").textContent = (mode.mode || "-") + " (" + (mode.source || "-") + ")";
+  setModePill(mode.mode);
+  put("mode-line","Profile source · " + (mode.source || "unknown"));
   const body = document.getElementById("subsystems");
   body.innerHTML = "";
   Object.keys(mode.subsystems || {}).forEach(function (name) {
@@ -62,20 +58,14 @@ function paintMode(data) {
   });
 }
 
-document.getElementById("to-sim").addEventListener("click", function () { switchMode("sim"); });
-document.getElementById("to-hw").addEventListener("click", function () { switchMode("hw"); });
-
 document.getElementById("token-save").addEventListener("click", async function () {
   const field = document.getElementById("token");
-  const options = { method: "POST", headers: { "X-CSRFToken": CSRF, "X-Dashboard-Token": field.value } };
+  const token = field.value;
   field.value = "";
   const notice = document.getElementById("token-notice");
-  try {
-    const response = await fetch("/api/access/token/", options);
-    const data = await response.json();
-    notice.textContent = response.ok ? (data.protected ? "Session authorized." : "Protection is off.") : "Token refused.";
-  } catch (e) { notice.textContent = "Cannot reach the Pi."; }
+  const response = await api("/api/access/token/","POST",undefined,{"X-Dashboard-Token":token});
+  notice.textContent = response.ok ? (response.data.protected ? "Session authorized." : "Protection is off.") : "Authorization failed.";
 });
 
-loadSystem();
-setInterval(loadSystem, 5000);
+
+repeat(loadSystem, 5000);

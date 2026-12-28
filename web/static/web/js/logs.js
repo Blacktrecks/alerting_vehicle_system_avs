@@ -1,13 +1,13 @@
 "use strict";
-/* Logs tab: live viewer over GET /api/logs/, filters, DEBUG toggle, copy and downloads. */
+/* Logs tab: live viewer over GET /api/logs/, filters, pause, copy and downloads. */
 
-const REFRESH_MS = 1000;
+const REFRESH_MS = 2500;
 let paused = false;
 let timer = null;
-let seenIds = {};
+
 
 function logParams() {
-  const params = new URLSearchParams({ limit: "200" });
+  const params = new URLSearchParams({ limit: "100" });
   const level = document.getElementById("filter-level").value;
   const logger = document.getElementById("filter-logger").value.trim();
   const text = document.getElementById("filter-text").value.trim();
@@ -18,18 +18,24 @@ function logParams() {
 }
 
 async function loadLog() {
-  if (paused) return;
-  const result = await api("/api/logs/?" + logParams().toString());
+  if (paused || document.hidden) return;
+  const query = logParams().toString();
+  const result = await api("/api/logs/?" + query);
+  if (paused || query !== logParams().toString()) return;
   if (!result.ok) { toast(result.data.error || "log query failed", true); return; }
   const rows = result.data.rows || [];
   const list = document.getElementById("log-lines");
-  rows.forEach(function (row) {
-    if (seenIds[row.id]) return;
-    seenIds[row.id] = true;
-    const li = el("li", row.time + "  " + row.level + "  " + row.logger + "  " + row.message, "new");
-    list.appendChild(li);
-  });
-  if (document.getElementById("autoscroll").checked) { list.scrollTop = list.scrollHeight; }
+  list.replaceChildren();
+  if (!rows.length) {
+    list.insertRow().insertCell().colSpan = 5;
+    list.rows[0].cells[0].textContent = "No matching events.";
+  }
+  for (const row of rows) {
+    const tr = list.insertRow();
+    const source = row.provenance || row.source || (row.message.includes("SIMULATED") ? "SIMULATED" : "Unspecified");
+    for (const field of [clockTime(row.time),row.level,row.logger,source,row.message]) tr.insertCell().textContent = field;
+    if (row.level === "ERROR") tr.className = "fail";
+  }
 }
 
 document.getElementById("pause").addEventListener("click", function () {
@@ -47,14 +53,14 @@ document.getElementById("resume").addEventListener("click", function () {
 });
 
 document.getElementById("copy-visible").addEventListener("click", function () {
-  const text = Array.from(document.querySelectorAll("#log-lines li")).map(function (li) { return li.textContent; }).join("\n");
-  if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { toast("Copied " + text.split("\n").length + " lines"); }); }
+  const text = Array.from(document.querySelectorAll("#log-lines tr")).map(function (li) { return li.innerText; }).join("\n");
+  if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { toast("Copied " + text.split("\n").length + " lines"); }).catch(() => toast("Clipboard unavailable", true)); }
   else { toast("Clipboard not available in this browser", true); }
 });
 
 ["filter-level", "filter-logger", "filter-text"].forEach(function (id) {
   document.getElementById(id).addEventListener("change", function () {
-    seenIds = {};
+
     document.getElementById("log-lines").innerHTML = "";
     loadLog();
   });

@@ -2,12 +2,12 @@
 /* Radio tab: live packets table (GET /api/packets/), filters, detail sheet, send test.
    Columns come from the keys the rows really have, so nothing is invented here. */
 
-const REFRESH_MS = 1000;
+const REFRESH_MS = 2000;
 let paused = false;
 let timer = null;
 
 function filterParams() {
-  const params = new URLSearchParams({ limit: "200" });
+  const params = new URLSearchParams({ limit: "60" });
   const pick = function (id, key) {
     const value = document.getElementById(id).value;
     if (value) params.set(key, value);
@@ -20,19 +20,11 @@ function filterParams() {
   return params;
 }
 
-function columns(rows) {
-  const keys = ["time", "radio", "direction", "result", "source", "dest", "raw_hex", "provenance"];
-  rows.forEach(function (row) {
-    Object.keys(row).forEach(function (key) {
-      if (keys.indexOf(key) < 0 && keys.length < 9) keys.push(key);
-    });
-  });
-  return keys;
-}
-
 async function loadPackets() {
-  if (paused) return;
-  const result = await api("/api/packets/?" + filterParams().toString());
+  if (paused || document.hidden) return;
+  const query = filterParams().toString();
+  const result = await api("/api/packets/?" + query);
+  if (paused || query !== filterParams().toString()) return;
   if (!result.ok) { toast(result.data.error || "packets query failed", true); return; }
   const rows = result.data.rows || [];
   const text = document.getElementById("filter-text").value.trim().toLowerCase();
@@ -44,18 +36,25 @@ async function loadPackets() {
 
 function paintTable(rows) {
   const body = document.getElementById("packets");
-  const keys = columns(rows);
+  const keys = ["time","id","radio","direction","result","source","dest","provenance"];
   const head = document.querySelector("#messages-card thead tr");
   head.innerHTML = "";
   keys.forEach(function (key) { head.appendChild(el("th", key)); });
   body.innerHTML = "";
+  if (!rows.length) {
+    const cell = el("td","No matching packet records.");
+    cell.colSpan = keys.length;
+    body.insertRow().append(cell);
+  }
   rows.slice(0, 200).forEach(function (row) {
     const tr = el("tr", "", "row-click");
     keys.forEach(function (key) {
-      const value = row[key];
+      const value = key === "time" ? clockTime(row.time) : row[key];
       tr.appendChild(el("td", value === undefined || value === null ? "" : String(value),
         typeof value === "number" ? "num" : ""));
     });
+    tr.tabIndex = 0;
+    tr.onkeydown = e => { if (e.key === "Enter") openDetail(row); };
     tr.addEventListener("click", function () { openDetail(row); });
     body.appendChild(tr);
   });
@@ -89,7 +88,7 @@ document.getElementById("mesh-test").addEventListener("click", async function ()
   const text = document.getElementById("test-text").value;
   const result = await api("/api/mesh/test/", "POST", { text: text, confirm: true });
   document.getElementById("send-result").textContent = result.ok
-    ? "sent: " + JSON.stringify(result.data)
+    ? "SIMULATED · " + result.data.sent_bytes + " bytes sent locally"
     : "refused: " + (result.data.error || result.status);
   loadPackets();
 });
@@ -105,3 +104,59 @@ function start() {
 
 loadPackets();
 start();
+
+onState(s => {
+  const ready = s.running && s.mesh.simulated && s.mesh.connected;
+  byId("mesh-test").disabled = !ready;
+  byId("loop").disabled = !ready;
+  const reason = "Requires a running SIMULATED mesh link.";
+  if (!ready) put("send-result",reason);
+  else if (byId("send-result").textContent === reason) put("send-result","");
+});
+byId("loop").onclick = async () => {
+  const r = await api("/api/tests/run/","POST",{name:"mesh_loopback"});
+  put("reply", r.ok ? r.data.results[0].detail : r.data.error || "Request failed");
+};
+function panel(title, model, records) {
+  const card = el("article",undefined,"card");
+  card.append(el("h2", title));
+  const link = records.find(l => !l.simulated && l.device?.model === model);
+  const d = link?.device || {};
+  if (!link) card.append(el("p","No live board metadata. Connect through Devices to inspect this model."));
+  const details = el("dl");
+  const fields = {
+    "Name / ID":[d.long,d.node].filter(Boolean).join(" "),
+    "USB path":link?.port, "Board":d.model, "Firmware":d.firmware,
+    "Region / preset":[d.region,d.preset].filter(Boolean).join(" / "),
+    "Serial owner":link ? (link.owned ? "AVS" : "Unowned by AVS") : null,
+    "Protocol":link?.connected ? "Local session ready" : "No verified session",
+    "Last contact":link?.last_contact, "Error":link?.error, "RF compatibility":"BLOCKED"
+  };
+  for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",value || "—"));
+  if (link) card.append(details);
+  else {
+    const more = el("details");
+    more.append(el("summary","Session fields · unavailable"),details);
+    card.append(more);
+  }
+  return card;
+}
+repeat(async () => {
+  const r = await api("/api/devices/");
+  const links = r.ok ? [r.data.radios.meshtastic, ...r.data.devices.filter(d => d.link).map(d => ({
+    ...d.link, port: d.by_id || d.link.port || d.address
+  }))] : [];
+  const expanded = [...byId("nodes").children].map(card => card.querySelector("details")?.open);
+  byId("nodes").replaceChildren(panel("Node A · Seeed XIAO S3","SEEED_XIAO_S3",links),
+    panel("Node B · Heltec Wireless Paper","HELTEC_WIRELESS_PAPER",links));
+  Array.from(byId("nodes").children).forEach((card,i) => {
+    const more = card.querySelector("details");
+    if (more && expanded[i]) more.open = true;
+  });
+  const tests = await api("/api/tests/");
+  const row = tests.data.results?.find(test => test.name === "mesh_loopback");
+  if (row) {
+    const description = row.detail.startsWith(outcome(row)) ? row.detail : outcome(row) + " · " + row.detail;
+    put("reply",description + (row.data?.message_id != null ? " · ID " + row.data.message_id : ""));
+  }
+},2500);
