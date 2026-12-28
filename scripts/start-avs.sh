@@ -12,9 +12,16 @@ unset AVS_XIAO_PORT MESHTASTIC_PORT MCD_MESHTASTIC_PORT ZIGBEE_PORT MCD_ZIGBEE_P
 case "$profile" in
     simulation) export MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 ;;
     hybrid|physical)
+        gpio=sim
         if [[ $profile == physical ]]; then
-            echo "Blocked pending documented GPIO assembly acceptance." >&2
-            exit 1
+            if [[ ! -t 0 || ! -f ${2:-} || ! -s ${2:-} ]]; then
+                echo "Blocked. Provide the completed bench acceptance record in an interactive terminal." >&2
+                exit 1
+            fi
+            printf 'Review %s and confirm electrical checks, outputs and Pi acceptance for this assembly.\n' "$2"
+            read -r -p 'Type GPIO SIGNED OFF to enable real sensors and actuators: ' answer
+            [[ $answer == "GPIO SIGNED OFF" ]] || exit 1
+            gpio=1
         fi
         export AVS_XIAO_PORT=/dev/serial/by-id/usb-Espressif_Systems_seeed-xiao-s3_B8F862F9FD48-if00
         export MESHTASTIC_PORT=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
@@ -28,7 +35,7 @@ case "$profile" in
             export DASHBOARD_TOKEN
         fi
         : "${DASHBOARD_TOKEN:?configure access}" "${MESH_HMAC_KEY:?configure signing}"
-        export MCD_SIMULATE=0 MCD_RADIO_SIMULATE=0 MCD_GPIO_ENABLED=sim ;;
+        export MCD_SIMULATE=0 MCD_RADIO_SIMULATE=0 MCD_GPIO_ENABLED="$gpio" ;;
     *) echo "Usage: $0 simulation|hybrid|physical" >&2; exit 2 ;;
 esac
 export DJANGO_DEBUG=1

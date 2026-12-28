@@ -56,6 +56,7 @@ def control(params, links):
     if params.get("action") == "cancel":
         close("Cancelled")
         return 200, {"cancelled": True}
+    status(links)
     if (params.get("action") != "open" or params.get("confirmed") is not True
             or _active or monitor.busy() or APPROVAL.exists()
             or {label for label, _ in _identity(links)} != set(monitor.IDS.values())):
