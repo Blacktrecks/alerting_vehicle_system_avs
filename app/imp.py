@@ -27,6 +27,11 @@ class IMP:
         self.total = 0
         self.edges_total = 0
 
+    def reset_stimulus(self):
+        """Clear the simulation window and hold, retaining cumulative evidence."""
+        self._events.clear()
+        self._declared_at = None
+
     def update(self, edges, now_ms):
         """Feed the edges counted since the previous call; True only at the moment of declaration."""
         self.edges_total += edges

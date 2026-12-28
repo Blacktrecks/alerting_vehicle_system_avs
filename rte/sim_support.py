@@ -44,6 +44,23 @@ def SIM_tGetLinks():
     return rte._mesh, rte._zigbee
 
 
+def reset_simulated_inputs(distance_cm):
+    """Owner only. Check every source before consuming any pending stimulus."""
+    links = SIM_tGetLinks()
+    if gpio_disabled() or not SIM_bSensorsSimulated() or not all(
+            link is not None and link.simulated is True for link in links):
+        return False
+    if not SIM_bSetDistanceCm(distance_cm):
+        return False
+    rte.RTE_u16GetVibrationEdges()
+    for link in links:
+        # Process queued frames normally for packet history and replay checks.
+        # Only the owner injects simulated events. Never reset the link itself.
+        while link.recv_alert() is not None:
+            pass
+    return True
+
+
 def maintain_links():
     if rte._mesh:
         rte._mesh.retry()

@@ -15,6 +15,7 @@ urlpatterns = [
     path("outputs/off/", token(views.api_outputs_off), name="api_outputs_off"),
     path("distance/read/", token(views.api_distance_read), name="api_distance_read"),
     path("mesh/test/", token(views.api_mesh_test), name="api_mesh_test"),
+    path("sim/reset/", token(views.api_sim_reset), name="api_sim_reset"),
     path("sim/distance/", token(views.api_sim_distance), name="api_sim_distance"),
     path("sim/vibration/", token(views.api_sim_vibration), name="api_sim_vibration"),
     path("sim/remote-alert/", token(views.api_sim_remote_alert), name="api_sim_remote_alert"),

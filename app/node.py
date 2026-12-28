@@ -11,15 +11,18 @@ import time
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from rte.sim_support import SIM_bSensorsSimulated, gpio_disabled, maintain_links, simulated_roundtrip
+from rte.sim_support import (SIM_bSensorsSimulated, gpio_disabled, maintain_links,
+                             reset_simulated_inputs, simulated_roundtrip)
 
 import diag
 
 from rte import (RTE_DISTANCE_INVALID, RTE_tLastMeasurement, RTE_tPinLevels,
                  RTE_u8GetDistanceReadStatus, RTE_u8GetTick60s, RTE_u8GetTick100ms,
                  RTE_u8GetVibrationState, RTE_u16GetVibrationEdges, RTE_u16ReadDistanceCm, RTE_vDeinit, RTE_vInit,
-                 RTE_tModeState, RTE_vSetMode)
+                 RTE_tModeState, RTE_vSetMode, RTE_vWriteAlertLevel, RTE_vWriteDistanceCm,
+                 RTE_vWriteImpact, RTE_vWriteRemoteAlertLevel)
 
+from . import demo
 from .alr import ALR_vShutdown, ALR_vStep, AlertManager
 from .imp import IMP, IMP_vStep
 from .jobs import JOBS, advance as JOBS_vAdvance, cancel_outputs, start as JOBS_tStart
@@ -366,6 +369,32 @@ def NODE_vClearPulses():
         _runtime.led = _runtime.buzzer = 0
         _runtime.pattern = "OFF"
         cancel_outputs(_runtime)
+
+
+def reset_scenario():
+    """Reset transient SIMULATED state between ticks without replacing the worker."""
+    if threading.current_thread() is not _thread:
+        return False
+    with _lock:
+        r = _runtime
+        if r.jobs.keys() - {"demo"} or not reset_simulated_inputs(demo.CLEAR_CM):
+            return False
+        demo.reset(r)
+        NODE_vClearPulses()
+        r.alr = AlertManager()
+        r.prx = PRX()
+        r._fault_prev = False
+        r.imp.reset_stimulus()
+        r.step_edges = r.level = r.impact = 0
+        # The next scheduled acquisition must establish a fresh range.
+        r.sample_ms = r.vibration = None
+        r.distance_cm = RTE_DISTANCE_INVALID
+        RTE_vWriteDistanceCm(RTE_DISTANCE_INVALID)
+        RTE_vWriteAlertLevel(0)
+        RTE_vWriteRemoteAlertLevel(0)
+        RTE_vWriteImpact(0)
+        r.log("SIMULATED scenario reset")
+        return True
 
 
 def NODE_bAlertActive():

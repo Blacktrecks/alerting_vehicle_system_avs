@@ -38,3 +38,9 @@ All routes and status codes remain unchanged. Read the following fields together
 GET /api/system/ includes bcm, header, default and enabled on GPIO entries in pins.rows. Count enabled LED rows for the configured inventory. Enabled describes configuration. Check mode.subsystems.sensors separately for availability. An omitted VIB2 has no live pin reading.
 
 GET /api/sensors/history/ adds source (SIMULATED or GPIO) to newly recorded sample and vibration rows. Filter on valid before plotting raw distance_cm, which retains the 65535 sentinel. POST /api/outputs/off/ also cancels pending output jobs. See [integration scenarios](HARDWARE_INTEGRATION.md) and [state transitions](ALERT_STATE_MACHINES.md).
+
+## Phase 2.5 simulation and link status
+
+POST `/api/sim/reset/` uses the existing CSRF and dashboard authorization checks. Send an empty JSON object. The owner requires simulated GPIO, two simulated application links and no active job other than the demo. A conflict returns 409 and an unavailable worker returns 503. Success returns 200 with `ok`, `source` (SIMULATED) and the target `distance_cm` (300). Wait for a fresh VALID state before reading the restored distance. The reset retains diagnostics, packet history, sequence numbers and replay guards.
+
+The mesh and zigbee objects in GET `/api/state/` also expose `owned`, `usb_present` and `transport`. Check simulated first. A local serial or protocol session cannot verify peer reception.

@@ -66,7 +66,8 @@ def _err(status, message):
 # ----------------------------------------------------------------------------- state
 def _link_state(info, last_rx_age_s=None):
     return {"connected": bool(info.get("connected")), "state": info.get("state") or "disconnected",
-            "simulated": info.get("simulated"), "node_id": info.get("node_id"),
+            "owned": info.get("owned", False), "usb_present": info.get("usb_present", False),
+            "transport": info.get("transport"), "simulated": info.get("simulated"), "node_id": info.get("node_id"),
             "node_name": APP_node_name(info.get("node_id")) if info.get("node_id") is not None else None,
             "stats": info.get("stats", {}), "error": info.get("error"),
             "last_rx_age_s": last_rx_age_s}
@@ -201,6 +202,13 @@ def mesh_test(text=MESH_TEST_TEXT):
 
 
 # ------------------------------------------------------------------------ simulation
+@owned
+def sim_reset():
+    if not node.reset_scenario():
+        return _err(409, "Requires SIMULATED GPIO and both radios, with no other test job running")
+    return 200, {"ok": True, "source": "SIMULATED", "distance_cm": demo.CLEAR_CM}
+
+
 @owned
 def sim_distance(value):
     distance = parse_int(value)

@@ -157,6 +157,11 @@ def api_mesh_test(request):
 
 
 @require_POST
+def api_sim_reset(request):
+    return _json(api.sim_reset())
+
+
+@require_POST
 def api_sim_distance(request):
     return _json(api.sim_distance(_params(request).get("distance_cm")))
 

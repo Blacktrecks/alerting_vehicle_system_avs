@@ -1,4 +1,4 @@
-"""DEMO: the five scripted steps behind the Dashboard demo drawer (Prompt 3, T18).
+"""SIMULATED five-step demonstration for the Simulation workspace.
 
 A job is a generator advanced one step per runtime tick, so the demo follows the same rule as the
 D5 test jobs. It only runs while the sensors are simulated: it injects values through the sim layer
@@ -14,13 +14,14 @@ from rte.sim_support import gpio_disabled, SIM_bInjectVibrationEdges, SIM_bSenso
 
 from .jobs import FAIL, JOBS, PASS, REFUSED, _record, _result
 
+CLEAR_CM = 300
 TICKS_PER_STEP = 24                       # runtime ticks per step: PRX needs 3 samples, IMP holds 2 s
 DEMO_STEPS = [
     {"step": "approach", "distance_cm": 120, "expect_level": 1},
     {"step": "warning", "distance_cm": 80, "expect_level": 2},
     {"step": "danger", "distance_cm": 30, "expect_level": 3},
     {"step": "impact", "edges": 6, "expect_level": 4},
-    {"step": "clear", "distance_cm": 300, "expect_level": 0},
+    {"step": "clear", "distance_cm": CLEAR_CM, "expect_level": 0},
 ]
 
 state = {"running": False, "steps": [], "summary": "", "started_at": None}
@@ -75,6 +76,13 @@ def stop(runtime):
     state["running"] = False
     runtime.jobs.pop("demo", None)
     return _record(runtime, _result("demo", FAIL, "stopped by the user", snapshot()))
+
+
+def reset(runtime):
+    """Drop the running generator and clear only the current presentation."""
+    if state["running"]:
+        stop(runtime)
+    state.update(running=False, steps=[], summary="", started_at=None)
 
 
 def status():
