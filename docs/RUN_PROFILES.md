@@ -8,6 +8,18 @@ Use `/live/` for the [guided presentation](FINAL_DEMO_SCRIPT.md). Each browser c
 - **Hybrid** keeps the Pi inputs and outputs SIMULATED. The guided pair is isolated. The optional supervised pause is described in the [Hybrid protocol](HYBRID_DEMONSTRATION.md).
 - **Physical** keeps sensor inputs read-only on Live Experience. Road positions are always illustrative. Physical startup requires the existing electrical acceptance procedure.
 
+## Local release and fallback
+
+Run one command line from the project root with the installed virtual environment and a clean checkout. Before changing branches, stop your own development server and check for other workers using this checkout. Leave any active hardware owner undisturbed. The simulation examples use alternate ports so the default listener can stay in place.
+
+| Release | One command line | Local page |
+| --- | --- | --- |
+| Phase 3D.2 stable | `git switch stable/avs-phase-3d2 && ./scripts/start-avs.sh simulation 8034` | `http://127.0.0.1:8034/simulation/` |
+| Phase 3E Simulation | `git switch feature/avs-live-experience && ./scripts/start-avs.sh simulation 8035` | `http://127.0.0.1:8035/live/` |
+| Phase 3E Hybrid on an approved bench only | `git switch feature/avs-live-experience && ./scripts/start-avs.sh hybrid` | `http://127.0.0.1:8033/live/` |
+
+The annotated local tag `avs-phase-3d2-stable` pins the fallback to `32a83c3`. Check with `git rev-parse avs-phase-3d2-stable^{commit} stable/avs-phase-3d2` and compare the two full hashes. Live Experience is specific to Phase 3E. Use Simulation Studio and Driver Mode on the fallback. Press Ctrl+C before returning to the Phase 3E checkout. Hybrid requires the [bench prerequisites](HYBRID_DEMONSTRATION.md), two free devices, private credentials and port 8033. Starting a worker grants no RF authorization.
+
 ## Profile launcher
 
 Use the private trusted .env and dependencies from [installation](INSTALLATION_GUIDE.md). Run one command at a time from the repository root. Use Ctrl+C and confirm shutdown before changing profiles.

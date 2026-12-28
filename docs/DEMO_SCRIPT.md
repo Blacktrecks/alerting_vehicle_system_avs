@@ -1,6 +1,10 @@
 # AVS demonstration · SIMULATED
 
-Allow **5–7 minutes** including narration. The automatic sequence takes about 12 seconds. Use one development worker and the existing virtual environment. Leave physical devices and the service alone. From the project root run
+Start with the [Phase 3E guided presentation](FINAL_DEMO_SCRIPT.md). Run `./scripts/start-avs.sh simulation`, open `/live/` on the selected port and choose **Guided demonstration → Play**. For a repeatable browser check run `DASHBOARD_TOKEN='' .venv/bin/python scripts/phase3d_screenshots.py --live`. This uses a separate SIMULATED worker and a temporary Firefox profile and leaves the saved evidence intact.
+
+## Separate five-step demonstration
+
+Allow **5–7 minutes** including narration. The five-step sequence takes about 12 seconds. Use one development worker and the existing virtual environment. Leave physical devices and the service alone. From the project root run
 
 ```sh
 MCD_SIMULATE=1 MCD_HW_TESTS=0 MCD_GPIO_ENABLED=0 MCD_RADIO_SIMULATE=1 AVS_IMPACT_MIN_EDGES=3 NODE_AUTOSTART=1 DJANGO_DEBUG=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload

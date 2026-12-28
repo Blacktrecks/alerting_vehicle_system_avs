@@ -21,6 +21,7 @@ PASS is scoped to the method in the row. See the [Phase 3E report](PHASE_3E_REPO
 | INT-07 | Hybrid playback isolation, remote hold and session continuity | Mocked radios | PASS with doubles | tests/test_phase3e.py and tests/test_phase2_5.py |
 | UI-03 | Mobile, touchscreen, map fallback, reduced motion and expanded presentation | Firefox | PASS for tested layouts | [Captures](screenshots/phase3e/) |
 | UI-04 | Native fullscreen and touch interaction on the target display | Physical presentation setup | OPEN | [Limitations](PHASE_3E_REPORT.md) |
+| UI-05 | Refresh and switch pages without resetting a running or paused sequence | Firefox 157 and stale-tab regression | PASS | [Browser harness](../scripts/phase3d_screenshots.py) and [playback tests](../tests/test_phase3e.py) |
 
 ## Hardware architecture
 

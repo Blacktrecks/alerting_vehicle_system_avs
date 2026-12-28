@@ -1,14 +1,20 @@
 # Phase 3E · Live Experience and software feature freeze
 
-28 December 2026 · `feature/avs-finalization` · baseline `32a83c3`
+28 December 2026 · `feature/avs-live-experience` · baseline `32a83c3`
 
 **Software verified in Simulation. Hybrid isolation verified with mocked radios. Physical acceptance remains open.** AVS is a warning-only embedded laboratory prototype. Phase 3E closes feature development. The owner amendment in [AGENTS.md](../AGENTS.md) limits subsequent work to hardware integration, defect correction, validation and academic documentation.
 
 [Guided run at 2×](screenshots/phase3e/guided-2x.mp4) · [Screenshots](screenshots/phase3e/) · [Presentation steps](FINAL_DEMO_SCRIPT.md) · [Requirements](REQUIREMENTS_TRACEABILITY.md)
 
+## Local release history
+
+The recovered checkout was clean at `70d2d92`. The new branch includes the original Phase 3E commits for staged simulation (`8af140c`), playback (`191ee54`), frontend integration (`89efc4b`) and evidence (`70d2d92`). The earlier `feature/avs-finalization` branch remains there. Both the annotated local tag `avs-phase-3d2-stable` and fallback branch `stable/avs-phase-3d2` resolve to `32a83c3`. See [startup commands](RUN_PROFILES.md#local-release-and-fallback) and the [manual checklist](RELEASE_READINESS.md#manual-acceptance-checklist).
+
+The final review reproduced an unintended restart when an outdated tab sent Play during an active sequence. Commit `ff6a6e3` rejects that request and a Step for another scenario with HTTP 409. Stop and Reset remain explicit shared actions. Commit `7b5f037` selects scenarios by name in Firefox and adds a repeatable verification path that preserves the historical images.
+
 ## Reproduce the checks
 
-Use the installed project environment from the repository root. Start a single isolated worker on an unused loopback port. This is the command used for browser testing.
+Use the installed project environment from the repository root. Start a single isolated worker on an unused loopback port. The original recording and screenshots used this command.
 
 ```bash
 MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 MCD_HW_TESTS=0 DJANGO_DEBUG=1 DASHBOARD_TOKEN='' .venv/bin/python manage.py runserver 127.0.0.1:8137 --noreload
@@ -24,21 +30,24 @@ export MCD_SIMULATE=1 MCD_HW_TESTS=0 DJANGO_DEBUG=1
 python manage.py check
 python -m mcd.test
 python -m rte.test
-python manage.py test
+python manage.py test -v 2
 node --test tests/*.js
 for f in web/static/web/js/*.js web/static/live/*.js; do node --check "$f" || exit 1; done
+DASHBOARD_TOKEN='' python scripts/phase3d_screenshots.py --live
 ```
+
+The last command needs Firefox and access to local loopback sockets. It starts and stops its own SIMULATED worker on an ephemeral port with a temporary reduced-motion profile. Run it separately from the interactive demo. Omitting `--live` invokes the older screenshot workflow.
 
 | Check | Result |
 | --- | --- |
 | Django configuration and project JS syntax | Passed |
 | MCD | 79 run, 4 skipped, no failures |
 | L5 RTE | 81 passed, including documentation agreement |
-| Full Django discovery | 558 run in 21.167 s, 5 skipped, no failures |
+| Full Django discovery | 559 run in 21.109 s, 5 skipped, no failures |
 | Node | All six JS test files passed |
 | Focused coverage | [Python](../tests/test_phase3e.py) and [packet display](../tests/test_phase3e.js) |
 
-Counts overlap across suites. The RTE run also emitted a non-failing `swigvarlink` deprecation warning.
+Counts overlap across suites. Django skipped the four physical MCD checks and one test requiring non-simulated sensors. The RTE run also emitted a non-failing `swigvarlink` deprecation warning.
 
 ## Integration and timing
 
@@ -62,9 +71,13 @@ Hybrid keeps physical sessions independent. Automatic guidance pauses at WARNING
 
 Physical mode exposes read-only sensor state here. The board identity, connection and displayed position are independent. Changing a position never selects a profile. No physical transmission, GPIO activation, firmware operation, radio configuration change or takeover of a bench worker was performed.
 
-## Browser evidence and observations
+## Final browser regression
 
-Headless Firefox used isolated profiles on the Pi. Chromium failed to complete navigation and supplied no verification evidence. The following observations came from Firefox against the SIMULATED worker.
+Firefox 157.0 completed `--live` on the release branch with exit code 0. At 800×480 a 60 cm input moved the barrier and produced WARNING with zero transition time. Refresh preserved the paused clock. A Step in Studio was visible on return to Live Experience at 225 cm. Resume, Stop and Reset worked. Guided playback at 2× reached all twelve stages, including pending transmission and B’s verified signed impact. A pause held progression while the remote warning expired on real time. Resume delivered the signed CLEAR and the run finished at 300 cm. The harness also checked the 1280×800 desktop, 390×844 mobile frame, expanded presentation and exit at 1920×1080. All ten named Studio scenarios reached their expected results at 4×. Firefox printed channel shutdown messages during teardown after the assertions completed.
+
+## Preserved browser evidence and observations
+
+The original 13 screenshots and silent recording are unchanged from `70d2d92`. They cover the unchanged visual paths, including direct dragging and map fallback. The stale-tab correction is covered by the new automated regression. Headless Firefox used isolated profiles on the Pi. Chromium failed to complete navigation and supplied no verification evidence. The following observations came from Firefox against the SIMULATED worker.
 
 | Exercise | Observation |
 | --- | --- |
@@ -80,7 +93,7 @@ The browser observed 100 recent local Live API requests with durations from 3 to
 
 ## Open acceptance
 
-- Headless Firefox rejected native fullscreen. Expanded presentation and exit were exercised. Verify native fullscreen, touch targets, acoustic output and display readability on the actual presentation setup. The mobile layout scrolls for detailed telemetry.
+- Headless Firefox rejected native fullscreen in the original run. Expanded presentation and exit were exercised again. Native fullscreen remains unverified on the target display. The headless result alone does not establish an application defect. Verify native fullscreen, touch targets, acoustic output and display readability on the actual presentation setup. The mobile layout scrolls for detailed telemetry.
 - The presentation uses synthetic positions and one front input. Map motion has its own demonstration clock. Short events can occur between polls. Consult the event history when a transient indicator has passed. No sustained frame-rate, power or long-duration soak result is claimed.
 - Follow the [electrical acceptance checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md) before physical GPIO. Verify divider, output shutdown, vibration edges, ultrasonic spread and service lifecycle in order. With one XBee only serial verification is possible.
 - Fresh independent frequency observations remain missing for the supervised bench run. Historical [Phase 3C broadcast results](PHASE_3C_REPORT.md) do not establish current acceptance. Direct delivery previously returned NO_CHANNEL. New bidirectional RF evidence and current-sample validation remain pending.

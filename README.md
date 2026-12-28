@@ -20,9 +20,11 @@ AVS is an embedded laboratory prototype for local and cooperative hazard warning
 | **PRIVATE BROADCAST VERIFIED** | [Phase 3C evidence](docs/PHASE_3C_REPORT.md) covers both directions, signed alerts and CLEAR. Direct addressing failed with NO_CHANNEL |
 | **PLANNED** | Phase 3A electrical review and supervised measurements, followed by separate communications and deployment acceptance |
 
+The local [release checklist](docs/RELEASE_READINESS.md) separates software rehearsal from hardware acceptance. The annotated tag `avs-phase-3d2-stable` and branch `stable/avs-phase-3d2` both identify `32a83c3`. Use the [profile commands](docs/RUN_PROFILES.md#local-release-and-fallback) to switch releases.
+
 ## Run the demonstration
 
-Use Raspberry Pi OS 64-bit, Python 3.11+ and a checkout of `feature/avs-finalization`. For a fresh Pi follow [host setup and cloning](docs/INSTALLATION_GUIDE.md#prepare-the-host). From the repository root on a fresh checkout run
+Use Raspberry Pi OS 64-bit, Python 3.11+ and a checkout of `feature/avs-live-experience`. For a fresh Pi follow [host setup and cloning](docs/INSTALLATION_GUIDE.md#prepare-the-host). From the repository root on a fresh checkout run
 
 ```bash
 sudo apt update

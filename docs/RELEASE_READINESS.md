@@ -1,17 +1,33 @@
 # Demonstration release readiness · 28 December 2026
 
-**Ready for the local SIMULATED demonstration and supervised hybrid private-channel broadcasts.** [Phase 3C](PHASE_3C_REPORT.md) verified decoded text, signed alerts and CLEAR in both directions. Direct addressing failed with NO_CHANNEL. XIAO may require a restart. Physical GPIO remains unverified. Use the [tested startup command and walkthrough](DEMO_SCRIPT.md). The [Phase 2.5 report](PHASE_2_5_REPORT.md) records verification and limitations.
+**Phase 3E is ready for the local SIMULATED presentation. Physical acceptance remains open.** Use the [final walkthrough](FINAL_DEMO_SCRIPT.md), [profile and fallback commands](RUN_PROFILES.md#local-release-and-fallback) and [Phase 3E evidence](PHASE_3E_REPORT.md). The software feature freeze is in effect.
+
+| Verification | Release decision |
+| --- | --- |
+| Automated software | The MCD, RTE, Django and JavaScript suites passed with hardware-only or environment-dependent skips recorded in the report. |
+| Browser | Firefox exercised Live Experience in Simulation. The expanded presentation layout passed. Native fullscreen and touch input require the target display. |
+| Hybrid with mocked radios | Session continuity, retained reception and the absence of physical send calls passed in tests. No new physical trial was performed. |
+| Prior physical evidence | [Phase 3C](PHASE_3C_REPORT.md) verified private broadcast text, signed alerts and CLEAR in both directions. Direct addressing returned NO_CHANNEL. |
+| Current bench | **RF trial blocked.** Fresh independent frequency observations are still missing. Follow the [supervised procedure](HYBRID_DEMONSTRATION.md) only after the prerequisites are met. GPIO remains unverified. |
+
+## Manual acceptance checklist
+
+- [ ] Check the branch, free port, Running, SIMULATED sensors and both SIMULATED links. Reset and wait for a valid 300 cm sample.
+- [ ] Run the twelve stages. Confirm classification, impact priority, commanded outputs, pending submission, validated receipt on B, signed CLEAR and recovery.
+- [ ] Pause after receipt and verify expiry. Check Studio handoff, Reset and the offline map. Check Present and Exit on the actual touchscreen and projector.
+- [ ] Complete the [ordered bench checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md) before physical input or output tests. Record divider, vibration, measured range and shutdown evidence separately.
+- [ ] Verify authorized dual-radio reception and signing independently in each direction. With one XBee only the serial interface can be tested. Confirm service startup and shutdown on the accepted assembly.
 
 ## Startup review
 
-- The development command binds loopback and uses `--noreload` for one process. It forces simulation, disables physical tests and GPIO, and selects simulated radios. Confirm the labels before presenting. For the separate hybrid demonstration use [profile 2](RUN_PROFILES.md).
+- The development command binds loopback and uses `--noreload` for one process. It forces simulation, disables physical tests and GPIO, and selects simulated radios. Confirm the labels before presenting. For the separate hybrid demonstration use [the Hybrid protocol](HYBRID_DEMONSTRATION.md).
 - Both shell scripts passed `bash -n`. The current checkout lacks execute bits on the installer and kiosk script. Invoke a script through Bash if needed during later authorized deployment. The kiosk unit already uses `/bin/bash`. The installer enables and starts units immediately. Do not run it for this demo.
 - The installer resolves the repository, invoking user and home, and expects `.venv/bin/python` and `.env`. These paths and `manage.py` exist. Both substituted service templates passed `systemd-analyze verify` on temporary copies. No unit was installed, enabled or started. The service binds all interfaces and reads its own environment. Review exposure, authentication, GPIO settings and static assets before deployment.
 - The optional kiosk checks Chromium-family executables and waits for the dashboard on port 8000. Chromium, curl and xset were found. The script proceeds after its retry loop even if the server never responds. Graphical login, X authority, fullscreen behavior, startup timing and touch input still require Pi acceptance.
 
 ## Requirements and evidence
 
-This is a working traceability map. L2 groups the system requirements and hardware assumptions. Confirm grading terminology against the course rubric.
+The [release matrix](REQUIREMENTS_TRACEABILITY.md) records current results. The table below links earlier supporting evidence. L2 groups the system requirements and hardware assumptions. Confirm grading terminology against the course rubric.
 
 | Lab and scope | Documentation and source | Tests and browser evidence |
 | --- | --- | --- |
@@ -31,4 +47,4 @@ This is a working traceability map. L2 groups the system requirements and hardwa
 | RF BLOCKED | No physical submission is currently authorized. Check both sessions, settings and the one-use release. |
 | RF VERIFIED | Fresh matching decoded callback from the intended receiving USB session. Broadcast reception does not establish direct delivery or an ACK. |
 
-See the [prior USB inventory](HARDWARE_INVENTORY.md) and [breadboard checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Wiring, ECHO protection, physical sensor accuracy and response, LED and buzzer operation, Zigbee serial and peer tests, direct messages, sustained radio stability and service boot and shutdown remain open. No academic report or presentation is included.
+See the [prior USB inventory](HARDWARE_INVENTORY.md) and [breadboard checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Wiring, ECHO protection, physical sensor accuracy and response, LED and buzzer operation, Zigbee serial verification, direct messages, sustained radio stability and service boot and shutdown remain open.

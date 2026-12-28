@@ -2,6 +2,8 @@
 
 ## Primary presentation · Phase 3E
 
+Use `feature/avs-live-experience`. If a fallback is needed, follow the [branch and port instructions](RUN_PROFILES.md#local-release-and-fallback) and present the [five-step sequence](DEMO_SCRIPT.md#separate-five-step-demonstration) on Phase 3D.2. Verify native fullscreen on the presentation device before the session. The expanded page also works when the browser denies fullscreen.
+
 1. Start `./scripts/start-avs.sh simulation`. Open the forwarded port at `/live/`. If authentication is enabled, use Settings → Access first. Check **SIMULATED**, both link labels and the 300 cm baseline after Reset.
 2. Select **Guided demonstration** and 1×. Press **Present**, then **Play**. Explain that A represents the one Pi sensor pipeline on a schematic road. B is a receiving identity. Neither icon supplies a second range measurement.
 3. Watch the front gap move toward 120, 60 and 20 cm. Read the actual classification after debounce. Describe the path from the sensor through MCD and RTE to PRX. The two architecture labels are illustrations. Point out the LED and buzzer commands. No physical output is expected.

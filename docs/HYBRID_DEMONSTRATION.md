@@ -2,7 +2,9 @@
 
 ## Phase 3E · Live Experience
 
-Use the existing authorized worker. Open `/live/` and confirm HYBRID, SIMULATED sensors and the actual radio connection indicators. Guided playback automatically pauses at the WARNING plateau when the mesh route is physical. Playback commands never authorize a send. For a separately approved trial use **Radio Lab** and the supervised procedure below. Without fresh observations, skip that trial. Resume continues the isolated SIMULATED A–B example. A verified SIMULATED frame provides no evidence of bench delivery.
+The [release commands](RUN_PROFILES.md#local-release-and-fallback) cover startup on a free, approved bench. If an authorized Hybrid worker is already running, use that owner and leave its checkout unchanged. The Phase 3E regression used mocked radios. The [Phase 3C broadcast results](PHASE_3C_REPORT.md) are historical. The outstanding observation gate below still applies.
+
+Open `/live/` and confirm HYBRID, SIMULATED sensors and the actual radio connection indicators. Guided playback automatically pauses at the WARNING plateau when the mesh route is physical. Playback commands never authorize a send. For a separately approved trial use **Radio Lab** and the supervised procedure below. Without fresh observations, skip that trial. Resume continues the isolated SIMULATED A–B example. A verified SIMULATED frame provides no evidence of bench delivery.
 
 Stop, reset and changing playback speed leave physical connections, receive processing, authorization expiry and remote holds on the node clock. With both transports physical, V2/V3 packet injection is unavailable. Their availability controls only change virtual metadata. Current physical acceptance remains blocked.
 
