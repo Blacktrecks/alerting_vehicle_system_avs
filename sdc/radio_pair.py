@@ -116,6 +116,9 @@ def approved_trial(links, request=None, *, console_release=None, session_release
                 continue
             local = link._iface.localNode
             radio = local.localConfig.lora
+            if session_release is not None and (d["slot"] != 1 or radio.tx_power != 1
+                                                or link.expected != d["node"]):
+                return None
             if (label in pair or d["region"] != "EU_868" or d["preset"] != "LONG_FAST"
                     or not d["use_preset"] or d["slot"] not in (0, 1) or d["offset"] != 0 or d["frequency"] != 0
                     or release["observed_hz"][label] != EU_LONG_FAST_HZ

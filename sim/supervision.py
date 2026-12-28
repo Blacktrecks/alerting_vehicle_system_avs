@@ -57,6 +57,10 @@ def control(params, links):
         close("Cancelled")
         return 200, {"cancelled": True}
     status(links)
+    for field in ("observed_hz", "tx_dbm"):
+        values = params.get(field)
+        if not isinstance(values, dict) or any(type(values.get(k)) is not int for k in monitor.IDS):
+            return 400, {"error": "Enter observed Hz and dBm for both endpoints."}
     if (params.get("action") != "open" or params.get("confirmed") is not True
             or _active or monitor.busy() or APPROVAL.exists()
             or {label for label, _ in _identity(links)} != set(monitor.IDS.values())):
