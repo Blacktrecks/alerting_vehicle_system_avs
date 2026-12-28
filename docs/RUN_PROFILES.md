@@ -1,5 +1,31 @@
 # Execution profiles
 
+## Phase 3D launcher
+
+Use the private trusted .env and dependencies from [installation](INSTALLATION_GUIDE.md). Run one command at a time from the repository root. Use Ctrl+C and confirm shutdown before changing profiles.
+
+| Command | Sensors and outputs | Radios | Prerequisite |
+| --- | --- | --- | --- |
+| `./scripts/start-avs.sh simulation` | SIMULATED | SIMULATED | No hardware |
+| `./scripts/start-avs.sh hybrid` | SIMULATED | Physical | [Bench conditions](REAL_LORA_TESTING.md), both by-id devices free, private credentials |
+| `./scripts/start-avs.sh physical /path/to/record` | Physical | Physical | Completed assembly acceptance and interactive operator confirmation |
+
+Physical is currently blocked. The launcher checks for a nonempty file and requires the operator to attest the current assembly in the terminal. Software cannot verify the record's contents. Never substitute an empty checklist or another assembly's record.
+
+If 8033 is occupied, use `./scripts/start-avs.sh simulation 8034` and forward that port instead. Leave any existing listener alone. Only simulation accepts an alternate port.
+
+The development server binds to 127.0.0.1 port 8033 without autoreload. In VS Code Remote SSH open Ports, forward 8033 privately and visit http://127.0.0.1:8033/ on the workstation. Keep the port local. Authenticate under Settings → Access.
+
+```mermaid
+flowchart LR
+  Start --> Simulation --> Virtual[SIMULATED inputs, outputs and links]
+  Start --> Bench[Authorized bench]
+  Bench --> Hybrid[SIMULATED GPIO and physical radios]
+  Bench --> Acceptance[Electrical and Pi sign-off] --> Physical
+```
+
+## Manual Phase 3C commands
+
 Run one foreground worker from the repository root in Bash. Choose one of these three Phase 3C profiles. Use a private, trusted .env as described in [installation](INSTALLATION_GUIDE.md). Run the preparation and selected command in the same shell.
 
 ```bash

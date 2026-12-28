@@ -9,8 +9,15 @@ if [[ -f .env ]]; then
 fi
 export NODE_AUTOSTART=1 AVS_IMPACT_MIN_EDGES=3 MCD_HW_TESTS=0
 unset AVS_XIAO_PORT MESHTASTIC_PORT MCD_MESHTASTIC_PORT ZIGBEE_PORT MCD_ZIGBEE_PORT
+port=8033
 case "$profile" in
-    simulation) export MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 ;;
+    simulation)
+        port=${2:-8033}
+        if [[ ! $port =~ ^[1-9][0-9]{3,4}$ ]] || (( port < 1024 || port > 65535 )); then
+            echo "Use a simulation port between 1024 and 65535." >&2
+            exit 2
+        fi
+        export MCD_SIMULATE=1 MCD_RADIO_SIMULATE=1 MCD_GPIO_ENABLED=0 ;;
     hybrid|physical)
         gpio=sim
         if [[ $profile == physical ]]; then
@@ -39,4 +46,4 @@ case "$profile" in
     *) echo "Usage: $0 simulation|hybrid|physical" >&2; exit 2 ;;
 esac
 export DJANGO_DEBUG=1
-exec .venv/bin/python manage.py runserver 127.0.0.1:8033 --noreload
+exec .venv/bin/python manage.py runserver "127.0.0.1:$port" --noreload
