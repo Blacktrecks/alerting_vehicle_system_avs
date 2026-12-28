@@ -40,3 +40,15 @@ class PairTests(unittest.TestCase):
                 return len(raw), 123
             self.a.transmit_test.side_effect = send
             self.assertTrue(rf_test(self.a, self.b, "TEST", text, 0.2)["peer_rx"])
+
+    def test_mqtt_and_wrong_packet_cannot_confirm_delivery(self):
+        def send(dest, raw, is_text):
+            event = dict(id=14, payload=raw.hex(), via_mqtt=True, to=dest, portnum=1,
+                         monotonic=time.monotonic(), **{"from": "!00000001"})
+            self.b.poll.return_value = [event, dict(event, id=15, via_mqtt=False)]
+            return len(raw), 14
+        self.a.transmit_test.side_effect = send
+        result = rf_test(self.a, self.b, "TEST", "hello", 0.05)
+        self.assertEqual(result["reason"], "TIMEOUT")
+        self.assertFalse(result["peer_rx"])
+        self.a.transmit_test.assert_called_once()

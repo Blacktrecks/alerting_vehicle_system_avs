@@ -30,6 +30,7 @@ from mcd import config
 
 from .alert_link import AlertLinkMixin
 from .packets import node_id_from_name
+from . import pair_monitor
 from .transport_sim import SimulatedTransport
 
 log = logging.getLogger(__name__)
@@ -226,6 +227,9 @@ class MeshtasticLink(AlertLinkMixin):
             event.update(id=packet.get("id"), to=packet.get("toId"), via_mqtt=packet.get("viaMqtt"),
                          rssi=packet.get("rxRssi"), snr=packet.get("rxSnr"), monotonic=time.monotonic())
             self._rx.put_nowait(event)
+            local = getattr(getattr(interface, "myInfo", None), "my_node_num", None)
+            if self._lease and isinstance(local, int):
+                pair_monitor.observe(event, f"!{local:08x}", TEXT_PORTNUM)
         except queue.Full:
             log.warning("%s: RX queue full, packet dropped", self.name)
         except Exception:

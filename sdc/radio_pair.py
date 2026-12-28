@@ -32,6 +32,10 @@ def metadata(iface):
     return {"node": user.get("id"), "short": user.get("shortName"), "long": user.get("longName"),
             "model": user.get("hwModel"), "firmware": getattr(iface.metadata, "firmware_version", None),
             "region": enum_name(lora, "region"), "preset": enum_name(lora, "modem_preset"),
+            "slot": getattr(lora, "channel_num", None),
+            "offset": getattr(lora, "frequency_offset", None),
+            "frequency": getattr(lora, "override_frequency", None),
+            "duty_override": getattr(lora, "override_duty_cycle", None),
             "use_preset": getattr(lora, "use_preset", None), "channels": channels,
             "peer_count_cached": len(set(iface.nodes or {}) - {user.get("id")})}
 
@@ -57,6 +61,9 @@ def compatibility(a, b, verified_region=None):
             return "UNKNOWN"
         if a[key] != b[key]:
             return "INCOMPATIBLE"
+    for key in ("slot", "offset", "frequency", "duty_override"):
+        if a.get(key) != b.get(key):
+            return "INCOMPATIBLE"
     if verified_region == a["region"] and a["use_preset"] and b["use_preset"]:
         return "OPERATOR VERIFIED"
     return "UNKNOWN"
@@ -76,23 +83,29 @@ def rf_test(source, target, region, text=None, timeout=30):
     if len(payload) > 200:
         return {"status": "BLOCKED"}
     target.poll()
+    requested = datetime.now(timezone.utc).isoformat()
     start = time.monotonic()
     sent, packet_id = source.transmit_test(b["node"], payload, text is not None)
     result = {"source": a["node"], "dest": b["node"], "id": packet_id, "bytes": sent,
-              "status": "FAIL", "peer_rx": False}
+              "status": "FAIL", "peer_rx": False, "test_id": token, "requested": requested,
+              "payload": payload.hex(), "signature": None, "reason": "FAILED"}
     if not sent or not packet_id:
         return result
+    result["reason"] = "TIMEOUT"
     while time.monotonic() - start < timeout:
         for event in target.poll():
             if (event.get("from") == a["node"] and event["id"] == packet_id
                     and event["payload"] == payload.hex() and event["to"] == b["node"]
                     and event["portnum"] == (1 if text is not None else 256)
                     and not event["via_mqtt"] and event["monotonic"] >= start):
-                result.update(status="PASS", peer_rx=True, received=event["ts"],
+                result.update(status="PASS", reason=None, peer_rx=True, received=event["ts"],
                               latency_ms=round((event["monotonic"] - start) * 1000, 1),
                               rssi=event["rssi"], snr=event["snr"])
                 if text is None:
                     result["alert"] = decode_alert(bytes.fromhex(event["payload"]))
+                    result["signature"] = "VALID"
+                else:
+                    result["text"] = bytes.fromhex(event["payload"]).decode()
                 return result
         time.sleep(0.1)
     return result
