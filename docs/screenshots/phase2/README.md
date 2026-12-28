@@ -2,7 +2,7 @@
 
 All 16 PNGs are **SIMULATED**. Firefox 157.0 captured native viewports on 28 December 2026 using the local Django application and a SIMULATED worker. No physical input, RF exchange or measured link quality is represented. The offline exercise returns HTTP 503 for API calls in the local test server. Recovery resumes normal requests.
 
-From the project root, with the development dependencies and Firefox available, run the following command. The script sets simulation flags, disables hardware tests and uses temporary loopback ports. Use the default development configuration without dashboard token protection for this isolated run. The script writes only Phase 2 captures and checks the actual PNG dimensions. Firefox's desktop minimum width requires a 390×844 child viewport for mobile. The browser captures the frame directly.
+For the historical captures use revision `55249c3`. The current runner writes [Phase 2.5 evidence](../../PHASE_2_5_REPORT.md) separately. From the project root, with the development dependencies and Firefox available, run the following command. The script sets simulation flags, disables hardware tests and uses temporary loopback ports. Use the default development configuration without dashboard token protection for this isolated run. The script writes only Phase 2 captures and checks the actual PNG dimensions. Firefox's desktop minimum width requires a 390×844 child viewport for mobile. The browser captures the frame directly.
 
 ```sh
 .venv/bin/python -u scripts/phase2_screenshots.py

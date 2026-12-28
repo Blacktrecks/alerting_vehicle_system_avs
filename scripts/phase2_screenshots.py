@@ -1,5 +1,6 @@
 """Firefox Marionette viewport captures against an isolated SIMULATED Django worker."""
 import base64
+import io
 import json
 import os
 from pathlib import Path
@@ -10,13 +11,15 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.request import urlopen
+from zipfile import ZipFile
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs/screenshots/phase2"
+OUT = ROOT / "docs/screenshots/phase2_5"
 sys.path.insert(0, str(ROOT))
 os.environ.update(DJANGO_SETTINGS_MODULE="config.settings", DJANGO_DEBUG="1", NODE_AUTOSTART="0",
-                  MCD_SIMULATE="1", MCD_GPIO_ENABLED="0", MCD_HW_TESTS="0", MCD_RADIO_SIMULATE="1")
+                  MCD_SIMULATE="1", MCD_GPIO_ENABLED="0", MCD_HW_TESTS="0", MCD_RADIO_SIMULATE="1", AVS_IMPACT_MIN_EDGES="3")
 for key in ("SIM_V2_PORT", "SIM_V2_HOST", "SIM_V3_PORT", "SIM_V3_HOST"):
     os.environ.pop(key, None)
 
@@ -151,7 +154,7 @@ def exercise(sock, origin):
     offline.clear()
     wait("document.getElementById('heartbeat').textContent==='Running'")
     driver("CLEAR", "clear")
-    for cm, level in [(120, "CAUTION"), (60, "WARNING"), (20, "DANGER")]:
+    for cm, level in [(120, "CAUTION"), (80, "WARNING"), (30, "DANGER")]:
         assert api.sim_distance(cm)[0] == 200
         driver(level, level.lower())
     check(size(390, 844), "driver-mobile")
@@ -165,8 +168,8 @@ def exercise(sock, origin):
     driver("CLEAR")
     start = time.monotonic()
     offline.set()
-    driver("CONNECTION LOST", "offline")
-    print("Loss including capture", time.monotonic() - start)
+    driver("CONNECTION LOST")
+    print("Loss detection", time.monotonic() - start)
     assert time.monotonic() - start < 3
     offline.clear()
     driver("CLEAR", "recovered")
@@ -183,6 +186,19 @@ def exercise(sock, origin):
     click("#demo-start")
     wait("document.getElementById('demo-summary').textContent.includes('5/5')", 20)
     print("Demo stop and all five steps verified")
+    # Both virtual sources must be accepted before repeating the demo in place.
+    worker = node.NODE_tRuntime()
+    click("#alert-send")
+    wait("document.getElementById('scenario').textContent.includes('Remote L3')")
+    js("document.getElementById('vehicle').value='V3'; document.getElementById('alert-level').value='warning'")
+    click("#alert-send")
+    wait("document.getElementById('scenario').textContent.includes('Remote L2')")
+    assert {"V2","V3"} <= {a["name"] for a in api.state()["remote_alerts"]}
+    click("#scenario-reset")
+    wait("document.getElementById('sim-result').textContent.includes('reset')")
+    wait("document.getElementById('scenario').textContent.includes('Remote L0')")
+    assert api.state()["distance_cm"] == 300 and not api.state()["last_remote_alert"]
+    assert node.NODE_tRuntime() is worker
     visit("/tests/")
     click("[data-test='demo']")
     time.sleep(2.5)
@@ -240,6 +256,11 @@ def exercise(sock, origin):
             check(size(*dims))
     assert all(200 <= status < 300 for _, status in posts)
     assert sum(path == "/api/tests/run/" for path, _ in posts) == 4
+    assert posts.count(("/api/sim/reset/", 200)) == 1
+    with urlopen(origin + "/api/export/bundle.zip/", timeout=10) as response:
+        with ZipFile(io.BytesIO(response.read())) as archive:
+            assert archive.testzip() is None
+            print("Evidence export", archive.namelist())
     call("DeleteSession")
 
 
