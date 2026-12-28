@@ -84,7 +84,7 @@ def profile_status(devices, links):
     return "AVS_TEST matched"
 
 
-def approved_trial(links, request=None, *, console_release=None):
+def approved_trial(links, request=None, *, console_release=None, session_release=None):
     """Require a fresh local operator release. Only a matching POST consumes it."""
     profile_ok = config.gpio_disabled() or config.simulate_gpio() or os.getenv("AVS_XIAO_PORT")
     if (busy() or not profile_ok or not config.forces_hardware()
@@ -93,7 +93,7 @@ def approved_trial(links, request=None, *, console_release=None):
     try:
         if PRIVATE.stat().st_mode & 0o077:
             return None
-        release = console_release or json.loads(APPROVAL.read_text())
+        release = console_release or session_release or json.loads(APPROVAL.read_text())
         key = (PRIVATE / "AVS_TEST.psk").read_bytes()
         if console_release is not None and release["kind"] != "TEXT":
             return None
@@ -134,7 +134,7 @@ def approved_trial(links, request=None, *, console_release=None):
         if request is None:
             return {"source": source, "kind": kind, "broadcast": broadcast}
         if request == (source, kind, broadcast):
-            if console_release is None:
+            if console_release is None and session_release is None:
                 APPROVAL.unlink()
             return pair[source]
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):

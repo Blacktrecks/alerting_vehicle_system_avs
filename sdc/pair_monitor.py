@@ -31,7 +31,7 @@ def busy():
         return _pending is not None
 
 
-def start(link, source, dest, kind, text, *, broadcast=False, core_only=False):
+def start(link, source, dest, kind, text, *, broadcast=False, core_only=False, distance_cm=300, hybrid=False):
     """Submit once on the runtime thread. Never poll the operational RX queue."""
     global _pending
     token = uuid4().hex
@@ -46,7 +46,7 @@ def start(link, source, dest, kind, text, *, broadcast=False, core_only=False):
         else:
             _sequences[source] = (_sequences[source] + 1) & 255
             raw = encode_alert(_sequences[source], 2 if kind == "IMPACT" else 1,
-                               LEVELS[kind], 300, int(src[1:], 16))
+                               LEVELS[kind], distance_cm, int(src[1:], 16))
         # Core-only peers can carry the unchanged signed AVS frame as ASCII.
         wrapped = core_only and not is_text
         wire = (TEXT_PREFIX + raw.hex()).encode() if wrapped else raw
@@ -54,7 +54,7 @@ def start(link, source, dest, kind, text, *, broadcast=False, core_only=False):
         sent, packet_id = link.transmit_test("^all" if broadcast else dst, wire, is_text or wrapped)
         ok = sent == len(wire) and bool(packet_id)
         tx = record(source=src, dest=dst, broadcast=broadcast, timestamp=ts, direction="TX", kind=kind,
-                    packet_id=packet_id, test_id=token, provenance="USB", wrapped=wrapped,
+                    packet_id=packet_id, test_id=token, provenance="USB", wrapped=wrapped, hybrid=hybrid,
                     outcome="SUBMITTED" if ok else "FAILED",
                     payload=text if is_text else decode_alert(raw), signature=None if is_text else "SIGNED")
         if ok:

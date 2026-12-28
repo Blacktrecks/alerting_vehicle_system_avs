@@ -7,6 +7,7 @@ from sdc.meshtastic_link import MeshtasticLink, TEXT_PORTNUM
 from sdc.pair_monitor import IDS, LEVELS, clear, history, record
 from sdc.radio_pair import approved_trial, compatibility, profile_status
 from sdc import pair_monitor
+from . import supervision
 
 MAX_BYTES = 200
 TEST_DISTANCE_CM = 300
@@ -21,7 +22,7 @@ def inventory(links, sessions=()):
             continue
         for label, identity in IDS.items():
             if device.get("node") == identity and link.get("connected"):
-                nodes[label] = device
+                nodes[label] = dict(device, traffic=link.get("traffic", {}))
     approval = approved_trial(sessions)
     message = BLOCK
     if approval:
@@ -36,10 +37,10 @@ def inventory(links, sessions=()):
         message += " Check the local one-use release."
     status = profile_status(nodes, sessions) or compatibility(nodes.get("A"), nodes.get("B"))
     return dict(approval=approval, nodes=nodes, ids=IDS, compatibility=status,
-                block=message, history=history())
+                block=message, history=history(), session=supervision.status(sessions), audit=supervision.audit())
 
 
-def run(params, sessions=()):
+def run(params, sessions=(), *, sample=None):
     source, dest, mode, kind = (params.get(k) for k in ("source", "dest", "mode", "kind"))
     text = params.get("text", "")
     if (any(type(v) is not str for v in (source, dest, mode, kind, text))
@@ -54,13 +55,23 @@ def run(params, sessions=()):
         return 400, {"error": "Enter 1–200 bytes of text."}
     if mode == "RF":
         broadcast = params.get("broadcast") is True
-        sender = approved_trial(sessions, (source, kind, broadcast))
+        hybrid = params.get("hybrid") is True
+        if hybrid and (not sample or sample.get("output_source") != "SIMULATED"
+                       or not sample["running"] or sample["sensor_status"] != "VALID"
+                       or sample["mesh"]["simulated"] or sample["impact"] or kind in ("TEXT", "IMPACT")
+                       or LEVELS[kind] != sample["level"] or sample["distance_cm"] != params.get("cm")):
+            return 409, {"error": "Wait for a stable matching SIMULATED proximity reading."}
+        if hybrid or "ticket" in params:
+            sender = supervision.consume(sessions, params)
+        else:
+            sender = approved_trial(sessions, (source, kind, broadcast))
         if not sender:
             return 409, {"error": BLOCK, "outcome": "BLOCKED"}
         core_only = any(link is not None and getattr(link, "expected", None) == IDS[dest]
                         and link.info().get("device", {}).get("rebroadcast") == "CORE_PORTNUMS_ONLY"
                         for link in sessions)
-        tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast, core_only=core_only)
+        tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast, core_only=core_only,
+                                distance_cm=sample["distance_cm"] if hybrid else TEST_DISTANCE_CM, hybrid=hybrid)
         return (202 if tx["outcome"] == "SUBMITTED" else 503), tx
     test_id = uuid4().hex
     common = dict(source=source, dest=dest, kind=kind, provenance="SIMULATED", test_id=test_id)

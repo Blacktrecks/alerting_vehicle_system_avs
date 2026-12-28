@@ -8,12 +8,14 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import api
 from .auth import require_token
-from sim import devices, radio_lab
+from sim import devices, radio_lab, supervision
+from .auth import configured
 from app import node
 
 from . import exports as exporter
 
 node.on_shutdown(radio_lab.clear)
+node.on_shutdown(supervision.close)
 
 NAV_ITEMS = [
     {"key": "dashboard", "label": "Driver Mode", "url": "/", "icon": "dashboard"},
@@ -246,7 +248,8 @@ def api_access(request):
 @api.owned
 def _pair_request(params):
     if params is not None:
-        return radio_lab.run(params, devices.bench_links() if params.get("mode") == "RF" else ())
+        return radio_lab.run(params, devices.bench_links() if params.get("mode") == "RF" else (),
+                             sample=api.state() if params.get("hybrid") is True else None)
     links = list(devices.radio_info().values())
     links.extend(d.get("link") or {} for d in devices.list_devices())
     return 200, radio_lab.inventory(links, devices.bench_links())
@@ -261,4 +264,15 @@ def api_radio_lab(request):
 @require_POST
 @require_token
 def _radio_test(request):
-    return _json(_pair_request(_params(request)))
+    params = _params(request)
+    if "ticket" in params or params.get("hybrid") is True or "action" in params:
+        if not configured() or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
+            return JsonResponse({"error": "Local dashboard authentication required"}, status=403)
+        if "action" in params:
+            return _json(_control(params))
+    return _json(_pair_request(params))
+
+
+@api.owned
+def _control(params):
+    return supervision.control(params, devices.bench_links())
