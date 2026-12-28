@@ -7,7 +7,13 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from . import api
+from .auth import require_token
+from sim import devices, radio_lab
+from app import node
+
 from . import exports as exporter
+
+node.on_shutdown(radio_lab.clear)
 
 NAV_ITEMS = [
     {"key": "dashboard", "label": "Driver Mode", "url": "/", "icon": "dashboard"},
@@ -235,3 +241,24 @@ def api_mode(request):
 def api_access(request):
     from .auth import configured
     return JsonResponse({"protected": bool(configured())})
+
+
+@api.owned
+def _pair_request(params):
+    if params is not None:
+        return radio_lab.run(params)
+    links = [devices.radio_info()["meshtastic"]]
+    links.extend(d.get("link") or {} for d in devices.list_devices())
+    return 200, radio_lab.inventory(links)
+
+
+def api_radio_lab(request):
+    if request.method == "GET":
+        return _json(_pair_request(None))
+    return _radio_test(request)
+
+
+@require_POST
+@require_token
+def _radio_test(request):
+    return _json(_pair_request(_params(request)))

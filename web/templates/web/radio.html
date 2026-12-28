@@ -15,13 +15,36 @@
       <p id="send-result" role="status"></p><p id="reply"></p>
     </article>
     <article class="card">
-      <h2>RF <span class="skip">BLOCKED</span></h2>
-      <p>Unknown bands and different primary channels. Peer RX unverified. Latency, RSSI and SNR unavailable.</p>
+      <h2>Real RF test <span class="skip">RF BLOCKED</span></h2>
+      <p><span id="pair-block">Physical compatibility unverified. Peer RX unverified.</span></p>
       <details><summary>Host broker · CLI only</summary>
         <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. Records move between host sessions only. Neither board receives the transfer.</p>
         <code>MCD_SIMULATE=auto MCD_GPIO_ENABLED=0 python -m sdc.radio_pair "$A" "$B"</code>
       </details>
       <a class="btn" href="/devices/">Discover &amp; manage devices →</a>
+    </article>
+    <article class="card card-wide">
+      <h2>Bidirectional test <span class="badge badge-sim">SIMULATED</span></h2>
+      <div id="pair-nodes">Checking USB sessions…</div>
+      <div class="toolbar">
+        <label>Sender <select id="pair-source"><option value="A">A · XIAO</option><option value="B">B · Wireless Paper</option></select></label>
+        <button id="pair-swap">⇄ Swap</button>
+        <label>Receiver <select id="pair-dest"><option value="B">B · Wireless Paper</option><option value="A">A · XIAO</option></select></label>
+        <label>Test <select id="pair-kind"><option>TEXT</option><option>CLEAR</option><option>CAUTION</option><option>WARNING</option><option>DANGER</option><option>IMPACT</option></select></label>
+        <input id="pair-text" aria-label="Test message" maxlength="200" placeholder="Message · 200 bytes">
+      </div>
+      <p id="pair-preview"></p>
+      <div class="toolbar">
+        <button class="btn-primary" id="pair-send">Send SIMULATED</button>
+        <button disabled>Send real RF text</button>
+        <button disabled>Send real RF test alert</button>
+      </div>
+      <p id="pair-result" role="status"></p>
+    </article>
+    <article class="card card-wide">
+      <h2>Pair history</h2>
+      <p>Latest 60 events · UTC · USB observations are unverified. Dashes indicate unavailable values.</p>
+      <div class="scroll"><table><thead><tr id="pair-head"></tr></thead><tbody id="pair-rows"></tbody></table></div>
     </article>
     <article class="card card-wide" id="messages-card">
       <h2>Packet monitor</h2><p>Select a record to inspect payload and identifiers. IDs identify local records. TX does not confirm delivery.</p>

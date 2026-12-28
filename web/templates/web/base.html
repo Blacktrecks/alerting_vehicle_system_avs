@@ -73,6 +73,9 @@
         {% if page != "dashboard" %}
         {% for item in nav %}{% if item.key == active %}<h1>{{ item.label }}</h1>{% endif %}{% endfor %}
         {% endif %}
+        {% if page == "overview" or page == "logs" %}
+        <article class="card"><h2>Radio Lab · latest reception</h2><p id="pair-latest">Checking…</p></article>
+        {% endif %}
         {% block content %}{% endblock %}
       </main>
     </div>
@@ -93,6 +96,9 @@
 
   <script src="{% static 'web/js/state_priority.js' %}"></script>
   <script src="{% static 'web/js/app.js' %}"></script>
+  {% if page == "radio" or page == "overview" or page == "logs" %}
+  <script src="{% static 'web/js/pair.js' %}"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

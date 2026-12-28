@@ -14,6 +14,7 @@ urlpatterns = [
     path("pulse/<str:output>/", token(views.api_pulse), name="api_pulse"),
     path("outputs/off/", token(views.api_outputs_off), name="api_outputs_off"),
     path("distance/read/", token(views.api_distance_read), name="api_distance_read"),
+    path("radio-lab/", views.api_radio_lab, name="api_radio_lab"),
     path("mesh/test/", token(views.api_mesh_test), name="api_mesh_test"),
     path("sim/reset/", token(views.api_sim_reset), name="api_sim_reset"),
     path("sim/distance/", token(views.api_sim_distance), name="api_sim_distance"),

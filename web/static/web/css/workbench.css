@@ -150,3 +150,6 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
 #demo-gate:empty {display:none}
 .chip small {display:block; font:600 11px var(--mono); color:var(--text)}
 #links {white-space:pre-line; font-size:16px}
+
+#pair-head th, #pair-rows td {white-space:nowrap; vertical-align:top}
+#pair-rows details {white-space:normal; min-width:10rem; max-width:20rem; overflow-wrap:anywhere}
