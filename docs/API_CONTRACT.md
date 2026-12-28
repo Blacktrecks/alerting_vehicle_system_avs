@@ -20,7 +20,7 @@ Use JSON POST bodies with the Django CSRF header. When DASHBOARD_TOKEN is config
 
 Use outcome when present and status otherwise. Legacy component status PASS can mean a software assertion passed. SIMULATED identifies simulated success. SKIPPED and BLOCKED describe unavailable prerequisites. An absent result means NOT RUN. No dashboard component PASS alone proves physical actuation or RF receipt. A stopped runtime displays RUNTIME STOPPED, an unavailable sample displays NO DATA unless a higher priority warning applies, and loss of polling displays CONNECTION LOST.
 
-The five tabs remain. /devices/ loads the registry page. /simulation/ and /tests/ select the corresponding Hardware subtab. No Phase 2 redesign is included.
+Phase 2 adds /overview/ and keeps the existing API. /devices/ opens the registry. /simulation/ and /tests/ open standalone workspaces. The legacy /hardware/?sub=sim-inputs and /hardware/?sub=test-report links render these same pages.
 
 ## Phase 1.5 Hardware Lab additions
 
