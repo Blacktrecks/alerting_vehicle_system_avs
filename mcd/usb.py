@@ -41,7 +41,7 @@ def USB_vOpen(channel):
     with _lock:
         if channel in _channels:
             return
-        error = config.serial_error(channel)
+        error = config.serial_error(channel, cfg)
         if error and not config.forces_simulation():
             raise USBError(error)       # ambiguous ports: the environment variable is required
         hw = serial is not None and os.path.exists(cfg["port"])

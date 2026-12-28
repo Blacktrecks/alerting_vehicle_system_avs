@@ -94,3 +94,57 @@ class OwnershipTests(unittest.TestCase):
         with patch.object(rte, "_mesh", real):
             self.assertEqual(rte.RTE_u16SendMeshAlert(1, 3, 10), 0)
             real.send_alert.assert_not_called()
+
+    def test_disconnect_while_opening_drops_completion(self):
+        started, release = threading.Event(), threading.Event()
+        iface = Mock()
+        link = MeshtasticLink(host="fixture", simulated=False)
+
+        def open_slowly():
+            started.set()
+            release.wait(2)
+            return iface
+
+        with patch.object(link, "_connect_blocking", side_effect=open_slowly):
+            link.connect(background=True)
+            self.assertTrue(started.wait(1))
+            closer = threading.Thread(target=link.disconnect)
+            closer.start()
+            try:
+                for _ in range(100):
+                    if link._closing:
+                        break
+                    threading.Event().wait(0.005)
+                self.assertTrue(link._closing)
+                self.assertFalse(link.connect())
+            finally:
+                release.set()
+                closer.join(2)
+            self.assertFalse(closer.is_alive())
+            self.assertFalse(link.is_connected())
+            iface.close.assert_called_once()
+
+    @patch("rte.ZigbeeLink.retry")
+    @patch("rte.MeshtasticLink.retry")
+    @patch("rte.ZigbeeLink.connect", return_value=False)
+    @patch("rte.MeshtasticLink.connect", return_value=False)
+    def test_radio_only_never_opens_gpio(self, mesh, zigbee, retry_mesh, retry_zigbee):
+        with patch.dict(os.environ, MCD_GPIO_ENABLED="0"), patch("mcd.pcs._open_chip") as chip:
+            try:
+                result = node.transition("hw", True)
+                self.assertTrue(result["ok"])
+                self.assertEqual(api.mode_state()[1]["subsystems"]["sensors"]["status"], "DISABLED")
+                self.assertEqual(api.pulse("led")[0], 409)
+                self.assertEqual(api.sim_distance(50)[0], 403)
+                chip.assert_not_called()
+            finally:
+                node.NODE_vStop()
+                rte.RTE_vSetMode(None)
+
+    def test_simultaneous_transitions_have_one_worker(self):
+        from concurrent.futures import ThreadPoolExecutor
+        node.NODE_vStart()
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            outcomes = list(pool.map(lambda _: api.set_mode("sim", True)[0], range(3)))
+        self.assertEqual(outcomes, [200] * 3)
+        self.assertEqual(sum(t.name == "node-runtime" for t in threading.enumerate()), 1)

@@ -112,8 +112,11 @@ class SerialTransport(Transport):
         if not self.is_open() or self._handle is None:
             return []
         try:
-            data = self._handle.read(self._handle.in_waiting or 64)
-        except Exception:
+            waiting = self._handle.in_waiting
+            data = self._handle.read(waiting) if waiting else b""
+        except Exception as exc:
+            self._error = type(exc).__name__
+            self.close()
             return []
         events: list[dict] = []
         if data:

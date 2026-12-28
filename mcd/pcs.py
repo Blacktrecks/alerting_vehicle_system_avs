@@ -21,6 +21,7 @@ PCS_PIN_ON = 1
 PCS_PIN_INVALID = 0xFF       # value returned for an invalid pin
 
 _lock = threading.RLock()
+active_chip = active_label = None
 _initialized = False
 _simulated = True
 _handle = None
@@ -207,7 +208,11 @@ def _open_chip():
             continue
         seen.add(chip)
         try:
-            return lgpio.gpiochip_open(chip)
+            global active_chip, active_label
+            handle = lgpio.gpiochip_open(chip)
+            active_chip = chip
+            active_label = _read_chip_label(chip)
+            return handle
         except Exception as exc:     # lgpio.error
             last = exc
     raise RuntimeError("cannot open gpiochip: %s" % (last,))
@@ -237,8 +242,9 @@ def PCS_vInit():
             return
         _simulated = config.gpio_disabled() or config.use_simulation(_hw_available())
         if not _simulated:
-            if lgpio is None:
-                raise RuntimeError("lgpio is not installed (pip install lgpio)")
+            reason = hw_reason()
+            if reason:
+                raise RuntimeError(reason)
             _handle = _open_chip()
         _initialized = True
         for pin in config.OUTPUT_PINS:
@@ -256,6 +262,8 @@ def PCS_vDeinit():
                     lgpio.gpio_write(_handle, pin, PCS_PIN_OFF)
                 lgpio.gpio_free(_handle, pin)
             lgpio.gpiochip_close(_handle)
+        global active_chip, active_label
+        active_chip = active_label = None
         _initialized = False
         _simulated = True
         _handle = None

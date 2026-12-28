@@ -57,13 +57,13 @@ class MeshtasticLink(AlertLinkMixin):
         self._connection_lock = threading.RLock()
         self._worker = self._lease = self._last_contact = None
         self._attempts = self._retry_at = 0
-        self._connecting = False
+        self._closing = self._connecting = False
         self._config_error: str | None = None
         self.port = port
         if not host and not port and modem:
             cfg = config.usb_config(config.USB_CH_MESHTASTIC)
             self.port = cfg["port"]
-            self._config_error = config.serial_error(config.USB_CH_MESHTASTIC)
+            self._config_error = config.serial_error(config.USB_CH_MESHTASTIC, cfg)
         if simulated is None:
             exists = bool(host) or (bool(self.port) and os.path.exists(self.port)) \
                 or self._config_error is not None
@@ -82,8 +82,10 @@ class MeshtasticLink(AlertLinkMixin):
             return self.transport.is_open() or bool(self.transport.open())
         limit = CONNECT_TIMEOUT if timeout is None else float(timeout)
         with self._connection_lock:
+            if self._closing:
+                return False
             if self._iface is not None:
-                return True
+                return self.is_connected()
             if self._config_error or not (self.port or self.host):
                 self._error = self._config_error or "missing endpoint"
                 return False
@@ -91,6 +93,7 @@ class MeshtasticLink(AlertLinkMixin):
                 return False
             self._attempts += 1
             self._connecting = True
+            self._deadline = time.monotonic() + (14 if background else limit)
             self._cancelled = False
             worker = self._worker = threading.Thread(target=self._open, name="mesh-open", daemon=True)
             worker.start()
@@ -110,7 +113,10 @@ class MeshtasticLink(AlertLinkMixin):
                 lease = ownership.acquire(self.port)
             iface = self._connect_blocking()
             with self._connection_lock:
-                if not self._cancelled and iface is not None:
+                if time.monotonic() > self._deadline:
+                    self._error = "connection timed out"
+                    self._cancelled = True
+                if not self._cancelled and iface is not None and iface.isConnected.is_set():
                     from pubsub import pub
                     pub.subscribe(self._on_receive, "meshtastic.receive")
                     self._subscribed = True
@@ -164,13 +170,14 @@ class MeshtasticLink(AlertLinkMixin):
             self.transport.close()
             return
         with self._connection_lock:
-            self._cancelled = True
+            self._closing = self._cancelled = True
             worker = self._worker
         if worker:
             worker.join()
         with self._connection_lock:
             self._attempts = self._retry_at = 0
             self._close()
+            self._closing = False
 
     def _close(self):
         iface, self._iface = self._iface, None
@@ -272,6 +279,7 @@ class MeshtasticLink(AlertLinkMixin):
                 info["port"] = self.port
         info["last_contact"] = self._last_contact
         info["owned"] = self._lease is not None
+        info["peer_status"] = "SIMULATED" if self.simulated else "UNKNOWN"
         info["usb_present"] = bool(self.port and os.path.exists(self.port))
         iface = self._iface
         if iface is not None:

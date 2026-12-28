@@ -1,13 +1,7 @@
-"""Scripted remote vehicles V2 (Heltec e-ink) and V3 (Seeed XIAO).
+"""SIMULATED vehicles sign and enqueue packets only on simulated transports.
 
-The two extra Meshtastic boards act as other vehicles: they send signed alert packets to the Pi so the
-whole chain (radio -> RTE -> ALR -> buzzer/LED -> dashboard) can be shown without extra vehicles.
-
-* Real board: set ``SIM_V2_PORT`` / ``SIM_V2_HOST`` (and ``SIM_V3_*``) to a serial port or TCP host;
-  the alert then travels over real LoRa to the Pi's own modem.
-* No board (simulation): the packet is produced by the same sdc code and handed directly to the
-  Pi's simulated receive queue. It never touches a radio, and the result says ``simulated: true``.
-* Zigbee scripts only work while the Pi's Zigbee link is simulated (no XBee for the extra vehicles).
+Use the separate verified pair diagnostic for physical nodes. Legacy SIM_*_PORT and
+SIM_*_HOST overrides cannot route scripted scenarios to real devices.
 """
 
 from __future__ import annotations

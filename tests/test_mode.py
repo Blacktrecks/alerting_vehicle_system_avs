@@ -77,6 +77,7 @@ class ModeTests(unittest.TestCase):
         for key in ("meshtastic", "zigbee"):
             self.assertIn(result["subsystems"][key]["state"], ("real", "simulated", "offline"))
 
+    @patch.dict(os.environ, MCD_GPIO_ENABLED="1")
     @patch("rte.ZigbeeLink")
     @patch("rte.MeshtasticLink")
     def test_hardware_mode_does_not_fall_back_silently(self, mesh, zigbee):

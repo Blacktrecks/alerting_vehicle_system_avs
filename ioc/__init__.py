@@ -21,6 +21,10 @@ _IOC_MAP = {
 }
 
 
+def gpio_disabled():
+    return config.gpio_disabled()
+
+
 def acquire_runtime():
     from mcd import ownership
     if not config.forces_simulation():
@@ -56,6 +60,8 @@ def IOC_vSetOutputPort(channel, value):
 
 def IOC_u16GetDistanceCm():
     """Distance in cm (2-400) from the ultrasonic sensor, IOC_DISTANCE_INVALID (0xFFFF) if invalid."""
+    if config.gpio_disabled():
+        return IOC_DISTANCE_INVALID
     return ultrasonic.US_u16ReadDistanceCm()
 
 
@@ -66,6 +72,8 @@ def IOC_u8GetDistanceStatus():
 
 def IOC_u8GetDistanceReadStatus():
     """Last distance read status: VALID, NO_TARGET or FAULT (see RTE constants)."""
+    if config.gpio_disabled():
+        return ultrasonic.US_READ_FAULT
     return ultrasonic.US_u8GetLastReadStatus()
 
 
@@ -95,7 +103,7 @@ def IOC_tModeState():
     elif config.gpio_disabled():
         state, reason = "disabled", "GPIO wiring not enabled"
     elif hw_reason is None:
-        state, reason = "real", "lgpio and a GPIO chip are present"
+        state, reason = "real", "GPIO enabled, sensor wiring unverified"
     elif config.forces_hardware():
         state, reason = "offline", hw_reason
     else:
@@ -112,12 +120,17 @@ def IOC_tLastMeasurement():
 def IOC_tGpioChip():
     """GPIO chip facts for /api/system/ (D6): chips under /dev, the one in use, its label."""
     import glob
-    found = [int(name[8:]) for name in sorted(glob.glob("/dev/gpiochip*"))
+    import os
+    found = [int(name[8:]) for name in sorted(map(os.path.basename, glob.glob("/dev/gpiochip*")))
              if name.startswith("gpiochip") and name[8:].isdigit()]
-    chip = pcs._resolve_gpiochip()
+    chip = pcs.active_chip
     return {"found": found, "in_use": chip,
-            "label": pcs._read_chip_label(chip) if chip is not None else None,
+            "label": pcs.active_label,
             "available": pcs.hw_available(), "reason": pcs.hw_reason()}
+
+
+def pin_table():
+    return [dict(row) for row in config.PIN_TABLE]
 
 
 def IOC_tPinLevels():

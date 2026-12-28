@@ -222,9 +222,9 @@ PIN_TABLE = [
 ]
 
 
-def serial_error(channel):
+def serial_error(channel, cfg=None):
     """Legacy default names are display hints only, never hardware assignments."""
-    cfg = usb_config(channel)
+    cfg = cfg or usb_config(channel)
     if cfg["error"]:
         return cfg["error"]
     if cfg["source"] == "default":
@@ -241,4 +241,4 @@ def serial_error(channel):
 
 
 def gpio_disabled():
-    return not forces_simulation() and os.getenv("MCD_GPIO_ENABLED", "1" if forces_hardware() else "0") != "1"
+    return not forces_simulation() and os.getenv("MCD_GPIO_ENABLED", os.getenv("MCD_HW_TESTS", "0")) != "1"
