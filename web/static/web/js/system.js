@@ -10,7 +10,7 @@ async function loadSystem() {
 
   addRow(body, "Versions", JSON.stringify(data.versions));
   const chip = data.gpiochip || {};
-  addRow(body, "GPIO chip", (chip.in_use || chip.label || "-") + " · " + ((chip.chips || []).join(", ")));
+  addRow(body, "GPIO chip", (chip.in_use || chip.label || "-") + " · " + ((chip.found || []).join(", ")));
   const byId = data.serial_by_id || {};
   addRow(body, "Serial by-id", byId.dir + " (" + (byId.exists ? "present" : "missing") + ")");
   Object.keys(byId.devices || {}).forEach(function (key) {
@@ -56,28 +56,25 @@ function paintMode(data) {
     const sub = mode.subsystems[name];
     const tr = el("tr");
     tr.appendChild(el("td", name));
-    tr.appendChild(el("td", sub.state, sub.state === "REAL" ? "pass" : (sub.state === "REFUSED" ? "fail" : "")));
+    tr.appendChild(el("td", sub.status, sub.status === "READY" ? "pass" : (sub.status === "ERROR" ? "fail" : "")));
     tr.appendChild(el("td", sub.reason || ""));
     body.appendChild(tr);
   });
 }
 
-document.getElementById("to-sim").addEventListener("click", function () { switchMode("simulation"); });
-document.getElementById("to-hw").addEventListener("click", function () { switchMode("hardware"); });
-
-document.getElementById("reset-counters").addEventListener("click", async function () {
-  confirmDialog("Reset counters", "Level counts, vibration edges and impacts go back to zero.", async function () {
-    const result = await api("/api/counters/reset/", "POST", {});
-    toast(result.ok ? "Counters reset" : (result.data.error || "refused"), !result.ok);
-    paintCounters();
-  });
-});
+document.getElementById("to-sim").addEventListener("click", function () { switchMode("sim"); });
+document.getElementById("to-hw").addEventListener("click", function () { switchMode("hw"); });
 
 document.getElementById("token-save").addEventListener("click", async function () {
-  const token = document.getElementById("token").value;
-  const result = await api("/api/access/token/", "POST", { token: token });
-  document.getElementById("token-notice").textContent = result.ok
-    ? "Token accepted for this session." : (result.data.error || "refused");
+  const field = document.getElementById("token");
+  const options = { method: "POST", headers: { "X-CSRFToken": CSRF, "X-Dashboard-Token": field.value } };
+  field.value = "";
+  const notice = document.getElementById("token-notice");
+  try {
+    const response = await fetch("/api/access/token/", options);
+    const data = await response.json();
+    notice.textContent = response.ok ? (data.protected ? "Session authorized." : "Protection is off.") : "Token refused.";
+  } catch (e) { notice.textContent = "Cannot reach the Pi."; }
 });
 
 loadSystem();

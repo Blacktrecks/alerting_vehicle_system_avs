@@ -23,13 +23,15 @@ function deviceRow(d) {
   const row = el("div", undefined, "row");
   row.append(el("b", d.label || d.id), el("span", d.state || "", "badge"),
     el("span", (d.role || "") + "  " + (d.address || d.port || ""), "small"));
+  if (d.link) row.append(el("span", d.link.error || JSON.stringify(d.link.device || {}), "small"));
   if (d.in_use_by_pi) {
     row.append(el("span", "used by the Pi's own radio", "badge badge-warn"));
     return row;
   }
-  [["Connect", "connect", ""], ["Test message", "test", ""],
+  [["Connect", "connect", ""], ["SIMULATED test", "test", ""],
    ["Disconnect", "disconnect", "Disconnect this device?"], ["Remove", "remove", "Remove this device from the list?"]]
     .forEach(function (a) {
+      if (a[1] === "test" && d.transport !== "sim" && !(d.link && d.link.simulated)) return;
       const b = el("button", a[0], "btn");
       b.type = "button";
       b.addEventListener("click", function () { action(d.id, a[1], a[2]); });
@@ -43,7 +45,7 @@ async function load() {
   if (!r.ok) { return; }
   const radios = document.getElementById("radios");
   radios.replaceChildren(
-    linkRow("LoRa Meshtastic modem (Heltec V3)", r.data.radios.meshtastic, r.data.radios.meshtastic.error || ""),
+    linkRow("LoRa Meshtastic modem", r.data.radios.meshtastic, r.data.radios.meshtastic.error || JSON.stringify(r.data.radios.meshtastic.device || {})),
     linkRow("Zigbee (XBee3)", r.data.radios.zigbee, r.data.radios.zigbee.error || ""));
   const vehicles = document.getElementById("vehicles");
   vehicles.replaceChildren();
@@ -71,11 +73,6 @@ document.getElementById("tcp-add").addEventListener("click", async function () {
   const r = await api("/api/devices/add/", "POST", {
     host: document.getElementById("tcp-host").value, port: document.getElementById("tcp-port").value });
   toast(r.ok ? "Device saved" : (r.data.message || "failed"), !r.ok);
-  load();
-});
-document.getElementById("mesh-test").addEventListener("click", async function () {
-  const r = await api("/api/mesh/test/", "POST", {});
-  toast(r.ok ? "Test message sent (" + r.data.sent_bytes + " bytes)" : (r.data.error || "failed"), !r.ok);
   load();
 });
 load();

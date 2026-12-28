@@ -2,9 +2,9 @@
 {% block title %}Dashboard — AVS{% endblock %}
 {% block content %}
   <h1>Dashboard</h1>
-  <section class="banner card" id="banner" data-state="CLEAR">
+  <section class="banner card" id="banner" data-state="NO DATA">
     <svg aria-hidden="true"><use href="#i-alert"/></svg>
-    <span class="word" id="banner-word">CLEAR</span>
+    <span class="word" id="banner-word">NO DATA</span>
     <span class="num" id="banner-distance">--</span>
     <span class="small" id="banner-trend"></span>
   </section>
@@ -60,7 +60,7 @@
     <ol class="log" id="demo-steps"></ol>
     <p class="small" id="demo-summary"></p>
     <p class="toolbar">
-      <a class="btn" href="/api/export/logs.txt">Download logs.txt</a>
+      <a class="btn" href="/api/export/logs.txt/">Download logs.txt</a>
     </p>
   </div>
 {% endblock %}

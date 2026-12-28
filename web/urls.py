@@ -21,6 +21,7 @@ urlpatterns = [
     path("sim/demo/status/", views.api_demo_status, name="api_demo_status"),
     path("sim/demo/start/", token(views.api_demo_start), name="api_demo_start"),
     path("sim/demo/stop/", token(views.api_demo_stop), name="api_demo_stop"),
+    path("access/token/", token(views.api_access), name="api_access"),
     path("mode/", token(views.api_mode), name="api_mode"),
     path("tests/", views.api_tests_list, name="api_tests_list"),
     path("tests/run/", token(views.api_tests_run), name="api_tests_run"),

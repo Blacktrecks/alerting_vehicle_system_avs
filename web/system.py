@@ -16,7 +16,9 @@ import sys
 import django
 from app import node
 from diag import DIAG_tPins, DIAG_tStepTime
-from rte import RTE_tGpioChip, RTE_tModeState
+from rte import RTE_tGpioChip
+from rte.sim_support import pin_table
+from .api import mode_state
 from sim.devices import list_devices
 
 # Variables this system reads (same names as config.py; literals so web does not import mcd).
@@ -54,19 +56,7 @@ def serial_by_id():
 def pins():
     """Pin table rows with the live level of every GPIO pin (the cached D3 snapshot)."""
     levels = DIAG_tPins()
-    return {"rows": _pin_table(), "levels": levels}
-
-
-def _pin_table():
-    import csv
-
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "docs", "pin_table.csv")
-    try:
-        with open(path, newline="", encoding="utf-8") as handle:
-            return list(csv.DictReader(handle))
-    except OSError:
-        return []
+    return {"rows": pin_table(), "levels": levels}
 
 
 def env_redacted():
@@ -84,7 +74,7 @@ def system():
     """The full snapshot document returned by GET /api/system/."""
     step = DIAG_tStepTime()
     total = step["steps"]
-    mode = RTE_tModeState()
+    mode = mode_state()[1]
     return {
         "versions": versions(),
         "gpiochip": gpiochip(),
@@ -95,6 +85,6 @@ def system():
         "step_time": {"last_ms": step["last_ms"], "max_ms": step["max_ms"],
                       "slow_steps": step["slow_steps"],
                       "avg_ms": round(step["total_ms"] / total, 2) if total else None},
-        "mode": {"mode": mode["mode"], "source": mode["source"]},
+        "mode": mode,
         "env": env_redacted(),
     }

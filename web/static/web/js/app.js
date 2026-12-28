@@ -19,7 +19,7 @@ let reconnectedTimer = null;
 
 async function api(path, method, body) {
   const controller = new AbortController();
-  const timer = setTimeout(function () { controller.abort(); }, FETCH_TIMEOUT_MS);
+  const timer = setTimeout(function () { controller.abort(); }, method === "POST" ? 20000 : FETCH_TIMEOUT_MS);
   const options = { method: method || "GET", headers: { "X-CSRFToken": CSRF }, signal: controller.signal };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -137,8 +137,8 @@ async function poll() {
     document.getElementById("badge-sim").hidden = !s.simulation.any;
     setChip("chip-mesh", "LoRa", s.mesh.connected, s.mesh.simulated, s.mesh.last_rx_age_s);
     setChip("chip-zigbee", "Zigbee", s.zigbee.connected, s.zigbee.simulated, s.zigbee.last_rx_age_s);
-    setModePill(s.mode || null);
-    beat();
+
+    if (s.running) beat();
     setStaleClass(false);
 
     if (!s.running) {
@@ -158,12 +158,10 @@ async function poll() {
     setChip("chip-zigbee", "Zigbee", false, false);
 
     const age = lastOkMs ? Math.round((Date.now() - lastOkMs) / 1000) : null;
-    if (age !== null && age >= 2) {
+    if (age === null || age >= 2) {
       setStaleClass(true);
       setBanner("offline", "NO DATA: cannot reach the Pi");
-      showLost(age);
-    } else if (lastOkMs === null) {
-      setBanner("loading", "Connecting\u2026");
+      showLost(age || 0);
     }
 
     /* Keep polling even when hidden so recovery is detected quickly. */
@@ -181,10 +179,19 @@ function onReconnected() {
   }, 3000);
 }
 
+const modeNames = { simulation: "sim", hardware: "hw", "1": "sim", "0": "hw" };
+async function refreshMode() {
+  const result = await api("/api/system/");
+  if (result.ok) setModePill(result.data.mode.mode);
+}
+refreshMode();
+setInterval(refreshMode, 5000);
+
 function setModePill(mode) {
+  mode = modeNames[mode] || mode;
   if (!mode) return;
   document.querySelectorAll(".mode-pill button").forEach(function (b) {
-    b.classList.toggle("active", b.dataset.mode === mode);
+    b.classList.toggle("active", (modeNames[b.dataset.mode] || b.dataset.mode) === mode);
   });
 }
 
@@ -203,10 +210,12 @@ function confirmDialog(title, text, onYes) {
 }
 
 async function switchMode(mode) {
+  mode = modeNames[mode] || mode;
   confirmDialog("Switch mode", "Outputs will be switched off, the runtime restarts and takes a few seconds. " +
     "Confirm to switch to " + mode + ".", async function () {
     const result = await api("/api/mode/", "POST", { mode: mode, confirm: true });
     if (!result.ok) { toast("Mode stays as it was: " + (result.data.error || "refused"), true); return; }
+    setModePill(result.data.mode);
     const subs = result.data.subsystems || {};
     const lines = Object.keys(subs).map(function (k) {
       return k + ": " + subs[k].state + (subs[k].reason ? " (" + subs[k].reason + ")" : "");

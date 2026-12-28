@@ -57,7 +57,7 @@ function drawSparkline() {
   // No target reads as null: plot them at the baseline so a flat "nothing detected"
   // line is still visible inside the box instead of hugging the top edge.
   // x spans the box by the points actually held, so a short history is not a stub.
-  const n = Math.max(history.length, 1);
+  const n = Math.max(history.length, 2);
   const points = history.map(function (cm, i) {
     const x = (i / (n - 1)) * 300;
     const y = cm === null ? 56 : 60 - (Math.min(cm, MAX_CM) / MAX_CM) * 56;
@@ -73,9 +73,9 @@ function paintRemote(s) {
   if (!alerts.length) { box.appendChild(el("p", "None received.", "small")); return; }
   alerts.slice(0, 3).forEach(function (a) {
     const row = el("div", "", "remote-row" + (a.age_s !== undefined && a.age_s < 30 ? " fresh" : " expired"));
-    row.appendChild(el("span", new Date(a.time * 1000).toLocaleTimeString()));
+    row.appendChild(el("span", a.radio));
     row.appendChild(el("span", "level " + a.level, "num"));
-    row.appendChild(el("span", a.source || "remote", "small"));
+    row.appendChild(el("span", (a.name || "remote") + " " + (s[a.radio].simulated ? "SIMULATED" : ""), "small"));
     row.appendChild(el("span", a.age_s === undefined ? "" : a.age_s + " s", "small mono"));
     box.appendChild(row);
   });
@@ -107,7 +107,7 @@ async function demoStatus() {
 
 document.getElementById("demo-start").addEventListener("click", async function () {
   const result = await api("/api/sim/demo/start/", "POST", {});
-  toast(result.ok ? "Demo started" : (result.data.error || "refused"), !result.ok);
+  toast(result.status === 202 ? "SIMULATED demo started" : (result.data.error || result.data.result?.detail || "refused"), !result.ok);
   demoStatus();
 });
 

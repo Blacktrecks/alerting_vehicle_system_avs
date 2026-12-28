@@ -21,7 +21,7 @@ function filterParams() {
 }
 
 function columns(rows) {
-  const keys = ["time", "radio", "direction", "result", "from", "text"];
+  const keys = ["time", "radio", "direction", "result", "source", "dest", "raw_hex", "provenance"];
   rows.forEach(function (row) {
     Object.keys(row).forEach(function (key) {
       if (keys.indexOf(key) < 0 && keys.length < 9) keys.push(key);
@@ -72,12 +72,14 @@ document.getElementById("packet-close").addEventListener("click", function () {
 });
 
 document.getElementById("pause").addEventListener("click", function () {
+  document.getElementById("resume").disabled = false;
   paused = true;
   clearInterval(timer);
   timer = null;
 });
 
 document.getElementById("resume").addEventListener("click", function () {
+  document.getElementById("resume").disabled = true;
   paused = false;
   loadPackets();
   start();

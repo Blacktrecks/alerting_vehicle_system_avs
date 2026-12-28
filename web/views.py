@@ -49,7 +49,7 @@ def page_dashboard(request):
 
 @require_GET
 def page_devices(request):
-    return render(request, "web/radio.html", _page_context(request, "radio", subtab="devices"))
+    return render(request, "web/devices.html", _page_context(request, "radio"))
 
 
 @require_GET
@@ -213,3 +213,9 @@ def api_mode(request):
         p = _params(request)
         return _json(api.set_mode(p.get("mode", ""), api.parse_confirm(p.get("confirm"))))
     return _json(api.mode_state())
+
+
+@require_POST
+def api_access(request):
+    from .auth import configured
+    return JsonResponse({"protected": bool(configured())})

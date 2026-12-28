@@ -28,19 +28,21 @@ async function loadPins() {
     const tr = el("tr");
     const pin = row.pin || row.name || row.gpio || "";
     tr.appendChild(el("td", String(pin), "mono"));
-    tr.appendChild(el("td", row.label || row.net || ""));
-    tr.appendChild(el("td", row.function || row.role || ""));
-    const level = levels[pin];
+    tr.appendChild(el("td", row.signal_name || row.label || ""));
+    tr.appendChild(el("td", row.signal_type || row.role || ""));
+    const level = levels[row.signal_name];
     tr.appendChild(el("td", level === undefined ? "-" : String(level), "num"));
     body.appendChild(tr);
   });
 }
 
 async function runJob(name) {
-  const out = document.getElementById(name.replace(/_/g, "-") + "-result");
+  const out = document.getElementById("run-" + name).closest("article").querySelector("span.small");
   const result = await api("/api/tests/run/", "POST", { name: name, confirm: true });
   const row = result.data.results && result.data.results[0];
-  if (out) out.textContent = row ? row.status + ": " + row.detail : (result.data.error || "refused");
+  if (!row) toast(result.data.error || "Test unavailable", true);
+  (result.data.results || []).forEach(function (item) { reports[item.name] = item; });
+  if (out && row) out.textContent = (row.outcome || row.status) + " " + row.detail;
   loadReport();
 }
 
@@ -60,30 +62,31 @@ async function pulse(output) {
 document.getElementById("pulse-buzzer").addEventListener("click", function () { pulse("buzzer"); });
 document.getElementById("pulse-led").addEventListener("click", function () { pulse("led"); });
 
+const reports = {};
 async function loadReport() {
   const result = await api("/api/tests/");
   if (!result.ok) return;
   const body = document.getElementById("test-rows");
   body.innerHTML = "";
   (result.data.results || []).forEach(function (row) {
+    reports[row.name] = row;
+    const button = document.getElementById("run-" + row.name);
+    if (button) button.closest("article").querySelector("span.small").textContent = (row.outcome || row.status) + " " + row.detail;
+  });
+  Object.values(reports).forEach(function (row) {
     const tr = el("tr");
     tr.appendChild(el("td", row.name));
-    tr.appendChild(el("td", row.status, row.status === "PASS" ? "pass" : (row.status === "FAIL" ? "fail" : "skip")));
+    tr.appendChild(el("td", row.outcome || row.status, (row.outcome || row.status) === "PASS" ? "pass" : (row.status === "FAIL" ? "fail" : "skip")));
     tr.appendChild(el("td", row.detail || ""));
     body.appendChild(tr);
   });
 }
 
-document.getElementById("run-all").addEventListener("click", function () {
-  runJob("all");
-});
-
 async function loadHistory() {
   const history = await api("/api/sensors/history/?seconds=30&limit=60");
   if (!history.ok) return;
   drawChart("distance-chart", history.data.rows || [], "distance_cm", 1000, "var(--purple)");
-  const vibration = await api("/api/sensors/history/?seconds=30&limit=60");
-  drawChart("vibration-chart", vibration.data.rows || [], "edges", 20, "var(--green)");
+  drawChart("vibration-chart", history.data.vibration || [], "edges", 20, "var(--green)");
 }
 
 function drawChart(id, rows, key, max, colour) {
@@ -111,13 +114,13 @@ document.getElementById("dist-slider").addEventListener("input", function (e) {
 
 document.getElementById("vib-set").addEventListener("click", async function () {
   const count = Number(document.getElementById("vib-count").value);
-  const result = await api("/api/sim/vibration/", "POST", { edges: count, confirm: true });
+  const result = await api("/api/sim/vibration/", "POST", { count: count, confirm: true });
   document.getElementById("sim-result").textContent = result.ok ? "edges " + count : (result.data.error || "refused");
 });
 
 document.getElementById("alert-send").addEventListener("click", async function () {
   const level = Number(document.getElementById("alert-level").value);
-  const result = await api("/api/sim/remote_alert/", "POST", { level: level, confirm: true });
+  const result = await api("/api/sim/remote-alert/", "POST", { vehicle: "V2", script: ["clear", "caution", "warning", "danger", "impact"][level] });
   document.getElementById("sim-result").textContent = result.ok ? "alert " + level : (result.data.error || "refused");
 });
 
@@ -125,3 +128,7 @@ loadPins();
 loadHistory();
 loadReport();
 setInterval(loadHistory, 2000);
+setInterval(loadReport, 1500);
+setInterval(loadPins, 3000);
+const initial = document.getElementById("sub-bench").dataset.initial;
+if (["sim-inputs", "test-report"].includes(initial)) showSub(initial);

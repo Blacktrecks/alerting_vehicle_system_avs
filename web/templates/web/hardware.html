@@ -9,7 +9,7 @@
     <button type="button" data-sub="test-report">Test report</button>
   </div>
 
-  <section class="grid" id="sub-bench">
+  <section class="grid" id="sub-bench" data-initial="{{ subtab }}">
     <article class="card card-wide" id="pins-card">
       <h2>Pins</h2>
       <table>
@@ -54,8 +54,8 @@
     <article class="card card-wide" id="radios-card">
       <h2>Radios</h2>
       <div class="toolbar">
-        <button type="button" class="btn" id="run-mesh_loopback">Meshtastic test</button>
-        <button type="button" class="btn" id="run-zigbee_loopback">Zigbee test</button>
+        <button type="button" class="btn" id="run-mesh_loopback">Meshtastic simulated loopback</button>
+        <button type="button" class="btn" id="run-zigbee_loopback">Zigbee simulated loopback</button>
         <span class="small" id="radio-result"></span>
       </div>
     </article>
@@ -85,8 +85,8 @@
     <article class="card card-wide">
       <h2>Test report</h2>
       <div class="toolbar">
-        <button type="button" class="btn btn-primary" id="run-all">Run all tests</button>
-        <a class="btn" href="/api/export/tests.json">Download tests.json</a>
+        <button type="button" class="btn btn-primary" id="run-all">Run component tests</button>
+        <a class="btn" href="/api/export/tests.json/">Download tests.json</a>
       </div>
       <table>
         <thead><tr><th>Test</th><th>Status</th><th>Detail</th></tr></thead>

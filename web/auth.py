@@ -50,6 +50,6 @@ def require_token(view):
                                 status=401)
         response = view(request, *args, **kwargs)
         if request.COOKIES.get(COOKIE) != value and hasattr(response, "set_cookie"):
-            response.set_cookie(COOKIE, value, httponly=True, samesite="Lax")
+            response.set_cookie(COOKIE, value, httponly=True, samesite="Lax", secure=request.is_secure())
         return response
     return wrapper

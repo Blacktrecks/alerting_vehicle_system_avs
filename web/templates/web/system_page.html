@@ -28,29 +28,28 @@
     <article class="card" id="export-card">
       <h2>Export center</h2>
       <div class="toolbar">
-        <a class="btn" href="/api/export/logs.txt">logs.txt</a>
-        <a class="btn" href="/api/export/logs.jsonl">logs.jsonl</a>
-        <a class="btn" href="/api/export/packets.csv">packets.csv</a>
-        <a class="btn" href="/api/export/sensors.csv">sensors.csv</a>
-        <a class="btn" href="/api/export/tests.json">tests.json</a>
-        <a class="btn btn-primary" href="/api/export/bundle.zip">bundle.zip</a>
+        <a class="btn" href="/api/export/logs.txt/">logs.txt</a>
+        <a class="btn" href="/api/export/logs.jsonl/">logs.jsonl</a>
+        <a class="btn" href="/api/export/packets.csv/">packets.csv</a>
+        <a class="btn" href="/api/export/sensors.csv/">sensors.csv</a>
+        <a class="btn" href="/api/export/tests.json/">tests.json</a>
+        <a class="btn btn-primary" href="/api/export/bundle.zip/">bundle.zip</a>
       </div>
       <p class="small" id="export-meta"></p>
     </article>
 
     <article class="card" id="access-card">
       <h2>Access</h2>
-      <p class="small" id="token-notice">No token required (DASHBOARD_TOKEN unset): the page is open on this machine only.</p>
+      <p class="small" id="token-notice">Enter the dashboard token if protection is enabled.</p>
       <div class="toolbar">
-        <input id="token" placeholder="dashboard token" aria-label="Dashboard token">
+        <input id="token" type="password" placeholder="dashboard token" aria-label="Dashboard token">
         <button type="button" class="btn btn-primary" id="token-save">Save for this session</button>
       </div>
     </article>
 
     <article class="card" id="maintenance-card">
-      <h2>Maintenance</h2>
+      <h2>Counters</h2>
       <div class="toolbar">
-        <button type="button" class="btn btn-stop" id="reset-counters">Reset counters</button>
         <span class="small" id="counters-line"></span>
       </div>
     </article>

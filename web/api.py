@@ -26,6 +26,12 @@ EVENTS_IN_STATE = 30
 MESH_TEST_TEXT = "TEST-MESH Pi proximity-warning"
 
 
+def _stop_demo():
+    if demo.state["running"]:
+        demo.stop(node.NODE_tRuntime())
+
+
+node.on_shutdown(_stop_demo)
 node.on_shutdown(devices.close)
 node.on_shutdown(vehicles.reset_vehicles)
 
@@ -128,6 +134,8 @@ def pulse(output, duration_ms=None):
         return _err(400, "duration_ms must be 1-%d" % PULSE_MAX_MS)
     if not node.NODE_bIsRunning():
         return _err(503, "runtime is not running")
+    if node.NODE_tModeState()["subsystems"]["sensors"]["state"] == "disabled":
+        return _err(409, "GPIO disabled")
     if node.NODE_bAlertActive():
         return _err(409, "refused: a real alert is active")
     if not node.NODE_bRequestPulse(output, duration):
@@ -144,7 +152,21 @@ def outputs_off():
 
 def mode_state():
     """GET /api/mode/ (D4): mode, source and the per-subsystem state."""
-    return 200, {"ok": True, **node.NODE_tModeState()}
+    snapshot = node.NODE_tModeState()
+    for name, row in snapshot["subsystems"].items():
+        state = row["state"]
+        row["status"] = {"real": "READY", "offline": "DISCONNECTED"}.get(state, state.upper())
+        if row.get("reason", "").startswith("DISABLED"):
+            row["status"] = "DISABLED"
+        elif state == "offline" and name != "sensors":
+            info = devices.radio_info()[name]
+            if info.get("state") == "connecting":
+                row["status"] = "CONNECTING"
+            elif info.get("error"):
+                row["status"] = "ERROR"
+        elif state == "real" and name == "zigbee":
+            row.update(status="DEGRADED", reason="Serial open only, peer unverified")
+    return 200, {"ok": True, **snapshot}
 
 
 def set_mode(mode, confirm):
@@ -164,6 +186,8 @@ def distance_read():
 
 @owned
 def mesh_test(text=MESH_TEST_TEXT):
+    if not devices.radio_info()["meshtastic"].get("simulated"):
+        return _err(409, "RF blocked. Use the verified pair diagnostic.")
     sent = RTE_u16SendMeshText(text)
     if sent <= 0:
         return _err(502, "Meshtastic link is not connected")
@@ -212,7 +236,15 @@ def _wait(predicate, timeout_s=1.5):
 
 
 def _result(name, status, detail):
-    return {"name": name, "status": status, "detail": detail}
+    simulated = (devices.radio_info()[name].get("simulated") if name in ("meshtastic", "zigbee")
+                 else SIM_bSensorsSimulated() and name != "rte")
+    if simulated and "SIMULATED" not in detail:
+        detail = "SIMULATED " + detail
+    outcome = {"SKIP": "SKIPPED", "REFUSED": "BLOCKED"}.get(status, status)
+    if simulated and status == "PASS":
+        outcome = "SIMULATED"
+    return {"name": name, "status": status, "detail": detail, "outcome": outcome,
+            "simulated": bool(simulated)}
 
 
 def _t_buzzer_led():
@@ -254,6 +286,8 @@ def _t_vibration():
 def _t_mesh():
     if not RTE_u8GetMeshStatus():
         return _result("meshtastic", "FAIL", "link not connected")
+    if not devices.radio_info()["meshtastic"].get("simulated"):
+        return _result("meshtastic", "BLOCKED", "Use the verified pair test for RF")
     sent = node.execute(RTE_u16SendMeshText, MESH_TEST_TEXT)
     simulated = devices.radio_info()["meshtastic"].get("simulated")
     suffix = " (SIMULATED)" if simulated else ""
@@ -301,7 +335,7 @@ def tests_run(name):
     result appears later in ``test_results()``. The response says so instead of pretending it ran.
     """
     if name == "all":
-        return 200, {"results": [fn() for fn in TESTS.values()]}
+        return 200, {"results": [_component(key) for key in TESTS]}
     if name not in TESTS:
         if name not in JOBS.JOBS:
             return _err(404, "unknown test")
@@ -312,7 +346,14 @@ def tests_run(name):
             return 202, {"results": [{"name": name, "status": "RUNNING",
                                       "detail": "job queued in the runtime thread", "data": {}}]}
         return 200, {"results": [immediate]}
-    return 200, {"results": [TESTS[name]()]}
+    return 200, {"results": [_component(name)]}
+
+
+def _component(name):
+    if (name in ("buzzer_led", "vibration", "ultrasonic") and
+            node.NODE_tModeState()["subsystems"]["sensors"]["state"] == "disabled"):
+        return _result(name, "BLOCKED", "GPIO disabled")
+    return TESTS[name]()
 
 
 # ------------------------------------------------------------------------------ demo
@@ -338,7 +379,7 @@ def demo_status():
 def demo_stop():
     if not demo.state["running"]:
         return _err(400, "the demo is not running")
-    result = node.execute(demo.stop, node.NODE_tRuntime())
+    result = node.execute(lambda: demo.stop(node.NODE_tRuntime()))
     return 200, {"result": result}
 
 
@@ -348,10 +389,12 @@ def devices_state():
                  "devices": devices.list_devices(), "log": devices.device_log()[-50:]}
 
 
+@owned
 def devices_scan():
     return 200, devices.scan()
 
 
+@owned
 def devices_add_tcp(host, port=None):
     parsed = 4403 if port in (None, "") else parse_int(port)
     result = devices.add_tcp(host, parsed if parsed is not None else -1)

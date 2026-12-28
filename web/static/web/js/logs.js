@@ -33,20 +33,17 @@ async function loadLog() {
 }
 
 document.getElementById("pause").addEventListener("click", function () {
+  document.getElementById("resume").disabled = false;
   paused = true;
   clearInterval(timer);
   timer = null;
 });
 
 document.getElementById("resume").addEventListener("click", function () {
+  document.getElementById("resume").disabled = true;
   paused = false;
   loadLog();
   start();
-});
-
-document.getElementById("debug-toggle").addEventListener("click", async function () {
-  const result = await api("/api/logs/debug/", "POST", {});
-  toast(result.ok ? "DEBUG " + (result.data.debug ? "on" : "off") : (result.data.error || "refused"), !result.ok);
 });
 
 document.getElementById("copy-visible").addEventListener("click", function () {

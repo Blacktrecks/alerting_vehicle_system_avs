@@ -6,6 +6,7 @@ const STATE_PRIORITY = ["CONNECTION LOST", "SENSOR FAULT", "IMPACT", "DANGER", "
 
 function resolveState(s) {
   if (!s || s.connection_lost) return "CONNECTION LOST";
+  if (s.running === false) return "RUNTIME STOPPED";
   if (s.sensor_fault) return "SENSOR FAULT";
   if (s.impact) return "IMPACT";
   const level = Number(s.level || 0);
@@ -13,6 +14,7 @@ function resolveState(s) {
   if (level === 2) return "WARNING";
   if (level === 1) return "CAUTION";
   if (s.no_target) return "NO TARGET";
+  if (s.distance_cm === null || (s.running && s.distance_cm === undefined)) return "NO DATA";
   return "CLEAR";
 }
 

@@ -65,7 +65,7 @@ def sensor_history(params):
     limit = min(int(params.get("limit", 200) or 200), 1000)
     rows = DIAG_tQuery("sensor", limit, within_seconds=seconds)
     return 200, {"kind": "sensor", "seconds": seconds, "count": len(rows), "rows": rows,
-                  "meta": meta()}
+                  "vibration": DIAG_tQuery("vibration", limit, within_seconds=seconds), "meta": meta()}
 
 
 def _seconds(value):
