@@ -124,11 +124,27 @@ class OwnershipTests(unittest.TestCase):
             self.assertFalse(link.is_connected())
             iface.close.assert_called_once()
 
+    def test_busy_runtime_rolls_back_before_gpio_or_serial(self):
+        with tempfile.TemporaryDirectory() as root, patch("ioc.RUNTIME_RESOURCE", root), \
+                ownership.acquire(root), patch("rte.IOC_vInit", wraps=rte.IOC_vInit) as init:
+            result = node.NODE_tSwitchMode("hw", True)
+            self.assertFalse(result["ok"])
+            self.assertIn("resource busy", result["error"])
+            self.assertTrue(result["rolled_back"])
+            self.assertTrue(config.forces_simulation())
+            init.assert_called_once_with()  # simulation rollback only
+
     @patch("rte.ZigbeeLink.retry")
     @patch("rte.MeshtasticLink.retry")
     @patch("rte.ZigbeeLink.connect", return_value=False)
     @patch("rte.MeshtasticLink.connect", return_value=False)
     def test_radio_only_never_opens_gpio(self, mesh, zigbee, retry_mesh, retry_zigbee):
+        # Exercise real flock semantics independently of a running bench server.
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        lease = patch("ioc.RUNTIME_RESOURCE", root.name + "/runtime")
+        lease.start()
+        self.addCleanup(lease.stop)
         with patch.dict(os.environ, MCD_GPIO_ENABLED="0"), patch("mcd.pcs._open_chip") as chip:
             try:
                 result = node.transition("hw", True)

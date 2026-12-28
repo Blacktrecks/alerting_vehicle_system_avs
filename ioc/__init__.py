@@ -25,14 +25,21 @@ def gpio_disabled():
     return config.gpio_disabled()
 
 
+RUNTIME_RESOURCE = "/run/avs-runtime"
+
+
 def acquire_runtime():
     from mcd import ownership
     if not config.forces_simulation():
-        return ownership.acquire("/run/avs-runtime")
+        return ownership.acquire(RUNTIME_RESOURCE)
 
 
 def IOC_vInit():
     """Initialize the sensors: ultrasonic pins and the edge counters of the vibration inputs."""
+    # A shutdown write can lazily initialize PCS before the runtime owns it.
+    if pcs._initialized and pcs.PCS_bIsSimulated() and config.forces_hardware() and not (
+            config.gpio_disabled() or config.simulate_gpio()):
+        IOC_vDeinit()
     pcs.PCS_vInit()
     ultrasonic.US_vInit()
     for pin in config.vibration_pins():

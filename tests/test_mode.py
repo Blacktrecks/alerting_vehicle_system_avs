@@ -1,6 +1,7 @@
 """D4: runtime mode switch (mcd.config override, app/node, /api/mode/)."""
 
 import os
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -80,6 +81,12 @@ class ModeTests(unittest.TestCase):
     @patch("rte.ZigbeeLink")
     @patch("rte.MeshtasticLink")
     def test_hardware_mode_does_not_fall_back_silently(self, mesh, zigbee):
+        # Exercise real flock semantics independently of a running bench server.
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        lease = patch("ioc.RUNTIME_RESOURCE", root.name + "/runtime")
+        lease.start()
+        self.addCleanup(lease.stop)
         for failure in ("library", "chip", "open", None):
             gpio = None if failure == "library" else Mock()
             chips = [] if failure == "chip" else ["/dev/gpiochip0"]
