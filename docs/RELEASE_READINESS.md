@@ -1,10 +1,10 @@
 # Demonstration release readiness · 28 December 2026
 
-**Ready for the local SIMULATED demonstration. Physical acceptance remains blocked.** Use the [tested startup command and walkthrough](DEMO_SCRIPT.md). The [Phase 2.5 report](PHASE_2_5_REPORT.md) records verification and limitations.
+**Ready for the local SIMULATED demonstration and supervised hybrid private-channel broadcasts.** [Phase 3C](PHASE_3C_REPORT.md) verified decoded text, signed alerts and CLEAR in both directions. Direct addressing failed with NO_CHANNEL. XIAO may require a restart. Physical GPIO remains unverified. Use the [tested startup command and walkthrough](DEMO_SCRIPT.md). The [Phase 2.5 report](PHASE_2_5_REPORT.md) records verification and limitations.
 
 ## Startup review
 
-- The development command binds loopback and uses `--noreload` for one process. It forces simulation, disables physical tests and GPIO, and selects simulated radios. Confirm the labels before presenting. Do not select hardware profiles or connect external devices.
+- The development command binds loopback and uses `--noreload` for one process. It forces simulation, disables physical tests and GPIO, and selects simulated radios. Confirm the labels before presenting. For the separate hybrid demonstration use [profile 2](RUN_PROFILES.md).
 - Both shell scripts passed `bash -n`. The current checkout lacks execute bits on the installer and kiosk script. Invoke a script through Bash if needed during later authorized deployment. The kiosk unit already uses `/bin/bash`. The installer enables and starts units immediately. Do not run it for this demo.
 - The installer resolves the repository, invoking user and home, and expects `.venv/bin/python` and `.env`. These paths and `manage.py` exist. Both substituted service templates passed `systemd-analyze verify` on temporary copies. No unit was installed, enabled or started. The service binds all interfaces and reads its own environment. Review exposure, authentication, GPIO settings and static assets before deployment.
 - The optional kiosk checks Chromium-family executables and waits for the dashboard on port 8000. Chromium, curl and xset were found. The script proceeds after its retry loop even if the server never responds. Graphical login, X authority, fullscreen behavior, startup timing and touch input still require Pi acceptance.
@@ -28,7 +28,7 @@ This is a working traceability map. L2 groups the system requirements and hardwa
 | SIMULATED LINK | An open software link. Simulation takes priority even if a USB path exists. |
 | USB CONNECTED | Local owned serial session and present USB path. A serial opening alone cannot establish protocol or peer readiness. |
 | PROTOCOL READY | Local LoRa Meshtastic handshake. TCP sessions do not imply USB ownership. |
-| RF BLOCKED | No dashboard physical transmission. Band variants are unresolved and primary channel metadata differs. |
-| PEER RX VERIFIED | Reserved for independent physical receipt of the matching transmission. No such evidence is available. The UI leaves peer RX unverified. |
+| RF BLOCKED | No physical submission is currently authorized. Check both sessions, settings and the one-use release. |
+| RF VERIFIED | Fresh matching decoded callback from the intended receiving USB session. Broadcast reception does not establish direct delivery or an ACK. |
 
-See the [prior USB inventory](HARDWARE_INVENTORY.md) and [breadboard checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Wiring, ECHO protection, physical sensor accuracy and response, LED and buzzer operation, Zigbee serial and peer tests, RF compatibility, boot and shutdown remain open. No academic report or presentation is included.
+See the [prior USB inventory](HARDWARE_INVENTORY.md) and [breadboard checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md). Wiring, ECHO protection, physical sensor accuracy and response, LED and buzzer operation, Zigbee serial and peer tests, direct messages, sustained radio stability and service boot and shutdown remain open. No academic report or presentation is included.

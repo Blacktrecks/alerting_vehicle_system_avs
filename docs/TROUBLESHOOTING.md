@@ -1,5 +1,7 @@
 # Troubleshooting AVS
 
+For the [hybrid profile](RUN_PROFILES.md), check both USB paths with `ls -l /dev/serial/by-id/`. If XIAO disappears, reseat only its data cable and leave Heltec connected. The runtime retries with backoff up to 32 seconds and checks the identity again. If the device is absent from `lsusb`, software cannot reopen it. For NO_CHANNEL, record the routing failure, recheck both live primary profiles and compare a separately authorized private-channel broadcast with direct messaging. Never infer delivery from a routing response. Both direct tests returned NO_CHANNEL while broadcast passed. If XIAO is present but MeshInterfaceError persists, leave the runtime retrying. A brief board restart restored a previously silent session. Check the ID, firmware and AVS_TEST match again. Do not erase the board or change keys to diagnose a handshake.
+
 Start at the first failing check. Use the repository root and the [installation environment](INSTALLATION_GUIDE.md). Never use a hardware mode switch to troubleshoot the demo. Isolate power before inspecting wiring. Resume physical checks only under the [acceptance checklist](BREADBOARD_ACCEPTANCE_CHECKLIST.md).
 
 | Symptom | Check and expected result | Recovery |

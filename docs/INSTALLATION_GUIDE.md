@@ -1,5 +1,7 @@
 # Install AVS on a Raspberry Pi 5
 
+The [Phase 3C hybrid profile](RUN_PROFILES.md) uses the existing Meshtastic Python library and two USB serial sessions. No Heltec V3, physical GPIO or additional packages are needed for that profile. Keep the primary key and rollback material outside the checkout.
+
 Use Raspberry Pi OS 64-bit with Python 3.11+ and a normal user. Start with the header disconnected. These are instructions for a fresh machine. Phase 2.6 used the existing environment. For Debian without Pi hardware use simulation and omit Pi-specific packages and groups.
 
 ## Prepare the host

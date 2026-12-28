@@ -1,4 +1,44 @@
-# Phase 3B · LoRa Meshtastic bench procedure
+# Phase 3C · Real LoRa Meshtastic trials
+
+Read [current results](PHASE_3C_REPORT.md) first. Use the [profile preparation](RUN_PROFILES.md) to define A (XIAO) and B (Wireless Paper). Both boards must report the expected ID, EU_868, LONG_FAST, slot 1, +1 dBm, TX enabled, no offset or override, duty enforcement, MQTT off, ignore MQTT on and only primary AVS_TEST with both bridges off. The test Pi retains the private channel material under ~/.local/state/avs/phase3b. Never print it. Confirm the attached antennas, band, permission, ERP, available airtime and observed center frequency before sending. The numbers below are specific to the operator-confirmed bench. Do not reuse observations after a change.
+
+## Standalone
+
+Stop Django first. Verify both ports are free. The first command is read-only. The second authorizes one unique private-channel broadcast per direction. Omit `--broadcast` only for direct-mode diagnosis. Direct messages returned NO_CHANNEL in this test. Every member of that channel can receive it. A broadcast pass verifies reception at the named peer only.
+
+```bash
+MCD_GPIO_ENABLED=0 .venv/bin/python -m sdc.radio_pair "$A" "$B"
+MCD_GPIO_ENABLED=0 .venv/bin/python -m sdc.radio_pair "$A" "$B" --approved-text-both --observed-hz 869525000 869525000 --tx-dbm 1 1 --broadcast
+```
+
+Require RF VERIFIED for both directions. Each needs a fresh matching packet ID, source, address, port and decoded payload on the opposite USB session. Routing responses are separate. A 30-second timeout ends that observation without an application resend. Preserve the sanitized rows privately. Use [troubleshooting](TROUBLESHOOTING.md) if blocked.
+
+## Radio Lab
+
+Start profile 2 and authenticate under Settings → Access. Select A or B, the opposite receiver and TEXT, CAUTION, WARNING, DANGER, IMPACT or CLEAR. Enter a message for TEXT. Use the existing local one-use release after checking current operating conditions. In a separate shell from the checkout, the example below releases A → B TEXT for 60 seconds. Substitute the selected source and kind. This example sends to the private channel with B as the monitored receiver. Use direct only to diagnose direct messaging.
+
+```bash
+.venv/bin/python - A TEXT broadcast <<'PY'
+import json, sys, time
+from sdc.radio_pair import APPROVAL
+source, kind, route = sys.argv[1:]
+assert route in ("direct", "broadcast")
+release = dict(source=source, kind=kind, issued=time.time(), broadcast=route=="broadcast",
+               hardware_erp_airtime_approved=True, tx_dbm=dict(A=1,B=1),
+               observed_hz=dict(A=869525000,B=869525000))
+with APPROVAL.open("w") as out:
+    json.dump(release, out)
+PY
+```
+
+Check the route and use Send real RF text or Send real RF alert. Repeat the release for each deliberate trial. Send SIMULATED stays isolated. For each direction check TEXT, WARNING and same-source CLEAR, then test natural expiry separately. Watch Driver Mode on a second tab. The signed 14-byte AVS frame carries severity, kind, sequence, test distance and sender ID. The test distance is synthetic. UTC submission and reception times come from the host. There is no signed wall-clock field in the L5 frame. A live pending trial and exact destination callback are required for managed pair alerts. The remote hold expires after 12.5 seconds.
+
+Heltec currently reports CORE_PORTNUMS_ONLY. For that receiver, Radio Lab sends the unchanged signed AVS frame as AVS1: followed by hex on the text port. In the reverse direction it uses PRIVATE_APP. No firmware or role change is required. Allow 30 seconds per message. Verified callbacks took up to 21.319 seconds on this bench. These timings do not establish road readiness.
+
+## Historical Phase 3B procedure
+
+The following records the previous configuration and restrictions. For the current pair use the Phase 3C procedure above.
+
 
 ## Standalone text acceptance
 

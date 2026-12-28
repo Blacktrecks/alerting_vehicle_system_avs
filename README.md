@@ -1,6 +1,6 @@
 # Alerting Vehicle System (AVS)
 
-AVS is a Raspberry Pi 5 warning node for the university course *Proiectarea sistemelor incorporate*. It estimates proximity from ultrasonic echoes, detects possible impacts from vibration edges and warns the driver through one LED, an active buzzer and a dashboard. The project also demonstrates signed alert exchange with SIMULATED peers over Zigbee and LoRa Meshtastic. **AVS only issues warnings. It never controls the engine or brakes.**
+AVS is a Raspberry Pi 5 warning node for the university course *Proiectarea sistemelor incorporate*. It estimates proximity from ultrasonic echoes, detects possible impacts from vibration edges and warns the driver through one LED, an active buzzer and a dashboard. The project supports two physical LoRa Meshtastic nodes, hybrid operation with SIMULATED sensors and a fully SIMULATED demonstration. **AVS only issues warnings. It never controls the engine or brakes.**
 
 [Demonstration](docs/DEMO_SCRIPT.md) · [Installation](docs/INSTALLATION_GUIDE.md) · [Academic index](docs/INDEX.md) · [Phase 2.6 report](docs/PHASE_2_6_REPORT.md)
 
@@ -11,7 +11,7 @@ AVS is a Raspberry Pi 5 warning node for the university course *Proiectarea sist
 | **SIMULATED AND VERIFIED** | Local dashboard startup, automated suites, scenario reset and [five-step presentation](docs/DEMO_SCRIPT.md) |
 | **USB VERIFIED** | Prior [independent USB handshakes](docs/HARDWARE_INVENTORY.md) with Seeed XIAO S3 and Heltec Wireless Paper |
 | **PHYSICAL HARDWARE NOT VERIFIED** | Breadboard, GPIO levels, range accuracy, impact response, actual warnings, XBee serial and service lifecycle |
-| **RF BLOCKED** | Physical bands unknown, primary channel names differ, keys and effective slot unconfirmed. No peer RX evidence. Dashboard physical sends remain blocked |
+| **PRIVATE BROADCAST VERIFIED** | [Phase 3C evidence](docs/PHASE_3C_REPORT.md) covers both directions, signed alerts and CLEAR. Direct addressing failed with NO_CHANNEL |
 | **PLANNED** | Phase 3A electrical review and supervised measurements, followed by separate communications and deployment acceptance |
 
 ## Run the demonstration
@@ -53,7 +53,7 @@ flowchart LR
   Pi --> Driver[NPN driver] --> Buzzer[Active buzzer]
   Pi --> LED[One LED with resistor]
   Pi <-->|USB| B[Wireless Paper B]
-  Pi <-->|USB registry| A[XIAO S3 A]
+  Pi <-->|USB serial| A[XIAO S3 A]
   Pi <-->|Optional USB| X[XBee3 adapter]
   Pi <-->|HTTP| Browser[Dashboard]
 ```
@@ -63,7 +63,7 @@ flowchart LR
 | Pi 5, Pi 4 development target | One runtime owns hardware. Browser clients request actions |
 | HC-SR04 type, SW-420 type ×1 or ×2 | Proposed TRIG/ECHO BCM23/24 and digital BCM22/25. Confirm actual models before power |
 | Active buzzer and LED | Proposed BCM17 through transistor and BCM27 through 330 Ω |
-| Two LoRa Meshtastic boards | B is the trial modem and A an independent registry session. A Heltec V3 is a design option absent from the observed pair |
+| Two LoRa Meshtastic boards | B is the trial modem and A an independent USB session. A Heltec V3 is a design option absent from the observed pair |
 | Optional Zigbee | One XBee3 design, 9600 baud, transparent USB adapter. No physical peer available |
 
 ## Software architecture
@@ -97,9 +97,9 @@ The worker targets 100 ms steps. Proximity logic filters readings, impact logic 
 
 Generate a private .env with [these instructions](docs/INSTALLATION_GUIDE.md#configure-once). The [example](.env.example) defaults to simulation. Replace placeholders, keep the dashboard token private and use a shared AVS signing key. Shell launches require explicit environment loading. Do not copy production credentials into a demo.
 
-**Physical startup is gated.** Identify the sensor and buzzer, confirm chip and permissions and complete the [electrical checks](docs/BREADBOARD_ACCEPTANCE_CHECKLIST.md). Never connect 5 V ECHO directly to GPIO. Use [profile C](docs/RUN_PROFILES.md) first for supervised GPIO with SIMULATED links. Full physical startup is reserved for profile F after acceptance.
+**Physical startup is gated.** Identify the sensor and buzzer, confirm chip and permissions and complete the [electrical checks](docs/BREADBOARD_ACCEPTANCE_CHECKLIST.md). Never connect 5 V ECHO directly to GPIO. Use [profile C](docs/RUN_PROFILES.md) first for supervised GPIO with SIMULATED links. Use profile 3 for full physical startup only after acceptance.
 
-For LoRa Meshtastic, [identify both by-id paths](docs/RADIO_CONFIGURATION_GUIDE.md), select B with MESHTASTIC_PORT and connect A via Devices → Scan USB. Use D for one session or E for two with GPIO disabled. Verify hardware band, region, preset, slot and channel compatibility privately. A local handshake cannot prove RF delivery. Scripted V2/V3 vehicles remain SIMULATED.
+For LoRa Meshtastic, [identify both by-id paths](docs/RADIO_CONFIGURATION_GUIDE.md), use [Phase 3C hybrid startup](docs/RUN_PROFILES.md) to manage both USB sessions. Use D for one session or E for two with GPIO disabled. Verify hardware band, region, preset, slot and channel compatibility privately. A local handshake cannot prove RF delivery. Scripted V2/V3 vehicles remain SIMULATED.
 
 ## Test and troubleshoot
 

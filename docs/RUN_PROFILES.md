@@ -1,16 +1,64 @@
 # Execution profiles
 
-Use Bash in the checkout. Run one foreground worker at a time. Only A is cleared for this demonstration. B–F are later operator procedures. These combinations were checked against [mode selection](../mcd/config.py), [IOC](../ioc/__init__.py), [RTE startup](../rte/__init__.py) and the [registry](../sdc/registry.py). Simulation of one subsystem does not isolate the others.
-
-## A · Fully SIMULATED AND VERIFIED
-
-No peripherals required. From a clean shell run
+Run one foreground worker from the repository root in Bash. Choose one of these three Phase 3C profiles. Use a private, trusted .env as described in [installation](INSTALLATION_GUIDE.md). Run the preparation and selected command in the same shell.
 
 ```bash
-MCD_SIMULATE=1 MCD_HW_TESTS=0 MCD_GPIO_ENABLED=0 MCD_RADIO_SIMULATE=1 AVS_IMPACT_MIN_EDGES=3 NODE_AUTOSTART=1 DJANGO_DEBUG=1 .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload
+set -a
+source ./.env
+set +a
+export DJANGO_DEBUG=1 NODE_AUTOSTART=1 AVS_IMPACT_MIN_EDGES=3 MCD_HW_TESTS=0
+unset AVS_XIAO_PORT MESHTASTIC_PORT MCD_MESHTASTIC_PORT ZIGBEE_PORT MCD_ZIGBEE_PORT
+A=/dev/serial/by-id/usb-Espressif_Systems_seeed-xiao-s3_B8F862F9FD48-if00
+B=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
 ```
 
-Check Running, SIMULATED, VALID 300 cm and two SIMULATED LINK indicators. Run [Reset scenario and Start demo](DEMO_SCRIPT.md), simulated loopback or [automated checks](INSTALLATION_GUIDE.md#automated-checks) after stopping. Leave mode unchanged. No external devices, physical tests or pair tool.
+## 1 · Full SIMULATED demonstration
+
+```bash
+MCD_SIMULATE=1 MCD_GPIO_ENABLED=0 MCD_RADIO_SIMULATE=1 .venv/bin/python manage.py runserver 127.0.0.1:8033 --noreload
+```
+
+Use [Reset scenario and Start demo](DEMO_SCRIPT.md). Both radios and all sensor readings and outputs are SIMULATED.
+
+## Preparation for profiles 2 and 3
+
+Use the approved boards with their antennas attached under the [RF conditions](REAL_LORA_TESTING.md). Powered firmware may send autonomously. Check the by-id paths and stop any other owner before launch. The test Pi has a private token file for this bench. On another host set DASHBOARD_TOKEN privately as described in the installation guide.
+
+```bash
+ls -l "$A" "$B"
+fuser -v "$A" "$B"
+if [ -z "${DASHBOARD_TOKEN:-}" ]; then
+    export DASHBOARD_TOKEN="$(cat "$HOME/.local/state/avs/phase3c/session-token")"
+fi
+: "${DASHBOARD_TOKEN:?configure dashboard access}" "${MESH_HMAC_KEY:?configure signing}"
+export MESHTASTIC_PORT="$B" AVS_XIAO_PORT="$A" MCD_SIMULATE=0 MCD_RADIO_SIMULATE=0
+```
+
+## 2 · Hybrid physical radio
+
+```bash
+MCD_GPIO_ENABLED=sim .venv/bin/python manage.py runserver 127.0.0.1:8033 --noreload
+```
+
+Open http://127.0.0.1:8033/radio/ and check both protocol sessions. The runtime manages A and B automatically. Do not connect them again through Devices. Driver Mode shows SIMULATED local sensors and outputs. No physical GPIO is used. Use [Radio Lab](REAL_LORA_TESTING.md) to submit an approved message. Simulated sensor changes do not trigger real sends.
+
+## 3 · Full physical AVS
+
+Only after [electrical and Pi sign-off](BREADBOARD_ACCEPTANCE_CHECKLIST.md) with the actual GPIO assembly and actuators validated. This profile was **not run**. Use only a verified XBee assignment if connected.
+
+```bash
+MCD_GPIO_ENABLED=1 .venv/bin/python manage.py runserver 127.0.0.1:8033 --noreload
+```
+
+This enables physical sensors and outputs. Physical LoRa Meshtastic sends remain explicit supervised trials. Automatic road broadcasts are disabled.
+
+## Stop and restart
+
+Press Ctrl+C once in the foreground server terminal. Wait for exit and run `fuser -v "$A" "$B"`. No AVS owner should remain. Check physical outputs off when applicable. Restart with the same profile. Stopping Django does not disable autonomous radio firmware. For USB recovery see [troubleshooting](TROUBLESHOOTING.md).
+
+## Earlier diagnostic profiles
+
+These single-subsystem procedures predate Phase 3C. Use a fresh shell with AVS_XIAO_PORT unset. Their RF restrictions describe those procedures only.
 
 ## Common preparation for B–F
 
