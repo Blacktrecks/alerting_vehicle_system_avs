@@ -5,10 +5,13 @@
   <p>Scenarios stay local. Radio loss and recovery affect V2 or V3 only. Physical sends require authorization in <a href="/radio/">Radio Lab</a>.</p>
   <div class="toolbar"><select id="scene" aria-label="Scenario"></select>
     <button id="play" class="btn-primary">Start</button><button id="pause">Pause</button>
+    <button id="resume" hidden>Resume</button><button id="stop">Stop</button>
+    <select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <select id="rate" aria-label="Closing speed"><option value="25">25 cm/s</option><option value="50" selected>50 cm/s</option><option value="100">100 cm/s</option></select>
     <button id="step">Step</button><button id="restart">Reset</button></div>
   <div class="toolbar" id="road"></div>
   <progress id="progress" value="0" max="1"></progress>
-  <p id="expected"></p><p id="actual"></p>
+  <span id="stage"></span><p id="expected"></p><p id="actual"></p>
   <a href="/network/">Vehicle names and demo positions →</a>
 </article>
 <div class="grid">

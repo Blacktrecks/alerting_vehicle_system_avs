@@ -1,5 +1,6 @@
 """Release regressions use SIMULATED links or explicit doubles only."""
 import os
+import re
 import time
 from unittest import TestCase
 from unittest.mock import patch
@@ -76,6 +77,17 @@ class PlaybackTests(SimpleTestCase):
         self.command("reset")
         self.wait(distance_cm=300, level=0)
 
+    def test_step_finishes_interrupted_approach_before_changing_stage(self):
+        self.command("play", scene="Approach obstacle", speed=4, rate=25)
+        end = time.monotonic() + 2
+        while time.monotonic() < end and not self.read()["playback"]["closing"]:
+            time.sleep(.04)
+        self.assertEqual(self.command("pause")["stage"], "caution")
+        self.assertEqual(self.command("step")["stage"], "caution")
+        self.wait(distance_cm=120, level=1)
+        self.assertEqual(self.command("step")["stage"], "warning")
+        self.wait(distance_cm=60, level=2)
+
     def test_invalid_requests(self):
         for bad in (dict(speed=True), dict(speed=8), dict(scene=[]), dict(vehicle="B"), dict(radio="RF")):
             self.command("play", 400, **bad)
@@ -100,6 +112,7 @@ class PlaybackTests(SimpleTestCase):
                 self.assertEqual(p["remote"], 0)
             elif index == 9:
                 self.assertEqual(p["remote"], 3)
+                self.assertEqual(self.client.get("/api/network/").json()["guided_remote"], 3)
                 with patch("web.playback.now_ms", return_value=10**14):
                     self.assertEqual(self.read()["playback"]["remote"], 0)
                 self.assertEqual(p["receipt"]["payload"]["distance_cm"], 20)
@@ -109,6 +122,7 @@ class PlaybackTests(SimpleTestCase):
         self.command("stop")
         self.command("reset")
         self.assertIsNone(self.read()["playback"]["receipt"])
+        self.assertEqual(self.client.get("/api/network/").json()["guided_remote"], 0)
         self.assertEqual(len(self.read()["history"]), 4)
 
     def test_ten_scenarios(self):
@@ -164,3 +178,23 @@ class PlaybackTests(SimpleTestCase):
             link.send_alert.assert_not_called()
             link.transmit_test.assert_not_called()
             link.transport.inject_rx.assert_not_called()
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class ExperienceTests(SimpleTestCase):
+    def test_live_navigation_and_page_budget(self):
+        from pathlib import Path
+        from web.playback import SCENES
+        from tests.test_ui import MAX_FRONTEND_BYTES
+        self.assertContains(self.client.get("/"), 'href="/live/"')
+        page = self.client.get("/live/")
+        self.assertContains(page, 'aria-current="page"', count=1)
+        self.assertContains(page, "Live Experience")
+        for scene in SCENES:
+            self.assertContains(page, scene)
+        self.assertNotContains(page, "<script>")
+        self.assertNotContains(page, "<style>")
+        static = Path(__file__).resolve().parents[1] / "web" / "static"
+        paths = re.findall(r'(?:src|href)="/static/((?:web|live)/[^"]+)"', page.content.decode())
+        self.assertIn("live/experience.js", paths)
+        self.assertLess(len(page.content) + sum((static / p).stat().st_size for p in paths), MAX_FRONTEND_BYTES)

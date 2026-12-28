@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const evidence=require("../web/static/live/evidence.js");
+const devices={A:{node:"one"},B:{node:"two"}};
+const tx={source:"one",dest:"two",test_id:"id",direction:"TX",provenance:"USB",outcome:"SUBMITTED"};
+const rx={...tx,direction:"RX",outcome:"UNVERIFIED",signature:"VALID"};
+assert.equal(evidence(tx,[tx],devices).pending,true);
+assert.equal(evidence(tx,[tx],devices).accepted,false);
+assert.equal(evidence(rx,[tx,rx],devices).accepted,false);
+assert.equal(evidence({...rx,signature:"INVALID"},[],devices).signature,"SIGNATURE REJECTED");
+assert.equal(evidence({...rx,outcome:"RF VERIFIED"},[],devices).accepted,true);
+assert.equal(evidence(tx,[tx,{...tx,direction:"RESULT",outcome:"TIMEOUT"}],devices).pending,false);
+assert.match(evidence({...tx,outcome:"FAILED"},[],devices).label,/FAILED TRANSMISSION/);
+assert.match(evidence({...rx,outcome:"SIMULATED",provenance:"SIMULATED"},[],devices).label,/A → B .*SIMULATED RX/);

@@ -12,7 +12,7 @@
   }
   function fit(){
     const points=Object.values(data?.vehicles||{}).map(v=>v.point).filter(Boolean);
-    if(points.length) map.fitBounds(points,{maxZoom:14,padding:[42,42],animate:false});
+    if(points.length) map.fitBounds(points,{maxZoom:14,padding:map.getSize().y<260?[24,24]:[42,42],animate:false});
     else map.setView(home,zoom,{animate:false});
   }
   function show(geo){
@@ -20,7 +20,7 @@
     byId("map").hidden=!geo;
     if(!geo || !tiles) put("map-info",geo?grid:"Architecture only · See Radio Lab for verified trials.");
     if(geo) map.invalidateSize({pan:false});
-    if(matchMedia("(max-height: 540px)").matches){
+    if(!byId("drive") && matchMedia("(max-height: 540px)").matches){
       byId("scheme").closest(".card").scrollIntoView({block:"start"});
     }
   }
@@ -120,16 +120,18 @@
   function render(){
     const {vehicles,pair}=data;
 
-    put("ports",["A","B"].map(k=>k+(pair.nodes[k]?" ready":" offline")).join(" · "));
+    const sim=lastGood?.mesh?.simulated;
+    put("ports",sim?"SIMULATED A and B · Radio Lab":["A","B"].map(k=>k+(pair.nodes[k]?" ready":" offline")).join(" · "));
     const fleet=byId("fleet");
     for(const [k,v] of Object.entries(vehicles)){
       const n=pair.nodes[k], virtual=v.radio==="SIMULATED";
-      const events=pair.history.filter(r=>r.provenance==="USB" && [r.source,r.dest].includes(v.node));
-      const rx=events.find(r=>r.dest===v.node && r.direction==="RX");
-      const alert=events.find(r=>r.dest===v.node && r.signature==="VALID" && r.outcome==="RF VERIFIED");
+      const events=pair.history.filter(r=>r.provenance===(sim?"SIMULATED":"USB") && [r.source,r.dest].includes(sim?k:v.node));
+      const rx=events.find(r=>r.dest===(sim?k:v.node) && r.direction==="RX");
+      const alert=events.find(r=>r.dest===(sim?k:v.node) && r.signature==="VALID" && r.outcome===(sim?"SIMULATED":"RF VERIFIED"));
       const level=virtual?v.last?.level:alert?.payload.level;
-      const age=Date.now()/1000-(virtual?v.last?.time:Date.parse(alert?.timestamp)/1000);
-      const active=age<(v.last?.radio==="zigbee"?2.5:12.5) && level;
+      const received=lastGood?.last_remote_alert;
+      const endpoint=virtual ? received?.name===k : received?.receiver===v.node;
+      const active=(endpoint && lastGood?.remote_level) || (k==="B" && data.guided_remote);
       const button=byId("choose"+k)||el("button",k);
       if(!button.id){
         button.id="choose"+k;
@@ -138,7 +140,8 @@
       }
       button.className=k===selected?"btn-primary":"";
       button.setAttribute("aria-pressed",k===selected);
-      marker(k,v,active);
+      const label=sim&&!virtual?"SIMULATED pair":v.radio;
+      marker(k,{...v,radio:label},active);
       if(k!==selected)continue;
       if(editing!==k){
         byId("alias").value=v.name;
@@ -147,8 +150,8 @@
         byId("lon").value=v.source.startsWith("MAN")?v.point[1]:"";
         editing=k;
       }
-      byId("identity").replaceChildren(el("h2",v.name+" · "+v.model),el("b",v.radio+" · "+v.node),
-        el("p",virtual?(v.available?"Available":"Offline"):(n?"USB protocol ready":"Disconnected")),
+      byId("identity").replaceChildren(el("h2",v.name+" · "+v.model),el("b",label+" · "+v.node),
+        el("p",virtual?(v.available?"Available":"Offline"):sim?"Disposable radio endpoint":(n?"USB protocol ready":"Disconnected")),
         el("p",v.source+" position "+(v.point?.map(x=>x.toFixed(5)).join(", ")||"")),
         el("p",virtual?(v.last?"Last SIMULATED send · "+v.last.kind+" · "+v.last.distance_cm+" cm · "+clockTime(v.last.time):"No scripted sends"):
           "Last RX · "+(rx?rx.timestamp+" · "+rx.outcome:"—")+" · RSSI "+(rx?.rssi??"—")+" · SNR "+(rx?.snr??"—")),
@@ -174,5 +177,25 @@
     await load();
     show(true);fit();
   };
-  repeat(load,2000);
+  if(byId("drive")){
+    onState(s=>{
+      if(!s.running) {
+        data=null;
+        markers.forEach(pin=>pin.remove());
+        markers.clear();
+        put("identity","Network unavailable");
+        put("ports","Unknown");
+        return;
+      }
+      data={vehicles:s.vehicles,guided_remote:s.playback.remote,pair:{history:s.history,nodes:{A:s.xiao_connected,B:!s.mesh.simulated && s.mesh.connected}}};
+      if(!byId("network-view").hidden){render();traffic(data);}
+      else previous=undefined;
+    });
+    byId("maps").onclick=()=>{
+      byId("network-view").hidden=false;
+      byId("drive").hidden=true;
+      if(data)render();
+      map.invalidateSize({pan:false});
+    };
+  }else repeat(load,2000);
 })();

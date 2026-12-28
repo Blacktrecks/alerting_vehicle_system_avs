@@ -6,8 +6,9 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}AVS — Proximity and Impact Warning{% endblock %}</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2338bdf8' d='M12 2L2 22h20L12 2zm0 6l6.5 13h-13L12 8z'/%3E%3C/svg%3E" type="image/svg+xml">
-  {% if page == "network" %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}
+  {% if page == "network" or page == "live" %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}
   <link rel="stylesheet" href="{% static 'web/css/workbench.css' %}">
+  {% if page == "live" %}<link rel="stylesheet" href="{% static 'live/experience.css' %}">{% endif %}
 </head>
 <body data-page="{{ page }}">
   <svg hidden aria-hidden="true">
@@ -44,7 +45,7 @@
     <nav class="rail" aria-label="Main navigation">
       <strong class="brand"><svg><use href="#i-brand"/></svg>AVS</strong>
       {% for item in nav %}
-        {% if item.key == "dashboard" %}<h3>Driving</h3>{% elif item.key == "overview" %}<h3>Engineering</h3>{% elif item.key == "system" %}<h3>System</h3>{% endif %}
+        {% if item.key == "live" %}<h3>Driving</h3>{% elif item.key == "overview" %}<h3>Engineering</h3>{% elif item.key == "system" %}<h3>System</h3>{% endif %}
         <a class="rail-item{% if item.key == active %} active{% endif %}" href="{{ item.url }}" data-nav="{{ item.key }}"{% if item.key == active %} aria-current="page"{% endif %}>
           <svg><use href="#i-{{ item.icon }}"/></svg><span class="label">{{ item.label }}</span></a>
       {% endfor %}
@@ -56,7 +57,7 @@
         {% if page == "dashboard" %}
         <a class="brand" data-nav="dashboard" href="/" aria-label="Proximity and Impact Warning"><svg><use href="#i-brand"/></svg>AVS</a>
         {% else %}
-        <strong>Engineering Mode</strong><span class="subtitle">Proximity and Impact Warning</span>
+        {% if page == "live" %}<button id="menu" aria-expanded="false">☰ Menu</button><strong>Live Experience</strong>{% else %}<strong>Engineering Mode</strong>{% endif %}<span class="subtitle">Proximity and Impact Warning</span>
         {% endif %}
         <span id="heartbeat" role="status">Connecting…</span>
         <div class="chips mode-pill" aria-label="Local links and HARDWARE or SIMULATION profile">
@@ -65,15 +66,17 @@
           <span class="badge badge-sim" id="badge-sim" hidden>SIMULATED</span>
         </div>
         {% if page == "dashboard" %}
+        <a class="btn btn-primary" href="/live/">Live Experience</a>
         <a class="btn" href="/overview/"><svg><use href="#i-chip"/></svg>Engineering</a>
         {% else %}
+        {% if page == "live" %}<button id="present">⛶ Present</button>{% endif %}
         <button type="button" class="btn btn-stop" id="stop-all" disabled>Outputs off</button>
         {% endif %}
       </header>
 
       <main class="content">
         {% if page != "dashboard" %}
-        {% for item in nav %}{% if item.key == active %}<h1>{{ item.label }}</h1>{% endif %}{% endfor %}
+        {% if page != "live" %}{% for item in nav %}{% if item.key == active %}<h1>{{ item.label }}</h1>{% endif %}{% endfor %}{% endif %}
         {% endif %}
         {% if page == "overview" or page == "logs" %}
         <article class="card"><h2>Radio Lab · latest reception</h2><p id="pair-latest">Checking…</p></article>

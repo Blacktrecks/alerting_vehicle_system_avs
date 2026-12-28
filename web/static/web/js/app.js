@@ -84,7 +84,7 @@ function sensorBlock(s) {
   return "";
 }
 function demoBlock(s) {
-  return sensorBlock(s) || (s.remote_level ? "Wait for the active remote alert to clear" : "");
+  return sensorBlock(s) || (["playing","paused"].includes(s.playback?.status) ? "Stop playback before starting the five-step demonstration" : "") || (s.remote_level ? "Wait for the active remote alert to clear" : "");
 }
 function setChip(id, label, link) {
   const local = link?.connected;
@@ -99,7 +99,7 @@ function publish(s) {
   if (!s.simulation && !lastGood) { badge.hidden = false; badge.textContent = "UNKNOWN"; }
   if (s.simulation && (s.running || badge.hidden)) {
     badge.hidden = false;
-    badge.textContent = s.mesh?.expected && s.simulation.sensors ? "HYBRID" : !s.simulation.any ? "HARDWARE" :
+    badge.textContent = s.mesh?.expected && s.simulation.sensors ? "HYBRID" : !s.simulation.any ? "PHYSICAL" :
       (s.simulation.sensors && s.mesh.simulated && s.zigbee.simulated ? "SIMULATED" : "MIXED · SIMULATED");
   }
   put("heartbeat", s.connection_lost ? "Offline" : !live ? "Stopped" :
@@ -158,7 +158,8 @@ async function poll() {
   if (document.hidden) { schedulePoll(POLL_MS); return; }
 
   pollInFlight = true;
-  const result = await api("/api/state/?instruments=1");
+  const endpoint = {live:"/api/live/",simulation:"/api/live/?studio=1"}[document.body.dataset.page];
+  const result = await api(endpoint || "/api/state/?instruments=1");
   pollInFlight = false;
 
   if (result.ok && typeof result.data?.running === "boolean" && result.data.simulation && result.data.mesh && result.data.zigbee) {
@@ -180,7 +181,7 @@ async function poll() {
     } else if (wasDisconnected) {
       onReconnected();
     } else if (!reconnectedTimer) hideBanner();
-    schedulePoll(POLL_MS);
+    schedulePoll(s.playback?.status==="playing" && document.body.dataset.page==="live" ? 240 : POLL_MS);
     publish(s);
   } else {
     consecutiveFailures++;
@@ -274,3 +275,44 @@ function outcome(row) {
 }
 document.body.classList.toggle("compact",localStorage.avsCompact==="1");
 byId("density")?.addEventListener("click",()=>localStorage.avsCompact=+document.body.classList.toggle("compact"));
+
+const peerScenarios=["Remote hazard","Hazard cleared","Multiple alerts"];
+// Both simulation pages control the same owner-thread sequence.
+function playbackControls(options) {
+  let pending=false, previous;
+  const scene=byId("scene"), speed=byId("speed"), rate=byId("rate");
+  const actions={play:"play",restart:"reset",pause:"pause",resume:"resume",step:"step",stop:"stop",speed:"speed",rate:"speed"};
+  async function send(action){
+    if(pending)return;
+    pending=true;
+    const r=await api("/api/live/","POST",{action,scene:scene.value,speed:+speed.value,rate:+rate.value,...options()});
+    pending=false;
+    if(!r.ok)toast(r.data.error||"Playback change unconfirmed",true);
+    else display(r.data);
+    schedulePoll(0);
+  }
+  for(const [id,action] of Object.entries(actions)){
+    byId(id)[action==="speed"?"onchange":"onclick"]=()=>send(action);
+  }
+  function display(p){
+    const active=["playing","paused"].includes(p.status);
+    if(!previous || active || previous!==p.scene){
+      scene.value=p.scene;
+      if(byId("vehicle") && active)byId("vehicle").value=p.vehicle;
+      if(byId("transport") && active && !byId("transport").disabled)byId("transport").value=p.radio;
+    }
+    previous=p.scene;
+    speed.value=p.speed;
+    rate.value=p.rate;
+    byId("play").hidden=active;
+    byId("pause").hidden=p.status!=="playing";
+    byId("resume").hidden=p.status!=="paused";
+    byId("stop").disabled=!active;
+    byId("scene").disabled=active || !!sensorBlock(lastGood);
+    byId("progress").max=p.count;
+    byId("progress").value=p.index;
+    put("expected",p.note);
+    put("stage",p.status.toUpperCase()+" · "+p.index+"/"+p.count+" · "+p.elapsed.toFixed(1)+" s");
+  }
+  return p=>{if(p && !pending)display(p);};
+}

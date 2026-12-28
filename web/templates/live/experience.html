@@ -1,0 +1,68 @@
+{% extends "web/base.html" %}
+{% block title %}AVS · Live Experience{% endblock %}
+{% block content %}
+<div id="console">
+  <div class="deck">
+    <div class="tabs">
+      <button id="road-view" aria-pressed="true"><svg><use href="#i-dashboard"/></svg>Drive</button>
+      <button id="maps" aria-pressed="false">Network</button>
+    </div>
+    <fieldset id="playback" disabled>
+      <select id="scene" aria-label="Scenario">{% for name in scenes %}<option>{{ name }}</option>{% endfor %}</select>
+      <button id="play" class="btn-primary">▶ Play</button><button id="pause" hidden>Ⅱ Pause</button>
+      <button id="resume" class="btn-primary" hidden>▶ Resume</button>
+      <button id="step">Step ›</button><button id="stop" disabled>Stop</button><button id="restart">↺ Reset</button>
+      <select id="speed" aria-label="Playback speed">{% for speed in speeds %}<option value="{{ speed }}">{{ speed }}×</option>{% endfor %}</select>
+    </fieldset>
+  </div>
+  <div id="brief"><b id="stage">CONNECTING</b><span id="expected" role="status">Waiting for the runtime…</span>
+    <a id="review" href="/radio/" target="_blank" rel="noopener" hidden>Radio Lab ↗</a>
+    <progress id="progress" max="1" value="0" aria-label="Scenario progress"></progress>
+  </div>
+  <section id="drive">
+    <div class="track">
+      <div class="strip road-head">
+        <b id="local">WAITING</b><span id="gap">—</span>
+        <span id="incoming">Remote unavailable</span>
+      </div>
+      {% include "live/road.html" %}
+      <div class="strip captions"><span>SIMULATED positions · Single front range</span><span id="outputs"></span></div>
+      <div class="link-line"><svg><use href="#i-radio"/></svg><span id="packet">Waiting for radio history</span></div>
+    </div>
+    <aside id="inspector">
+      <div id="selector" class="tabs">{% for key in vehicles %}<button data-pick="{{ key }}">{{ key }}</button>{% endfor %}</div>
+      <h2 id="name">Vehicle A</h2><p id="identity-line"></p>
+      <div id="severity"></div>
+      <dl id="metrics"></dl>
+      <fieldset id="manual" hidden>
+        <div class="strip"><label for="distance-input">Obstacle · cm</label><button id="clear">Clear</button><button id="inject">Impact</button></div>
+        <input type="range" min="2" max="400" value="300" id="distance-input">
+        <label>Closing speed <select id="rate">{% for rate in rates %}<option value="{{ rate }}">{{ rate }} cm/s</option>{% endfor %}</select></label>
+      </fieldset>
+      <fieldset id="virtual" hidden>
+        <button id="available"></button>
+        <div class="strip" id="virtual-send"><select id="kind" aria-label="Virtual hazard"><option>danger</option><option>impact</option><option>warning</option><option>caution</option><option>clear</option></select>
+          <button id="queue">Queue alert</button></div>
+      </fieldset>
+      <p id="source-note"></p>
+    </aside>
+  </section>
+  <div id="network-view" hidden>{% include "web/network_body.html" %}</div>
+  <div class="pipeline" aria-label="Architecture and runtime evidence">
+    <span>Sensor input<b id="sample">—</b></span><span>MCD<b>Illustration</b></span><span>RTE<b>Illustration</b></span>
+    <span>Application<b id="decision">—</b></span><span>Communication<b id="flow">—</b></span>
+    <span>Validation<b id="validation">—</b></span><span>Driver warning<b id="warning">—</b></span>
+  </div>
+  <details id="details"><summary>Event timeline &amp; telemetry</summary>
+    <div class="grid"><div><h3>Runtime · recent events</h3><div id="recent"></div></div>
+    <div><h3>Communication · newest first</h3><div id="packets"></div></div></div>
+    <a href="/events/">Event Center →</a> · <a href="/radio/">Radio Lab →</a>
+  </details>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/leaflet/leaflet.min.js"></script>
+<script src="/static/web/js/network.js"></script>
+<script src="/static/live/evidence.js"></script>
+<script src="/static/live/experience.js"></script>
+{% endblock %}

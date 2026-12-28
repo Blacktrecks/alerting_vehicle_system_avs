@@ -72,7 +72,10 @@ class Playback:
         self.supervise = self.reviewed = False
 
     def snapshot(self):
-        return dict(source="SIMULATED", scene=self.scene, stage=self.stage, note=self.note,
+        note = self.note
+        if self.target is not None:
+            note = f"Approaching barrier · SIMULATED target {self.target} cm at {self.rate} cm/s."
+        return dict(source="SIMULATED", scene=self.scene, stage=self.stage, note=note,
                     index=self.index, count=len(SCENES[self.scene]), status=self.status,
                     elapsed=round(self.elapsed / 1000, 2), speed=self.speed, rate=self.rate,
                     closing=self.target is not None and self.status == "playing",
@@ -134,19 +137,30 @@ class Playback:
         elif action == "stop" and active:
             self.finish()
         elif action == "step" and active:
+            if self.target is not None:
+                # Finish the interrupted ramp before the next stage can replace its input.
+                self.status = "paused"
+                self.elapsed += (self.gap - self.target) * 1000 / self.rate
+                self.move_to(self.target)
+                return 200, self.snapshot()
             if self.stage == "impact" and self.scene == GUIDED and self.sample is None:
                 return 409, {"error": "Wait for impact confirmation"}
             if self.scene == GUIDED and self.stage == "danger" and runtime.level != 3:
                 return 409, {"error": "Wait for confirmed DANGER before impact"}
             self.status, self.supervise = "paused", False
-            if self.target is not None:
-                SIM_bSetDistanceCm(self.target)
-                self.target = None
             self.elapsed = self.due
             self.advance()
         else:
             return 409, {"error": "Playback changed. Check the current stage."}
         return 200, self.snapshot()
+
+    def move_to(self, gap):
+        self.gap = gap
+        if not SIM_bSetDistanceCm(round(gap)):
+            self.finish("failed", "Distance input refused")
+        elif gap == self.target:
+            self.target = None
+            self.due = self.elapsed + HOLD_MS
 
     def tick(self, now):
         r = node.NODE_tRuntime()
@@ -158,11 +172,7 @@ class Playback:
         self.previous = now
         self.elapsed += delta
         if self.target is not None:
-            self.gap = max(self.target, self.gap - delta * self.rate / 1000)
-            if not SIM_bSetDistanceCm(round(self.gap)):
-                self.finish("failed", "Distance input refused")
-            elif self.gap == self.target:
-                self.target = None
+            self.move_to(max(self.target, self.gap - delta * self.rate / 1000))
             return
         if self.elapsed >= self.due:
             if self.scene == GUIDED and self.stage == "warning" and "mesh" not in routes() and not self.reviewed:
@@ -170,13 +180,16 @@ class Playback:
                 self.status = "paused"
                 self.note = "Optional supervised RF in Radio Lab. Resume continues with SIMULATED packets only."
                 return
-            try:
-                self.advance()
-            except Exception:
-                self.finish("failed", "Scenario error")
-                raise
+            self.advance()
 
     def advance(self):
+        try:
+            self.apply_stage()
+        except Exception:
+            self.finish("failed", "Scenario error")
+            raise
+
+    def apply_stage(self):
         steps = SCENES[self.scene]
         if self.index == len(steps):
             self.finish("complete", "Scenario complete · " + self.scene)
@@ -190,7 +203,6 @@ class Playback:
             gap = DISTANCES[key]
             if self.index > 1 and key in ("approach", "caution", "warning", "danger") and self.status == "playing":
                 self.gap, self.target = DISTANCES[steps[self.index - 2]], gap
-                self.due += (self.gap - gap) * 1000 / self.rate
             elif not SIM_bSetDistanceCm(gap):
                 return self.finish("failed", "Distance input refused")
         if key == "impact" and not SIM_bInjectVibrationEdges(r.imp.min_edges):

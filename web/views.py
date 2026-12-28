@@ -21,6 +21,7 @@ node.on_shutdown(network.reset)
 node.on_shutdown(timeline.stopped)
 
 NAV_ITEMS = [
+    {"key": "live", "label": "Live Experience", "url": "/live/", "icon": "dashboard"},
     {"key": "dashboard", "label": "Driver Mode", "url": "/", "icon": "dashboard"},
     {"key": "overview", "label": "Overview", "url": "/overview/", "icon": "dashboard"},
     {"key": "network", "label": "Vehicle Network", "url": "/network/", "icon": "radio"},
@@ -58,6 +59,13 @@ def _json(result):
 
 
 # ----------------------------------------------------------------------------- pages
+@require_GET
+def page_live(request):
+    return render(request, "live/experience.html", _page_context(
+        request, "live", scenes=playback.SCENES, vehicles=network.LABELS,
+        rates=playback.CLOSING_RATES, speeds=playback.SPEEDS))
+
+
 @require_GET
 def page_dashboard(request):
     return render(request, "web/dashboard.html", _page_context(request, "dashboard"))
@@ -339,7 +347,8 @@ def workspace(request, page):
 @api.owned
 def _network():
     pair = _pair_request(None)[1]
-    return 200, dict(network.snapshot(), events=timeline.collect(pair, node.NODE_lGetEvents()), pair=pair)
+    return 200, dict(network.snapshot(), events=timeline.collect(pair, node.NODE_lGetEvents()),
+                     pair=pair, guided_remote=playback.player.snapshot()["remote"])
 
 
 def api_network(request):

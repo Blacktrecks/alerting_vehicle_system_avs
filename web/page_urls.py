@@ -5,6 +5,7 @@ from . import views
 app_name = "web"
 
 urlpatterns = [
+    path("live/", views.page_live, name="live"),
     path("network/", views.workspace, {"page": "network"}, name="network"),
     path("events/", views.workspace, {"page": "events"}, name="events"),
     path("", views.page_dashboard, name="index"),

@@ -1,0 +1,62 @@
+<svg id="motorway" viewBox="0 0 840 432" role="group" aria-label="SIMULATED road positions. Select a vehicle or drag the front obstacle.">
+  <defs>
+    <linearGradient id="tarmac" x2="0" y2="1">
+      <stop stop-color="#1b2b3b"/><stop offset=".48" stop-color="#243749"/><stop offset="1" stop-color="#172635"/>
+    </linearGradient>
+    <linearGradient id="paint" x2="0" y2="1">
+      <stop stop-color="#000" stop-opacity=".5"/><stop offset=".12" stop-color="white" stop-opacity=".48"/>
+      <stop offset=".26" stop-color="#fff" stop-opacity="0"/><stop offset=".66" stop-color="#fff" stop-opacity=".17"/>
+      <stop offset=".85" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".6" y2="1"><stop stop-color="#07111b"/><stop offset=".52" stop-color="#2b485d"/><stop offset=".53" stop-color="#192b3a"/><stop offset="1" stop-color="#050d17"/></linearGradient>
+    <pattern id="shoulder" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 32L32 0" stroke="#334659" stroke-width="9"/></pattern>
+    <pattern id="fence" width="70" height="8" patternUnits="userSpaceOnUse"><rect width="70" height="8" fill="#435365"/><rect width="8" height="8" fill="#182739"/><path d="M12 3h12" stroke="#89a2b9" stroke-width="3"/></pattern>
+    <pattern id="orange" width="14" height="24" patternUnits="userSpaceOnUse"><rect width="14" height="24" fill="#fc7c26"/><path d="M-5 24L19 0" stroke="#fff1d3" stroke-width="8"/></pattern>
+    <g id="coupe">
+      <rect x="-65" y="-25" width="132" height="62" rx="22" fill="#030911" opacity=".65"/>
+      <path d="M-48-28h22m47 0h24m-93 56h22m47 0h24" stroke="#050a10" stroke-width="9" stroke-linecap="round"/>
+      <path id="shell" d="M-62-19Q-60-30-45-30H36Q60-30 65-19Q69 0 65 19Q60 30 36 30H-45Q-60 30-62 19Q-67 0-62-19" fill="currentColor" stroke="#070f1c" stroke-width="2"/>
+      <rect x="-62" y="-29" width="126" height="58" rx="16" fill="url(#paint)"/>
+      <path d="M-49-18Q-28-29 12-25L33-20Q42 0 33 20L12 25Q-28 29-49 18Q-55 0-49-18" fill="url(#glass)" stroke="#677687"/>
+      <path d="M-30-18L11-19Q17 0 11 19L-30 18Q-35 0-30-18" fill="currentColor"/>
+      <rect x="-26" y="-16" width="34" height="32" rx="5" fill="url(#glass)" stroke="#132432"/>
+      <path d="M-14-19v-7m0 45v7M31-23l-10 4m10 42-10-4" stroke="currentColor" stroke-width="2"/>
+      <path d="M34-19L56-17M34 19L56 17" stroke="#11212d" stroke-opacity=".46"/>
+      <path d="M25-25l-4-10h-5l1 10m8 50-4 10h-5l1-10" fill="currentColor" stroke="#0a111b"/>
+      <path d="M52-25l9 9v6m-9 35 9-9v-6" fill="none" stroke="#fff" stroke-width="4"/>
+      <path d="M-57-23l-3 15m3 31-3-15" stroke="#ff454c" stroke-width="5"/>
+      <path d="M-59-8v16m123-16v16" stroke="#101c29" stroke-width="3"/>
+    </g>
+    <g id="brackets" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+      <path d="M-78-24v-17h20m116 0h20v17M-78 24v17h20m116 0h20V24"/>
+    </g>
+    <path id="arrow" d="M-30-3H9V-11L34 0L9 11V3H-30Z" fill="#96aec5" opacity=".32"/>
+    <g id="verge">
+      <rect width="840" height="32" fill="url(#shoulder)"/>
+      <rect width="840" height="8" fill="url(#fence)"/>
+      <path d="M0 31H840" stroke="#c8d4dd" stroke-width="3"/>
+      <path d="M0 24H840" stroke="#c89747" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="840" height="432" fill="url(#tarmac)"/>
+  <use href="#verge"/><use href="#verge" transform="translate(0 432) scale(1 -1)"/>
+  <path d="M0 154H840M0 278H840" stroke="#a1b5c6" stroke-dasharray="42 32" stroke-width="3" opacity=".6"/>
+  <use href="#arrow" x="146" y="94"/><use href="#arrow" x="713" y="338"/>
+  <path id="route" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 10"/>
+  <g id="gap-line" stroke="currentColor" stroke-width="2"><path id="measure"/></g>
+  <g id="barrier" aria-label="Front obstacle"><rect x="-13" y="-51" width="34" height="105" rx="5" fill="#09121d"/>
+    <rect x="-10" y="-47" width="22" height="94" rx="4" fill="url(#orange)" stroke="#fdd098" stroke-width="2"/>
+    <path d="M-18-46h38m-38 92h38" stroke="#ff934a" stroke-width="7" stroke-linecap="round"/></g>
+  {% for key in vehicles %}
+  <g id="car-{{ key }}" class="car" data-pick="{{ key }}" tabindex="0" role="button" aria-label="Vehicle {{ key }}">
+    <use href="#brackets"/><use href="#coupe"/>
+    <rect class="tag" x="-122" y="-15" width="38" height="30" rx="7"/><text x="-103" y="6">{{ key }}</text>
+    {% if key == "A" %}
+    <g id="sonar" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+      <path d="M73-11Q79 0 73 11"/><path d="M83-20Q94 0 83 20"/><path d="M95-29Q111 0 95 29"/>
+    </g>
+    <path id="burst" fill="#ff6554" stroke="white" stroke-width="2" d="M66-52l8 27 24-16-9 26 21 6-21 12 13 27-25-10-7 32-10-32-14 3 6-18-18-12 21-6-9-23 16 11Z"/>
+    {% endif %}
+  </g>
+  {% endfor %}
+</svg>
