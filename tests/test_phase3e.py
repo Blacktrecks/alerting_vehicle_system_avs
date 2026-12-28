@@ -88,6 +88,19 @@ class PlaybackTests(SimpleTestCase):
         self.assertEqual(self.command("step")["stage"], "warning")
         self.wait(distance_cm=60, level=2)
 
+    def test_stale_tab_cannot_replace_shared_playback(self):
+        self.command("play", scene="Approach obstacle")
+        self.command("pause")
+        paused = self.command("step")
+        self.wait(distance_cm=120, level=1)
+        self.command("play", 409, scene="Approach obstacle")
+        self.command("step", 409, scene="Collision")
+        self.assertEqual(self.read()["playback"], paused)
+        self.assertEqual(self.read()["distance_cm"], 120)
+        self.command("stop")
+        self.command("play", scene="Collision")
+        self.wait(impact=1)
+
     def test_invalid_requests(self):
         for bad in (dict(speed=True), dict(speed=8), dict(scene=[]), dict(vehicle="B"), dict(radio="RF")):
             self.command("play", 400, **bad)

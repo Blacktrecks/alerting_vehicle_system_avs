@@ -112,7 +112,10 @@ class Playback:
             return 409, {"error": "Requires SIMULATED sensors and outputs"}
         runtime = node.NODE_tRuntime()
         active = self.status in ("paused", "playing")
-        if action == "reset" or action == "play" or (action == "step" and (not active or scene != self.scene)):
+        # A second page can still show Play or a different selection until its next poll.
+        if active and (action == "play" or (action == "step" and scene != self.scene)):
+            return 409, {"error": "Playback already active. Stop or reset before switching scenarios."}
+        if action in ("reset", "play") or (action == "step" and not active):
             available = routes()
             if action != "reset" and PEER.keys() & set(SCENES[scene]) and route not in available:
                 return 409, {"error": "Select a SIMULATED transport"}
