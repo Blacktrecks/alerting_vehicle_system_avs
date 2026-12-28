@@ -20,7 +20,11 @@ class SystemTests(unittest.TestCase):
         for chip in info["found"]:
             self.assertIsInstance(chip, int)
         self.assertIsInstance(info["available"], bool)
-        self.assertTrue(info["reason"])
+        # reason is None when hardware is available, a string when it is not
+        if info["available"]:
+            self.assertIsNone(info["reason"])
+        else:
+            self.assertTrue(info["reason"])
 
     def test_serial_by_id_directory_and_devices(self):
         entry = system.serial_by_id()
@@ -46,7 +50,8 @@ class SystemTests(unittest.TestCase):
             del os.environ["DASHBOARD_TOKEN"]
 
     def test_step_time_has_an_average(self):
-        from diag import DIAG_vRecordStepTime, DIAG_tStepTime
+        from diag import DIAG_vRecordStepTime, DIAG_tStepTime, DIAG_vReset
+        DIAG_vReset()  # clear any steps recorded by other tests
         DIAG_vRecordStepTime(100.0)
         DIAG_vRecordStepTime(150.0)
         step = DIAG_tStepTime()
