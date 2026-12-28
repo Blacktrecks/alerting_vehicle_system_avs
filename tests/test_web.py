@@ -402,7 +402,7 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_base_template_has_the_simulation_badge(self):
         with open(os.path.join(ROOT, "web/templates/web/base.html"), encoding="utf-8") as handle:
-            self.assertIn("SIMULATION", handle.read())
+            self.assertIn("SIMULATED", handle.read())
 
 
 @unittest.skipUnless(HAVE_DJANGO, "needs Django (run with manage.py test)")
@@ -427,7 +427,7 @@ class DjangoViewTests(SimpleTestCase):
             response = self.client.get(reverse("web:" + name))
             self.assertEqual(response.status_code, 200, name)
             self.assertContains(response, "Proximity and Impact Warning")
-            self.assertContains(response, "SIMULATION")
+            self.assertContains(response, "SIMULATED")
             self.assertContains(response, "csrf-token")
 
     def test_state_json_schema(self):

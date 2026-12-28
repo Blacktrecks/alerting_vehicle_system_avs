@@ -2,26 +2,46 @@
    Animates only transform and opacity; no backdrop-filter, no large blurs (Raspberry Pi kiosk). */
 
 :root {
+  /* colours */
   --bg: #07040d;
-  --panel: #0e0a16;
-  --panel2: #130e1d;
+  --surface: #0e0a16;
+  --surface-2: #130e1d;
   --line: #2b1d45;
-  --purple: #a259ff;
-  --glow: #7c3aed;
-  --green: #2ee66b;
   --text: #ece8f5;
-  --muted: #8b84a0;
-  --caution: #f5d90a;
-  --warning: #ff8a1f;
-  --danger: #ff3b4e;
+  --text-muted: #8b84a0;
+  --accent: #a259ff;
+  /* level colours + dark/light text pairs */
+  --lvl0: #2ee66b; --lvl0-text: #04140a;
+  --lvl1: #f5d90a; --lvl1-text: #14110a;
+  --lvl2: #ff8a1f; --lvl2-text: #140a04;
+  --lvl3: #ff3b4e; --lvl3-text: #14040a;
+  /* spacing scale */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px;
+  /* radius */
+  --radius: 12px;
+  /* type scale */
+  --text-body: 16px;
+  --text-secondary: 14px;
+  --hero-distance: clamp(72px, 18vw, 160px);
+  /* fonts */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* legacy aliases (keep old names working) */
+  --panel: var(--surface);
+  --panel2: var(--surface-2);
+  --purple: var(--accent);
+  --glow: #7c3aed;
+  --green: var(--lvl0);
+  --muted: var(--text-muted);
+  --caution: var(--lvl1);
+  --warning: var(--lvl2);
+  --danger: var(--lvl3);
 }
 
 * { box-sizing: border-box; }
 
 body {
-  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px;
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--text-body);
   background-image: radial-gradient(circle at 1px 1px, rgba(162, 89, 255, .10) 1px, transparent 1px);
   background-size: 22px 22px;
 }
@@ -78,7 +98,7 @@ body {
   border-left: 1px solid var(--purple); border-top: 1px solid var(--purple); opacity: .6; }
 .card-wide { grid-column: 1 / -1; }
 h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--purple); }
-.small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.small { color: var(--text-muted); font-size: var(--text-secondary); overflow-wrap: anywhere; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ---- state banner ---- */
