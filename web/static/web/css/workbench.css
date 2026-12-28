@@ -10,7 +10,7 @@
 body {margin:0; background:var(--bg); color:var(--text); font:15px/1.45 Inter,system-ui,sans-serif; overflow-wrap:anywhere}
 a {color:var(--accent); text-decoration:none}
 a:hover {text-decoration:underline}
-svg {width:22px; height:22px; flex:none}
+svg:not(:where(.leaflet-overlay-pane svg)) {width:22px; height:22px; flex:none}
 .shell {display:grid; grid-template-columns:208px 1fr}
 .rail {background:var(--surface); padding:0 12px; height:100dvh; position:sticky; top:0; border-right:1px solid var(--line); overflow:auto}
 .brand,.rail-item,.topbar,.chips,.toolbar,.strip,.row,.btn,button,.telemetry span {display:flex; align-items:center; gap:10px}
@@ -188,5 +188,28 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
 #map .marker {border:2px solid white;color:white;text-align:center;background:#12658a;border-radius:50%;font:bold 14px/32px var(--mono)}
 #map .warning {background:#a72c2c}
 #map .leaflet-control a {color:#135576}
-#map svg {width:auto;height:auto}
 .compact .card {padding:12px}
+
+@media(min-width:1000px){
+  .network {grid-template-columns: minmax(0,1.9fr) minmax(310px,1fr)}
+}
+@media(min-width:751px) and (max-width:999px){
+  .network {grid-template-columns: minmax(0,1.55fr) minmax(265px,1fr);gap:10px}
+  .network .card {padding:10px}
+}
+.network .toolbar {gap:6px}
+.network button {padding:8px 10px}
+#map {height:clamp(330px,65dvh,780px)}
+#map-info,#traffic {margin:10px 0 0}
+#traffic:empty {display:none}
+#identity {padding:14px;background:var(--bg);border-radius:8px;margin-bottom:18px}
+#identity p {margin:7px 0;font-variant-numeric:tabular-nums}
+#map .marker {line-height:36px;box-shadow:0 2px 6px #0008}
+#map .virtual {background:#6240a2;border-style:dashed}
+#map .marker.warning {background:#a72c2c}
+#map .selected {outline:3px solid #ffc857;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  #map:not(.leaflet-dragging) .moving {transition:transform 1.8s linear}
+  .delivery {animation:transmit 1.5s linear}
+}
+@keyframes transmit {to {stroke-dashoffset:-100}}

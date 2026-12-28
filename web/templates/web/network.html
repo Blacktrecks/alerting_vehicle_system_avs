@@ -1,8 +1,9 @@
 {% extends "web/base.html" %}
 {% block content %}
-<div class="grid">
+<div class="grid network">
   <article class="card">
-    <div class="toolbar"><button id="scheme">Schematic</button><button id="geo">Map</button><button id="tiles">Load OSM online</button></div>
+    <div class="toolbar"><button id="scheme">Schematic</button><button id="geo">Offline grid</button><button id="tiles">Load OSM online</button>
+      <button id="fit">Fit Vehicles</button><button id="reset-view">Reset View</button></div>
     <div id="map" hidden></div>
     <div id="diagram" class="diagram">
       <strong>Raspberry Pi 5</strong>
@@ -12,11 +13,12 @@
       <hr>
       <b>V2 → SIMULATED ← V3</b>
     </div>
+    <p id="traffic" role="status"></p>
     <p id="map-info">Architecture only · See Radio Lab for verified trials.</p>
   </article>
   <article class="card">
     <div class="toolbar" id="fleet"></div>
-    <div id="identity"></div>
+    <div id="identity" aria-live="off"></div>
     <h3>Display and demo position</h3>
     <div class="toolbar"><input id="alias" maxlength="32" placeholder="Vehicle name">
       <select id="position" aria-label="Position source"><option>UNKNOWN</option><option>SIMULATED</option><option>MANUALLY CONFIGURED DEMO</option></select>
