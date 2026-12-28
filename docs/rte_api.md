@@ -43,7 +43,7 @@ Two kinds of RTE function:
    distance, IMP writes the impact flag, ALR writes the levels, and ALR / RPT / the web views read them, so application
    modules never call each other directly.
 
-Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8), Mode (2). Total: 31 functions.
+Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (7), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8), Mode (3). Total: 32 functions.
 
 ## Lifecycle
 
@@ -387,7 +387,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (5), Timing (3), LoR
 |---|---|
 | Implement the RTE functions for communication between application modules | Signals group: `RTE_vWriteDistanceCm` / `RTE_u16ReadDistanceCm`, `RTE_vWriteAlertLevel` / `RTE_u8ReadAlertLevel`, `RTE_vWriteRemoteAlertLevel` / `RTE_u8ReadRemoteAlertLevel`, `RTE_vWriteImpact` / `RTE_u8ReadImpact` (`rte/__init__.py`, lock-protected store) |
 | Implement the RTE functions for access to the BSW | Lifecycle, BSW outputs, BSW inputs, Timing, LoRa Meshtastic and Zigbee groups, implemented on top of `ioc`, `sdc` and `sched` only |
-| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 27 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
+| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 32 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
 | Binary values and return values in the interval 0-1 | `RTE_vSetBuzzer`, `RTE_vSetLed`, `RTE_vWriteImpact`, status, tick and state getters; tests use the bad values 2, -1, 0.6, True, None, "1" |
 | Invalid parameters are ignored | Every setter / writer / send function; tests `test_invalid_*` and `test_invalid_arguments_return_zero_and_send_nothing` |
 | Every function documented with a table (name, description, parameters, return value, reentrancy) | This file, one table per function; `DocumentationTests` checks that the documented set equals the public functions in code |
