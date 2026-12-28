@@ -84,6 +84,7 @@ def state():
     now_ms = int(time.monotonic() * 1000)
     mesh = _link_state(radios["meshtastic"], _age_s(status["last_rx_ms"].get("mesh"), now_ms))
     zigbee = _link_state(radios["zigbee"], _age_s(status["last_rx_ms"].get("zigbee"), now_ms))
+    mesh["expected"] = radios["meshtastic"].get("expected")
     mesh["connected"] = bool(RTE_u8GetMeshStatus())
     zigbee["connected"] = bool(RTE_u8GetZigbeeStatus())
     sensors_simulated = not gpio_disabled() and bool(SIM_bSensorsSimulated())

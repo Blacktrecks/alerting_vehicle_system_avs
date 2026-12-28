@@ -4,12 +4,12 @@
   const latest = field("latest");
   const source = field("source"), dest = field("dest"), kind = field("kind"), text = field("text");
   const columns = {timestamp:"UTC", direction:"Flow", route:"Route", kind:"Type",
-    provenance:"Transport", outcome:"Result", signature:"HMAC", latency_ms:"ms", details:"Message & metrics"};
+    provenance:"Transport", ack:"Routing ACK", outcome:"Result", signature:"HMAC", latency_ms:"ms", details:"Message & metrics"};
   let rendered, approval, awaiting, sending = false;
   function guard() {
     const ready = !sending && approval?.source === source.value && approval.kind === kind.value;
     field("rf-text").disabled = !ready || kind.value !== "TEXT";
-    field("rf-clear").disabled = !ready || kind.value !== "CLEAR";
+    field("rf-clear").disabled = !ready || kind.value === "TEXT";
   }
   const show = v => v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
   const summary = r => [r.timestamp, r.provenance, r.source + " → " + r.dest, r.kind,
@@ -23,8 +23,8 @@
     }
     approval = data.approval;
     guard();
-    field("status").textContent = approval ? "APPROVED · " + approval.source + " · " + approval.kind : "RF BLOCKED";
-    const result = awaiting && data.history.find(r => r.test_id === awaiting && r.direction !== "TX");
+    field("status").textContent = approval ? "APPROVED · " + approval.source + " · " + approval.kind + (approval.broadcast ? " · CHANNEL BROADCAST" : " · DIRECT") : "RF BLOCKED";
+    const result = awaiting && data.history.find(r => r.test_id === awaiting && ["RX","RESULT"].includes(r.direction));
     if (result) {
       field("result").textContent = summary(result);
       awaiting = null;
@@ -42,7 +42,7 @@
     rendered = fingerprint;
     field("rows").replaceChildren(...data.history.map(row => {
       const tr = el("tr");
-      const values = {...row, timestamp:row.timestamp.slice(11, 23), route:row.source + " → " + row.dest};
+      const values = {...row, timestamp:row.timestamp.slice(11, 23), route:row.source + (row.broadcast ? " ⇢ Channel ⇢ " : " → ") + row.dest};
       const more = el("details");
       more.append(el("summary", typeof row.payload === "string" ? row.payload : "Inspect"),
         el("p", show(row.payload)), el("p", row.timestamp),
@@ -81,8 +81,8 @@
     function preview() {
       guard();
       text.hidden = kind.value !== "TEXT";
-      field("preview").textContent = "SIMULATED · " + source.value + " → " + dest.value + " · " +
-        (text.hidden ? "Signed " + kind.value + " test · isolated from road alerts" : "Text · software only");
+      field("preview").textContent = "Route · " + source.value + " → " + dest.value + " · " +
+        (text.hidden ? "Signed " + kind.value + " · Physical alerts reach Driver Mode after verified reception" : "Text");
     }
     const other = v => v === "A" ? "B" : "A";
     source.onchange = () => { dest.value = other(source.value); preview(); };
@@ -91,13 +91,13 @@
     kind.onchange = preview;
     preview();
     async function send(mode) {
-      if (mode === "RF" && !confirm("Submit one physical " + kind.value + " from " + source.value + " to " + dest.value + "?")) return;
+      if (mode === "RF" && !confirm("Submit one physical " + kind.value + " from " + source.value + (approval.broadcast ? " on AVS_TEST broadcast, observing " : " to ") + dest.value + "?")) return;
       sending = true;
       guard();
       field("send").disabled = true;
-      field("result").textContent = mode + " · Sending…";
+      field("result").textContent = mode + " · Pending…";
       const r = await api("/api/radio-lab/", "POST", {source:source.value, dest:dest.value,
-        mode, kind:kind.value, text:text.value});
+        mode, kind:kind.value, text:text.value, broadcast:approval?.broadcast === true});
       field("result").textContent = r.ok ? summary(r.data) : r.data.error || r.data.outcome || "Request failed";
       if (mode === "RF") {
         approval = null;

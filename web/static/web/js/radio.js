@@ -117,23 +117,32 @@ byId("loop").onclick = async () => {
   const r = await api("/api/tests/run/","POST",{name:"mesh_loopback"});
   put("reply", r.ok ? r.data.results[0].detail : r.data.error || "Request failed");
 };
+const showMetric = (v,unit) => v == null ? "—" : v + " " + unit;
 function panel(title, model, records) {
   const card = el("article",undefined,"card");
   card.append(el("h2", title));
-  const link = records.find(l => !l.simulated && l.device?.model === model);
+  const id = model === "SEEED_XIAO_S3" ? "!62f9fd48" : "!43591484";
+  const link = records.find(l => !l.simulated && (l.device?.node === id || l.expected === id));
+  const t = link?.traffic || {};
   const d = link?.device || {};
   if (!link) card.append(el("p","No live board metadata. Connect through Devices to inspect this model."));
   const details = el("dl");
   const fields = {
-    "Name / ID":[d.long,d.node].filter(Boolean).join(" "),
+    "Name / ID":d.node || link?.expected,
     "USB path":link?.port, "Board":d.model, "Firmware":d.firmware,
     "Region / preset":[d.region,d.preset].filter(Boolean).join(" / "),
     "Serial owner":link ? (link.owned ? "AVS" : "Unowned by AVS") : null,
     "USB":link?.transport === "serial" && link.usb_present && link.owned ? "USB CONNECTED" : "Unverified",
-    "Protocol":linkStatus(link,"mesh"), "Peer RX":"Unverified",
-    "Last contact":link?.last_contact, "Error":link?.error, "RF compatibility":"BLOCKED"
+    "Protocol": link?.connected ? "PROTOCOL READY" : link?.retrying ? "Reconnecting" : link?.state === "connecting" ? "Connecting" : linkStatus(link,"mesh"),
+    "Source":link ? "Physical USB" : null, "Last connected":t.last_connection,
+    "Reconnects":t.reconnects, "TX / RX":link ? t.sent + " / " + t.received : null,
+    "Last TX":t.last_tx, "Last peer RX":t.last_rx, "Routing ACK":t.ack,
+    "RSSI / SNR":showMetric(t.rssi,"dBm") + " / " + showMetric(t.snr,"dB"),
+    "Undecoded encrypted":t.encrypted, "Delivery verified":t.last_verified,
+    "Role":d.device_role, "Power":showMetric(d.tx_dbm,"dBm"),
+    "TX enabled":d.tx_enabled == null ? null : d.tx_enabled ? "Yes" : "No", "Error":link?.error
   };
-  for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",value || "—"));
+  for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",String(value ?? "—")));
   if (link) card.append(details);
   else {
     const more = el("details");
@@ -144,7 +153,7 @@ function panel(title, model, records) {
 }
 repeat(async () => {
   const r = await api("/api/devices/");
-  const links = r.ok ? [r.data.radios.meshtastic, ...r.data.devices.filter(d => d.link).map(d => ({
+  const links = r.ok ? [r.data.radios.meshtastic, ...(r.data.radios.xiao ? [r.data.radios.xiao] : []), ...r.data.devices.filter(d => d.link).map(d => ({
     ...d.link, port: d.by_id || d.link.port || d.address
   }))] : [];
   const expanded = [...byId("nodes").children].map(card => card.querySelector("details")?.open);

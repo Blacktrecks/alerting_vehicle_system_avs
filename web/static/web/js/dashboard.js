@@ -8,14 +8,15 @@ if (byId("banner")) {
     byId("banner").dataset.level = cm === null ? "" : s.level;
     put("banner-word", word);
     put("distance", cm);
+    const hybrid = s.simulation?.sensors && s.mesh?.expected;
     const remoteSim = s.simulation?.meshtastic && s.simulation?.zigbee;
     put("sensor", !s.running ? "Sensor unavailable" : s.output_source === "DISABLED" ?
       "Local sensor disabled" : "Local · " +
       (s.sensor_status === "NO_TARGET" ? "NO DATA · No echo" : (s.sensor_status || "NO DATA").replaceAll("_"," ")) +
-      " · " + s.output_source + (s.impact && s.level ? " · Level " + s.level : ""));
+      " · " + s.output_source + (hybrid ? " · HYBRID" : "") + (s.impact && s.level ? " · Level " + s.level : ""));
     for (const id of ["impact","led","buzzer","remote"]) {
       const active = s.running && (id === "remote" ? s.remote_level : s[id]);
-      put(id, !s.running ? "—" : id === "remote" ? (active ? "L" + active + (remoteSim ? " · SIMULATED" : "") : "None") :
+      put(id, !s.running ? "—" : id === "remote" ? (active ? "L" + active + (remoteSim ? " · SIMULATED" : s.last_remote_alert?.receiver ? " · LoRa" : "") : "None") :
           active ? "On" : "Off");
       byId(id).classList.toggle("lit", !!active);
     }

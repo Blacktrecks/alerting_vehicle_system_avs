@@ -17,15 +17,15 @@
     <article class="card">
       <h2>Real RF test <span class="skip" id="pair-status">RF BLOCKED</span></h2>
       <p><span id="pair-block">Physical compatibility unverified. Peer RX unverified.</span></p>
-      <details><summary>Host broker · CLI only</summary>
-        <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. Records move between host sessions only. Neither board receives the transfer.</p>
+      <details><summary>USB inspection · CLI only</summary>
+        <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. The inspection command does not submit a message.</p>
         <code>MCD_SIMULATE=auto MCD_GPIO_ENABLED=0 python -m sdc.radio_pair "$A" "$B"</code>
       </details>
       <a class="btn" href="/devices/">Discover &amp; manage devices →</a>
     </article>
     <article class="card card-wide">
       <h2>Bidirectional test</h2>
-      <p>Connect the second board in Devices. Physical tests require a one-use local approval.</p>
+      <p>Hybrid mode connects both boards automatically. Physical tests require a one-use local approval.</p>
       <div id="pair-nodes">Checking USB sessions…</div>
       <div class="toolbar">
         <label>Sender <select id="pair-source"><option value="A">A · XIAO</option><option value="B">B · Wireless Paper</option></select></label>
@@ -38,13 +38,13 @@
       <div class="toolbar">
         <button class="btn-primary" id="pair-send">Send SIMULATED</button>
         <button disabled id="pair-rf-text">Send real RF text</button>
-        <button disabled id="pair-rf-clear">Send real RF test alert · CLEAR</button>
+        <button disabled id="pair-rf-clear">Send real RF alert</button>
       </div>
       <p id="pair-result" role="status"></p>
     </article>
     <article class="card card-wide">
       <h2>Pair history</h2>
-      <p>Latest 60 events · UTC · USB observations are unverified. Dashes indicate unavailable values.</p>
+      <p>Latest 60 events · UTC · RF VERIFIED requires decoded destination reception. ACK is separate. Dashes indicate unavailable values.</p>
       <div class="scroll"><table><thead><tr id="pair-head"></tr></thead><tbody id="pair-rows"></tbody></table></div>
     </article>
     <article class="card card-wide" id="messages-card">
