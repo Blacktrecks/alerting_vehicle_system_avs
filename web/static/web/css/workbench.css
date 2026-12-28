@@ -148,3 +148,5 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
 #nodes summary {padding:4px 0}
 #messages-card input:not([type=number]) {width:160px}
 #demo-gate:empty {display:none}
+.chip small {display:block; font:600 11px var(--mono); color:var(--text)}
+#links {white-space:pre-line; font-size:16px}

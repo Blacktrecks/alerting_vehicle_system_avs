@@ -1,9 +1,9 @@
 "use strict";
 function linkRow(title, info, extra) {
   const row = el("div", undefined, "row");
-  row.append(el("b", title), el("span", info.connected ? "connected" : "offline",
+  row.append(el("b", title), el("span", linkStatus(info, info.role === "meshtastic" ? "mesh" : "zigbee"),
     "badge " + (info.connected ? "badge-ok" : "badge-bad")));
-  if (info.simulated) { row.append(el("span", "SIMULATED", "badge badge-sim")); }
+  if (info.simulated && !info.connected) { row.append(el("span", "SIMULATED", "badge badge-sim")); }
   row.append(el("span", extra || "", "small"));
   return row;
 }
@@ -21,7 +21,7 @@ async function action(id, name, confirmText) {
 
 function deviceRow(d) {
   const row = el("div", undefined, "row");
-  row.append(el("b", d.label || d.id), el("span", d.state || "", "badge"),
+  row.append(el("b", d.label || d.id), el("span", d.link?.connected ? linkStatus(d.link, d.type === "meshtastic" ? "mesh" : "zigbee") : d.state || "", "badge"),
     el("span", (d.role || "") + "  " + (d.address || d.port || ""), "small"));
   if (d.link) row.append(el("span", d.link.error || d.link.device?.model || "", "small"));
   if (d.in_use_by_pi) {

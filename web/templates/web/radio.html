@@ -15,8 +15,8 @@
       <p id="send-result" role="status"></p><p id="reply"></p>
     </article>
     <article class="card">
-      <h2>Physical RF <span class="skip">BLOCKED</span></h2>
-      <p>Unknown bands and different primary channels. Latency, RSSI and SNR unavailable.</p>
+      <h2>RF <span class="skip">BLOCKED</span></h2>
+      <p>Unknown bands and different primary channels. Peer RX unverified. Latency, RSSI and SNR unavailable.</p>
       <details><summary>Host broker · CLI only</summary>
         <p>Stop AVS and free both ports. Set A and B to the respective USB by-id paths. Records move between host sessions only. Neither board receives the transfer.</p>
         <code>MCD_SIMULATE=auto MCD_GPIO_ENABLED=0 python -m sdc.radio_pair "$A" "$B"</code>

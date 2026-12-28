@@ -129,7 +129,8 @@ function panel(title, model, records) {
     "USB path":link?.port, "Board":d.model, "Firmware":d.firmware,
     "Region / preset":[d.region,d.preset].filter(Boolean).join(" / "),
     "Serial owner":link ? (link.owned ? "AVS" : "Unowned by AVS") : null,
-    "Protocol":link?.connected ? "Local session ready" : "No verified session",
+    "USB":link?.transport === "serial" && link.usb_present && link.owned ? "USB CONNECTED" : "Unverified",
+    "Protocol":linkStatus(link,"mesh"), "Peer RX":"Unverified",
     "Last contact":link?.last_contact, "Error":link?.error, "RF compatibility":"BLOCKED"
   };
   for (const [label,value] of Object.entries(fields)) details.append(el("dt",label),el("dd",value || "—"));

@@ -3,7 +3,7 @@ onState(s => {
   put("summary",resolveState(s) + " · " + (rangeCm(s) ?? "—") + " cm");
   put("outputs",s.running ? s.sensor_status + " · " + s.output_source + " · " + s.alert_pattern +
     " · LED " + s.led + " / Buzzer " + s.buzzer + " commanded" : "Unavailable");
-  put("links",s.running ? [s.mesh,s.zigbee].filter(link => link.connected).length + " / 2 connected" : null);
+  put("links",s.running ? "LoRa · " + linkStatus(s.mesh,"mesh") + "\nZigbee · " + linkStatus(s.zigbee,"zigbee") : null);
   const alerts = byId("alerts");
   alerts.replaceChildren();
   for (const a of (s.remote_alerts || []).slice(0,3)) {

@@ -4,6 +4,14 @@
 
 const STATE_PRIORITY = ["CONNECTION LOST", "SENSOR FAULT", "IMPACT", "DANGER", "WARNING", "CAUTION", "NO TARGET", "CLEAR"];
 
+function linkStatus(link, radio) {
+  if (!link?.connected) return "OFFLINE";
+  if (link.simulated) return "SIMULATED LINK";
+  if (radio === "mesh") return "PROTOCOL READY";
+  return link.owned && link.usb_present && ["serial","zigbee"].includes(link.transport)
+    ? "USB CONNECTED" : "SERIAL OPEN";
+}
+
 function rangeCm(s) {
   if (!s?.running || s.connection_lost || s.sensor_fault || s.no_target ||
       (s.sensor_status && s.sensor_status !== "VALID") || s.sample_age_ms >= 500) return null;
@@ -27,5 +35,5 @@ function resolveState(s) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { STATE_PRIORITY, resolveState, rangeCm };
+  module.exports = { STATE_PRIORITY, resolveState, rangeCm, linkStatus };
 }

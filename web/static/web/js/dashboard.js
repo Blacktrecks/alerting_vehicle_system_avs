@@ -46,5 +46,15 @@ if (byId("banner")) {
     demoStatus();
   });
 
+  byId("scenario-reset").onclick = async function () {
+    this.disabled = true;
+    const r = await api("/api/sim/reset/", "POST", {});
+    this.disabled = false;
+    if (!r.ok) { toast(r.data.error || "Scenario reset unconfirmed", true); return; }
+    byId("dist-slider").value = byId("dist-value").value = r.data.distance_cm;
+    put("sim-result","SIMULATED scenario reset");
+    await demoStatus();
+  };
+
   repeat(demoStatus, 2000);
 }

@@ -82,14 +82,15 @@ function fullSimulation(s) {
 }
 function demoBlock(s) {
   if (!fullSimulation(s)) return "Requires full SIMULATED mode";
-  if (s.last_remote_alert) return "Remote alert recorded. Restart the SIMULATED profile before the demo.";
+  if (s.last_remote_alert) return "Remote alert recorded. Use Reset scenario in Simulation before starting the demo.";
   return "";
 }
 function setChip(id, label, link) {
   const local = link?.connected;
-  put(id, label + (local ? " local" : " —"));
+  put(id, label + (local ? "" : " —"));
+  if (local) byId(id).append(el("small",linkStatus(link, id === "chip-mesh" ? "mesh" : "zigbee")));
   byId(id).classList.toggle("online", !!local);
-  byId(id).title = (link?.simulated ? "SIMULATED " : "") + "Local connection only";
+  byId(id).title = "Local status only · RF BLOCKED · Peer RX unverified";
 }
 function publish(s) {
   const live = s.running;

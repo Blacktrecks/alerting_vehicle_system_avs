@@ -20,10 +20,10 @@ The confirmed thresholds are 30, 80 and 150 cm. The runtime applies three-sample
 
 ## Demonstrate the system
 
-1. In Settings inspect the subsystem table. Select SIMULATED and confirm if a fresh worker is needed. Changing profile turns outputs off and restarts the runtime. Use Access for protected commands and exports.
+1. In Settings inspect the subsystem table. For a fresh scenario in full simulation, choose Reset scenario on the Simulation page. Changing profile turns outputs off and restarts the runtime. Use Access for protected commands and exports.
 2. Open Simulation and start the demo before sending any remote alert. Follow 120, 80 and 30 cm, six edges and recovery at 300 cm. A non-default impact threshold may change the result. Stop ends the job early and the runtime records that interruption as FAIL.
 3. For manual operation use the slider or numeric input and Apply. Presets act immediately. No target injects no echo. Recover restores 300 cm. Inject vibration edges to test the impact hold.
-4. Choose V2 or V3, a script and a simulated transport. Queue alert means local insertion. Check the remote indicator and Diagnostics. The generator aborts if the runtime retains a remote alert, even after its hold expires. Restart the SIMULATED profile before repeating the demo.
+4. Choose V2 or V3, a script and a simulated transport. Queue alert means local insertion. Check the remote indicator and Diagnostics. The generator aborts if the runtime retains a remote alert, even after its hold expires. Choose Reset scenario before repeating the demo. This clears pending inputs and holds while keeping evidence and replay checks. See the [demonstration procedure](DEMO_SCRIPT.md).
 5. In Validation inspect outcomes and download tests or the evidence bundle. SIMULATED reports a software result. PASS applies only to the named check. BLOCKED and SKIPPED indicate unmet prerequisites. NOT RUN means no result is available.
 
 ## Investigate a reading
