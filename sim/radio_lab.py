@@ -4,11 +4,10 @@ from time import monotonic
 from uuid import uuid4
 
 from sdc.meshtastic_link import MeshtasticLink, TEXT_PORTNUM
-from sdc.pair_monitor import IDS, clear, history, record
+from sdc.pair_monitor import IDS, LEVELS, clear, history, record
 from sdc.radio_pair import approved_trial, compatibility
 from sdc import pair_monitor
 
-LEVELS = {"CLEAR": 0, "CAUTION": 1, "WARNING": 2, "DANGER": 3, "IMPACT": 3}
 MAX_BYTES = 200
 TEST_DISTANCE_CM = 300
 BLOCK = "RF BLOCKED · Verify board bands, antennas, Romanian operating limits and matching primary channels and keys."
@@ -24,8 +23,19 @@ def inventory(links, sessions=()):
             if device.get("node") == identity and link.get("connected"):
                 nodes[label] = device
     approval = approved_trial(sessions)
+    message = BLOCK
+    if approval:
+        message = "One approved RF trial available."
+    elif len(nodes) < len(IDS):
+        message = "RF BLOCKED · Waiting for protocol readiness on " + ", ".join(sorted(IDS.keys() - nodes.keys()))
+    elif pair_monitor.busy():
+        message = "Waiting for decoded destination reception."
+    elif any(d.get("tx_enabled") is False for d in nodes.values()):
+        message = "RF BLOCKED · Radio TX disabled."
+    else:
+        message += " Check the local one-use release."
     return dict(approval=approval, nodes=nodes, ids=IDS, compatibility=compatibility(nodes.get("A"), nodes.get("B")),
-                block="One approved RF trial available." if approval else BLOCK, history=history())
+                block=message, history=history())
 
 
 def run(params, sessions=()):
@@ -42,10 +52,11 @@ def run(params, sessions=()):
     if kind == "TEXT" and (not text.strip() or len(raw) > MAX_BYTES):
         return 400, {"error": "Enter 1–200 bytes of text."}
     if mode == "RF":
-        sender = approved_trial(sessions, (source, kind))
+        broadcast = params.get("broadcast") is True
+        sender = approved_trial(sessions, (source, kind, broadcast))
         if not sender:
             return 409, {"error": BLOCK, "outcome": "BLOCKED"}
-        tx = pair_monitor.start(sender, source, dest, kind, text)
+        tx = pair_monitor.start(sender, source, dest, kind, text, broadcast=broadcast)
         return (202 if tx["outcome"] == "SUBMITTED" else 503), tx
     test_id = uuid4().hex
     common = dict(source=source, dest=dest, kind=kind, provenance="SIMULATED", test_id=test_id)

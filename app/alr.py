@@ -41,6 +41,7 @@ class AlertManager:
         self._remote_level = 0
         self.remote_alerts = []                            # last ALR_REMOTE_HISTORY alerts, newest first
         self.last_remote = None
+        self._active_source = None
         self._last_tx = dict.fromkeys(ALR_TX_PERIOD_MS)
         self._now_ms = 0
 
@@ -54,6 +55,12 @@ class AlertManager:
                 "node": alert["node"], "name": APP_node_name(alert["node"]),
                 "kind": alert["kind"], "level": alert["level"],
                 "distance_cm": alert["distance_cm"], "seq": alert.get("seq")}
+        if alert.get("receiver"):
+            entry.update(receiver=alert["receiver"], provenance=alert["provenance"])
+            if not alert["level"] and self._active_source == alert["node"]:
+                self._remote_hold_until = now_ms
+                self._remote_beep_start = None
+                self._active_source = None
         self.last_remote = entry
         if any(a["node"] == entry["node"] and a["kind"] == entry["kind"] and
                a["level"] == entry["level"] and now_ms - a["received_ms"] < ALR_DEDUP_WINDOW_MS
@@ -66,6 +73,7 @@ class AlertManager:
                          or alert["kind"] == RTE_KIND_IMPACT)
             if escalated:
                 self._remote_beep_start = now_ms
+            self._active_source = alert["node"]
             self._remote_level = alert["level"]
             self._remote_hold_until = now_ms + ALR_REMOTE_HOLD_MS[radio]
 

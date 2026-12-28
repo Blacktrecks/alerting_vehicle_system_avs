@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from mcd import config
 from .meshtastic_link import MeshtasticLink
-from .pair_monitor import IDS, busy
+from .pair_monitor import IDS, LEVELS, busy
 from .packets import encode_alert, decode_alert
 
 
@@ -31,7 +31,14 @@ def metadata(iface):
     lora = getattr(local.localConfig, "lora", None)
     channels = [{"index": c.index, "role": enum_name(c, "role"), "name": c.settings.name}
                 for c in local.channels or [] if c.role]
-    return {"node": user.get("id"), "short": user.get("shortName"), "long": user.get("longName"),
+    primary = next((c.settings for c in local.channels or [] if c.role == 1), None)
+    mqtt = local.moduleConfig.mqtt if local.moduleConfig.HasField("mqtt") else None
+    return {"tx_enabled": lora.tx_enabled, "tx_dbm": lora.tx_power,
+            "device_role": enum_name(local.localConfig.device, "role"),
+            "ignore_mqtt": lora.ignore_mqtt, "mqtt": getattr(mqtt, "enabled", None),
+            "uplink": getattr(primary, "uplink_enabled", None),
+            "downlink": getattr(primary, "downlink_enabled", None),
+            "node": user.get("id"), "short": user.get("shortName"), "long": user.get("longName"),
             "model": user.get("hwModel"), "firmware": getattr(iface.metadata, "firmware_version", None),
             "region": enum_name(lora, "region"), "preset": enum_name(lora, "modem_preset"),
             "slot": getattr(lora, "channel_num", None),
@@ -49,18 +56,21 @@ EU_LONG_FAST_HZ = 869_525_000
 MAX_TEST_DBM = 5
 
 
-def approved_trial(links, request=None):
+def approved_trial(links, request=None, *, console_release=None):
     """Require a fresh local operator release. Only a matching POST consumes it."""
-    if (busy() or not config.gpio_disabled() or not config.forces_hardware()
-            or not os.getenv("MESH_HMAC_KEY") or not os.getenv("DASHBOARD_TOKEN")):
+    profile_ok = config.gpio_disabled() or config.simulate_gpio() or os.getenv("AVS_XIAO_PORT")
+    if (busy() or not profile_ok or not config.forces_hardware()
+            or (console_release is None and not (os.getenv("MESH_HMAC_KEY") and os.getenv("DASHBOARD_TOKEN")))):
         return None
     try:
         if PRIVATE.stat().st_mode & 0o077:
             return None
-        release = json.loads(APPROVAL.read_text())
+        release = console_release or json.loads(APPROVAL.read_text())
         key = (PRIVATE / "AVS_TEST.psk").read_bytes()
+        if console_release is not None and release["kind"] != "TEXT":
+            return None
         source, kind = release["source"], release["kind"]
-        if (len(key) != 32 or source not in IDS or kind not in ("TEXT", "CLEAR")
+        if (len(key) != 32 or source not in IDS or kind not in ("TEXT", *LEVELS)
                 or release["hardware_erp_airtime_approved"] is not True
                 or not 0 <= time.time() - release["issued"] < APPROVAL_SECONDS):
             return None
@@ -79,7 +89,7 @@ def approved_trial(links, request=None):
             local = link._iface.localNode
             radio = local.localConfig.lora
             if (label in pair or d["region"] != "EU_868" or d["preset"] != "LONG_FAST"
-                    or not d["use_preset"] or d["slot"] != 0 or d["offset"] != 0 or d["frequency"] != 0
+                    or not d["use_preset"] or d["slot"] not in (0, 1) or d["offset"] != 0 or d["frequency"] != 0
                     or release["observed_hz"][label] != EU_LONG_FAST_HZ
                     or d["duty_override"] is not False or not radio.tx_enabled or not radio.ignore_mqtt
                     or radio.config_ok_to_mqtt or not local.moduleConfig.HasField("mqtt")
@@ -92,10 +102,12 @@ def approved_trial(links, request=None):
             pair[label] = link
         if pair.keys() != IDS.keys() or os.path.samefile(pair["A"].port, pair["B"].port):
             return None
+        broadcast = release.get("broadcast") is True
         if request is None:
-            return {"source": source, "kind": kind}
-        if request == (source, kind):
-            APPROVAL.unlink()
+            return {"source": source, "kind": kind, "broadcast": broadcast}
+        if request == (source, kind, broadcast):
+            if console_release is None:
+                APPROVAL.unlink()
             return pair[source]
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
         return None
@@ -172,30 +184,71 @@ def rf_test(source, target, region, text=None, timeout=30):
     return result
 
 
+def validate_text(links, observed_hz, power, broadcast=False):
+    """Single operator-authorized text per direction. No forwarding or retries."""
+    from . import pair_monitor as monitor
+    success = True
+    for direction in ("AB", "BA"):
+        source, dest = direction
+        release = dict(issued=time.time(), hardware_erp_airtime_approved=True, kind="TEXT",
+                       source=source, broadcast=broadcast, observed_hz=dict(zip("AB", observed_hz)), tx_dbm=dict(zip("AB", power)))
+        sender = approved_trial(links, (source, "TEXT", broadcast), console_release=release)
+        if not sender:
+            print(direction, "BLOCKED at live RF checks", flush=True)
+            success = False
+            continue
+        tx = monitor.start(sender, source, dest, "TEXT", "AVS " + direction + " " + uuid.uuid4().hex, broadcast=broadcast)
+        while monitor.busy():
+            time.sleep(0.1)
+        time.sleep(3)
+        rows = [r for r in monitor.history() if r["test_id"] == tx["test_id"]]
+        print(json.dumps(rows), flush=True)
+        success &= any(r["outcome"] == "RF VERIFIED" for r in rows)
+    return success
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("ports", nargs=2)
     parser.add_argument("--verified-region", help="attest physical bands, local permission and matching channel keys")
     parser.add_argument("--direction", choices=["AB", "BA", "both"])
     parser.add_argument("--text", help="omit for signed clear alert")
+    parser.add_argument("--broadcast", action="store_true", help="use private channel broadcast to reach the peer")
+    parser.add_argument("--approved-text-both", action="store_true",
+                        help="confirm antennas, band, permission, ERP and available airtime for two texts")
+    parser.add_argument("--observed-hz", type=int, nargs=2)
+    parser.add_argument("--tx-dbm", type=int, nargs=2)
     args = parser.parse_args()
+    if args.approved_text_both and not (args.observed_hz and args.tx_dbm):
+        parser.error("Provide observed frequency and power for A and B")
     if args.direction or args.verified_region or args.text:
-        parser.error("Use Radio Lab for one approved trial. CLI is USB diagnostics only.")
+        parser.error("Use Radio Lab for one approved trial. Use --approved-text-both for paired validation.")
+    for label, port in zip("AB", args.ports):
+        if not os.path.exists(port):
+            parser.error(f"Node {label} USB path unavailable")
     if config.forces_simulation() or os.path.samefile(*args.ports):
         parser.error("two distinct physical ports and non-simulation mode required")
     logging.disable(logging.CRITICAL)
     with ExitStack() as stack:
         links = []
         for name, port in zip("AB", args.ports):
-            link = MeshtasticLink(name=name, port=port, simulated=False)
+            link = MeshtasticLink(name=name, port=port, simulated=False, expected=IDS[name])
             stack.callback(link.disconnect)
             link.connect(timeout=14)
             links.append(link)
             info = link.info()
+            if info.get("device"):
+                for key in ("long", "short"):
+                    info["device"].pop(key, None)
             print(json.dumps({k: info.get(k) for k in ("name", "port", "connected", "error", "device", "last_contact")}), flush=True)
         a, b = links
-        print("Compatibility", compatibility(a.info().get("device"), b.info().get("device"), args.verified_region))
-        print("USB bridge", host_bridge(a, b), host_bridge(b, a))
+        print("Reported settings", compatibility(a.info().get("device"), b.info().get("device")))
+        if not all(link.is_connected() for link in links):
+            raise SystemExit("USB protocol or identity check failed")
+        keys = [link._iface.localNode.channels[0].settings.psk for link in links]
+        print("Private keys match", len(keys[0]) in (16, 32) and keys[0] == keys[1])
+        if args.approved_text_both and not validate_text(links, args.observed_hz, args.tx_dbm, args.broadcast):
+            raise SystemExit("Incomplete text validation")
 
 
 if __name__ == "__main__":

@@ -53,6 +53,8 @@ def radio_info():
             out[key] = {"connected": False, "simulated": None, "stats": {}, "error": "not initialized"}
         else:
             out[key] = link.info()
+    if modem and modem.peer:
+        out["xiao"] = modem.peer.info()
     return out
 
 
@@ -70,7 +72,8 @@ def bench_links():
     modem, _ = SIM_tGetLinks()
     registry = _reg()
     with registry._mutex:
-        return (modem, *registry._active_links.values())
+        peer = (modem.peer,) if modem and modem.peer else ()
+        return (modem, *peer, *registry._active_links.values())
 
 
 def list_devices():

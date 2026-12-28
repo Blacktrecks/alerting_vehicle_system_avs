@@ -8,6 +8,8 @@ from uuid import uuid4
 from .packets import encode_alert, decode_alert, PacketError
 
 IDS = {"A": "!62f9fd48", "B": "!43591484"}
+LEVELS = {"CLEAR": 0, "CAUTION": 1, "WARNING": 2, "DANGER": 3, "IMPACT": 3}
+_sequences = dict.fromkeys(IDS, 0)
 LIMIT = 60
 _rows = deque(maxlen=LIMIT)
 _lock = RLock()
@@ -28,20 +30,26 @@ def busy():
         return _pending is not None
 
 
-def start(link, source, dest, kind, text):
+def start(link, source, dest, kind, text, *, broadcast=False):
     """Submit once on the runtime thread. Never poll the operational RX queue."""
     global _pending
     token = uuid4().hex
     src, dst = IDS[source], IDS[dest]
     is_text = kind == "TEXT"
-    raw = text.encode() if is_text else encode_alert(int(token[:2], 16), 1, 0, 300, int(src[1:], 16))
+
     with _lock:
-        if busy() or kind not in ("TEXT", "CLEAR"):
+        if busy() or kind not in ("TEXT", *LEVELS):
             raise ValueError("invalid or pending RF test")
+        if is_text:
+            raw = text.encode()
+        else:
+            _sequences[source] = (_sequences[source] + 1) & 255
+            raw = encode_alert(_sequences[source], 2 if kind == "IMPACT" else 1,
+                               LEVELS[kind], 300, int(src[1:], 16))
         start_time, ts = monotonic(), _now()
-        sent, packet_id = link.transmit_test(dst, raw, is_text)
+        sent, packet_id = link.transmit_test("^all" if broadcast else dst, raw, is_text)
         ok = sent == len(raw) and bool(packet_id)
-        tx = record(source=src, dest=dst, timestamp=ts, direction="TX", kind=kind,
+        tx = record(source=src, dest=dst, broadcast=broadcast, timestamp=ts, direction="TX", kind=kind,
                     packet_id=packet_id, test_id=token, provenance="USB",
                     outcome="SUBMITTED" if ok else "FAILED",
                     payload=text if is_text else decode_alert(raw), signature=None if is_text else "SIGNED")
@@ -61,7 +69,7 @@ def record(**fields):
 def history():
     with _lock:
         busy()
-        return list(_rows)
+        return [dict(row) for row in _rows]
 
 
 def clear():
@@ -72,9 +80,11 @@ def clear():
 
 
 def observe(event, receiver, text_port):
-    """Only direct messages addressed to this serial session. No acceptance or actuation."""
+    """Return true only for the first exact destination callback during a live trial."""
     src, dst = event.get("from"), event.get("to")
-    if dst != receiver or src == dst or src not in IDS.values() or dst not in IDS.values():
+    broadcast = dst in ("^all", "!ffffffff")
+    if ((not broadcast and dst != receiver) or src == receiver
+            or src not in IDS.values() or receiver not in IDS.values()):
         return
     signature = None
     if event["portnum"] == text_port:
@@ -94,12 +104,32 @@ def observe(event, receiver, text_port):
             tx = _pending["tx"]
             elapsed = event.get("monotonic", -1) - _pending["start"]
             if (not event["via_mqtt"] and 0 <= elapsed < TIMEOUT_SECONDS
-                    and (src, dst, event["id"]) == (tx["source"], tx["dest"], tx["packet_id"])
+                    and broadcast == tx["broadcast"]
+                    and (src, receiver, event["id"]) == (tx["source"], tx["dest"], tx["packet_id"])
                     and event["portnum"] == _pending["port"] and event["payload"] == _pending["raw"]
                     and payload == tx["payload"]):
                 extra.update(outcome="RF VERIFIED", test_id=tx["test_id"], latency_ms=round(elapsed * 1000, 1))
                 _pending = None
-        record(source=src, dest=dst, timestamp=event["ts"], direction="RX", kind=kind,
+        if broadcast and extra["outcome"] != "RF VERIFIED":
+            return False
+        record(source=src, dest=receiver, broadcast=broadcast, timestamp=event["ts"], direction="RX", kind=kind,
                packet_id=event["id"], payload=payload, signature=signature,
                provenance="MQTT" if event["via_mqtt"] else "USB", **extra,
                rssi=event["rssi"], snr=event["snr"])
+        return extra["outcome"] == "RF VERIFIED"
+
+
+def acknowledge(event, receiver, request_id, reason):
+    """Match routing responses independently, including those after peer reception."""
+    if not request_id or event["via_mqtt"] or event["to"] != receiver:
+        return
+    with _lock:
+        for tx in tuple(_rows):
+            if (tx["direction"] == "TX" and tx["provenance"] == "USB"
+                    and not tx.get("broadcast") and tx["packet_id"] == request_id and tx["source"] == receiver
+                    and tx["dest"] == event["from"] and not tx.get("ack")):
+                tx["ack"] = "ACKNOWLEDGED" if reason == "NONE" else "NACK " + str(reason)
+                record(direction="ACK", timestamp=event["ts"], source=event["from"], dest=receiver,
+                       kind="ROUTING", provenance="USB", packet_id=request_id, test_id=tx["test_id"],
+                       outcome=tx["ack"], payload=None, rssi=event["rssi"], snr=event["snr"])
+                return tx["ack"]
