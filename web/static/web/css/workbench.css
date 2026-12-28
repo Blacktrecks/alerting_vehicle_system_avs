@@ -213,3 +213,22 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
   .delivery {animation:transmit 1.5s linear}
 }
 @keyframes transmit {to {stroke-dashoffset:-100}}
+
+.distance b {display:inline-block}
+.sensor-dot {fill:var(--signal);stroke:var(--bg)}
+.observations {display:grid;gap:8px;padding:12px;background:var(--bg);border-radius:8px}
+.observations label {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#supervision summary {padding:12px 0;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .obstacle {transition:transform .22s ease-out}
+  #banner[data-level]:not([data-level=""]) .sensor-dot {animation:sense 1.8s ease-in-out infinite}
+  #hazard:is([data-severity="1"],[data-severity="2"],[data-severity="3"]) {animation:arrival .28s ease-out}
+  #hazard[data-severity="0"] {animation:settle .25s ease-out}
+  body:not([data-page=dashboard]) .content {animation:settle .18s ease-out}
+  .content details[open]>:not(summary),#distance-chart path {animation:settle .2s ease-out}
+  button,.rail-item {transition:background-color .15s,border-color .15s}
+  #heartbeat.online::before {animation:sense 2s ease-in-out infinite}
+}
+@keyframes sense {50% {opacity:.55}}
+@keyframes arrival {from {transform:translateX(10px);box-shadow:0 0 0 3px currentColor}}
+@keyframes settle {from {transform:translateY(3px);opacity:.8}}

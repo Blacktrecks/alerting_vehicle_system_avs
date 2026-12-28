@@ -11,15 +11,25 @@
       <p id="sensor">Waiting for sample</p>
     </div>
     <svg viewBox="0 0 320 320" class="vehicle" role="img" aria-label="Single sensor proximity level">
-      <rect class="obstacle" x="116" y="1" width="88" height="9" rx="4"/>
+      <defs>
+        <linearGradient id="bodywork">
+          <stop stop-color="#364962"/><stop offset=".18" stop-color="#8ba4c2"/>
+          <stop offset=".5" stop-color="#50647f"/><stop offset=".84" stop-color="#8ba4c2"/>
+          <stop offset="1" stop-color="#364962"/>
+        </linearGradient>
+      </defs>
       <g class="bands" fill="none" stroke-linecap="round" stroke-width="10">
         <path d="M32 58Q160 -20 288 58"/>
         <path d="M51 83Q160 20 269 83"/>
         <path d="M70 108Q160 58 250 108"/>
         <path d="M89 133Q160 97 231 133"/>
       </g>
-      <g stroke="#94a3b8" stroke-width="2" fill="#263548">
+      <rect class="obstacle" x="116" y="2" width="88" height="10" rx="5" stroke="#0b1018" stroke-width="3"/>
+      <g stroke="#b2c5da" stroke-width="2" fill="url(#bodywork)">
+        <path stroke="#05080e" stroke-width="10" d="M111 177v26m98-26v26m-98 57v26m98-26v26"/>
         <path d="M112 184Q112 150 134 147Q160 142 186 147Q208 150 208 184L210 276Q210 304 192 306Q160 312 128 306Q110 304 110 276Z"/>
+        <path fill="none" stroke="#425570" d="M126 166l7 19m61-19-7 19M132 232h56v29h-56z"/>
+        <circle class="sensor-dot" cx="160" cy="145" r="5"/>
         <path fill="#0b1018" d="M119 196Q160 179 201 196L193 224Q160 217 127 224ZM117 209L123 232V261L117 273ZM203 209L197 232V261L203 273ZM127 270Q160 275 193 270L199 287Q160 295 121 287Z"/>
         <path d="M112 208L101 214V220L112 217M208 208L219 214V220L208 217"/>
         <path stroke="#f1f5f9" stroke-width="5" d="M119 162L139 155M201 162L181 155"/>

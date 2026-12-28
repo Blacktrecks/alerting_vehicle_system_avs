@@ -1,13 +1,21 @@
 "use strict";
 
 if (byId("banner")) {
+  const obstacle=document.querySelector(".obstacle");
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  const fullRange=400, travel=125;
   onState(s => {
     const word = resolveState(s);
     const cm = rangeCm(s);
     byId("banner").dataset.state = word;
     byId("banner").dataset.level = cm === null ? "" : s.level;
     put("banner-word", word==="NO TARGET"?"NO DATA":word);
+    const distance=byId("distance");
+    if(cm!==null && distance.textContent!==String(cm) && !motion.matches){
+      distance.animate([{transform:"translateY(3px)"},{transform:"translateY(0)"}],150);
+    }
     put("distance", cm);
+    obstacle.style.transform=cm===null?"":`translateY(${travel*(1-cm/fullRange)}px)`;
     const hybrid = s.simulation?.sensors && s.mesh?.expected;
     const hazard = remoteHazard(s);
     byId("hazard").dataset.severity = hazard.level;
