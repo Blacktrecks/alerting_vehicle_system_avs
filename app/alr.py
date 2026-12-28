@@ -57,10 +57,12 @@ class AlertManager:
                 "distance_cm": alert["distance_cm"], "seq": alert.get("seq")}
         if alert.get("receiver"):
             entry.update(receiver=alert["receiver"], provenance=alert["provenance"])
-            if not alert["level"] and self._active_source == alert["node"]:
-                self._remote_hold_until = now_ms
-                self._remote_beep_start = None
-                self._active_source = None
+        source = (alert["node"], bool(alert.get("simulated")))
+        if ((alert.get("receiver") or alert.get("simulated")) and not alert["level"]
+                and alert["kind"] == RTE_KIND_PROXIMITY and self._active_source == source):
+            self._remote_hold_until = now_ms
+            self._remote_beep_start = None
+            self._active_source = None
         self.last_remote = entry
         if any(a["node"] == entry["node"] and a["kind"] == entry["kind"] and
                a["level"] == entry["level"] and now_ms - a["received_ms"] < ALR_DEDUP_WINDOW_MS
@@ -73,7 +75,7 @@ class AlertManager:
                          or alert["kind"] == RTE_KIND_IMPACT)
             if escalated:
                 self._remote_beep_start = now_ms
-            self._active_source = alert["node"]
+            self._active_source = source
             self._remote_level = alert["level"]
             self._remote_hold_until = now_ms + ALR_REMOTE_HOLD_MS[radio]
 
@@ -161,7 +163,7 @@ def ALR_vStep(manager, now_ms, level, impact, distance_cm, on_rx=None, on_tx=Non
                 break
             if link is not None and link.simulated and not SIM_bSensorsSimulated():
                 continue
-            manager.on_remote(now_ms, alert, radio)
+            manager.on_remote(now_ms, dict(alert, simulated=bool(link and link.simulated)), radio)
             if on_rx:
                 on_rx(radio, alert)
     RTE_vWriteRemoteAlertLevel(manager.remote_level(now_ms))

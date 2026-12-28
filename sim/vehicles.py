@@ -30,6 +30,8 @@ RADIOS = ("mesh", "zigbee")
 class RemoteVehicle:
     def __init__(self, name):
         self.name = name
+        self.available = True
+        self.last = None
         self.board = VEHICLES[name]["board"]
         raw = os.environ.get("SIM_%s_NODE_ID" % name, "").strip()
         try:
@@ -61,10 +63,13 @@ class RemoteVehicle:
                 "simulated": bool(simulated),
                 "connected": bool(link is not None and link.is_connected())}
 
-    def send(self, script, radio="mesh"):
+    def send(self, script, radio="mesh", *, cm=None):
         """Send the scripted alert. Returns a result dict (never raises for bad input)."""
         result = {"vehicle": self.name, "script": script, "radio": radio, "ok": False,
                   "sent_bytes": 0, "delivered": False, "simulated": True, "message": ""}
+        if not self.available:
+            result["message"] = "SIMULATED link unavailable"
+            return result
         if script not in SCRIPTS:
             result["message"] = "unknown script"
             return result
@@ -72,6 +77,9 @@ class RemoteVehicle:
             result["message"] = "unknown radio"
             return result
         kind, level, distance, text = SCRIPTS[script]
+        if cm is not None:
+            distance = cm
+            text = f"{script} at {distance} cm"
         with self._lock:
             link = self._mesh_link() if radio == "mesh" else self._zigbee_link()
             result["simulated"] = bool(link.simulated)
@@ -90,6 +98,8 @@ class RemoteVehicle:
                 return result
             raw = bytes(link.transport.sent_packets[-1])
             target.transport.inject_rx(raw)
+            from time import time
+            self.last = dict(time=time(), kind=script, distance_cm=distance, level=level, radio=radio)
             result["delivered"] = True
             result["message"] = "%s (SIMULATED) queued %s over %s" % (self.name, text, radio)
             return result
@@ -112,13 +122,13 @@ def list_vehicles():
     return [get_vehicle(name).info() for name in VEHICLES]
 
 
-def send_scripted_alert(vehicle, script, radio="mesh"):
+def send_scripted_alert(vehicle, script, radio="mesh", *, cm=None):
     """Make remote vehicle ``vehicle`` (V2 or V3) send ``script`` over ``radio`` ("mesh" or "zigbee")."""
     v = get_vehicle(vehicle)
     if v is None:
         return {"vehicle": vehicle, "script": script, "radio": radio, "ok": False,
                 "sent_bytes": 0, "delivered": False, "simulated": True, "message": "unknown vehicle"}
-    return v.send(script, radio)
+    return v.send(script, radio, cm=cm)
 
 
 def reset_vehicles():

@@ -78,7 +78,7 @@ def _age_s(received_ms, now_ms):
     return None if received_ms is None else round(max(0, now_ms - received_ms) / 1000.0, 1)
 
 
-def state():
+def state(*, instruments=False):
     """Everything the dashboard shows, in one JSON document (polled every 500 ms)."""
     status = node.NODE_tGetStatus()
     radios = devices.radio_info()
@@ -116,9 +116,8 @@ def state():
         "remote_level": RTE_u8ReadRemoteAlertLevel(),
         "last_remote_alert": remote,
         "remote_alerts": alerts,
-        "hold_ms": ALR_REMOTE_HOLD_MS,
-        "xiao_connected": radios.get("xiao", {}).get("connected"),
-        "steps": status.get("steps"),
+        **(dict(hold_ms=ALR_REMOTE_HOLD_MS, uptime=status.get("uptime"),
+                xiao_connected=radios.get("xiao", {}).get("connected")) if instruments else {}),
         "mesh": mesh,
         "zigbee": zigbee,
         "simulation": {

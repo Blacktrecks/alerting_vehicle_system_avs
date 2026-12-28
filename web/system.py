@@ -29,13 +29,27 @@ DEFAULT_BY_ID_DIR = "/dev/serial/by-id"
 SECRET_MARKERS = ("KEY", "SECRET", "TOKEN", "PASSWORD")
 
 
+def revision():
+    import subprocess
+    from pathlib import Path
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
+                                       cwd=Path(__file__).resolve().parents[1],
+                                       stderr=subprocess.DEVNULL, timeout=1, text=True).strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+REVISION = revision()
+
+
 def versions():
     try:
         import lgpio
         lgpio_version = getattr(lgpio, "__version__", "installed")
     except ImportError:
         lgpio_version = None
-    return {"python": sys.version.split()[0], "django": django.get_version(),
+    return {"revision": REVISION, "python": sys.version.split()[0], "django": django.get_version(),
             "lgpio": lgpio_version, "platform": sys.platform}
 
 

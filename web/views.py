@@ -6,23 +6,28 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
-from . import api
+from . import api, timeline
 from .auth import require_token
-from sim import devices, radio_lab, supervision
+from sim import devices, radio_lab, supervision, network
 from .auth import configured
 from app import node
+from app.prx import PRX_u8LevelForDistance
 
 from . import exports as exporter
 
 node.on_shutdown(radio_lab.clear)
 node.on_shutdown(supervision.close)
+node.on_shutdown(network.reset)
+node.on_shutdown(timeline.stopped)
 
 NAV_ITEMS = [
     {"key": "dashboard", "label": "Driver Mode", "url": "/", "icon": "dashboard"},
     {"key": "overview", "label": "Overview", "url": "/overview/", "icon": "dashboard"},
+    {"key": "network", "label": "Vehicle Network", "url": "/network/", "icon": "radio"},
     {"key": "radio", "label": "Radio Lab", "url": "/radio/", "icon": "radio"},
     {"key": "hardware", "label": "Hardware Lab", "url": "/hardware/", "icon": "hardware"},
-    {"key": "simulation", "label": "Simulation", "url": "/simulation/", "icon": "flask"},
+    {"key": "simulation", "label": "Simulation Studio", "url": "/simulation/", "icon": "flask"},
+    {"key": "events", "label": "Event Center", "url": "/events/", "icon": "alert"},
     {"key": "logs", "label": "Diagnostics", "url": "/logs/", "icon": "logs"},
     {"key": "tests", "label": "Validation", "url": "/tests/", "icon": "check"},
     {"key": "system", "label": "Settings", "url": "/system/", "icon": "system"},
@@ -104,7 +109,7 @@ def page_system(request):
 # ------------------------------------------------------------------------------ API
 @require_GET
 def api_state(request):
-    return _json((200, api.state()))
+    return _json((200, api.state(instruments=request.GET.get("instruments") == "1")))
 
 
 @require_GET
@@ -166,7 +171,15 @@ def api_mesh_test(request):
 
 @require_POST
 def api_sim_reset(request):
-    return _json(api.sim_reset())
+    return _json(_reset_demo())
+
+
+@api.owned
+def _reset_demo():
+    result = api.sim_reset()
+    if result[0] == 200:
+        network.reset_peers()
+    return result
 
 
 @require_POST
@@ -182,7 +195,24 @@ def api_sim_vibration(request):
 @require_POST
 def api_sim_remote_alert(request):
     p = _params(request)
+    if p.get("cm") is not None:
+        return _json(_custom_peer(p))
     return _json(api.sim_remote_alert(p.get("vehicle", ""), p.get("script", ""), p.get("radio", "mesh")))
+
+
+@api.owned
+def _custom_peer(p):
+    from sim import vehicles
+    cm = p["cm"]
+    if type(cm) is not int or not 2 <= cm <= 400:
+        return 400, {"error": "Use 2–400 cm"}
+    kind = str(p.get("script"))
+    if kind != "impact" and kind != ("clear", "caution", "warning", "danger")[PRX_u8LevelForDistance(cm)]:
+        return 400, {"error": "Choose a severity matching the virtual range"}
+    result = vehicles.send_scripted_alert(str(p.get("vehicle")), kind, str(p.get("radio")), cm=cm)
+    if not result["delivered"]:
+        return 409, {"error": result["message"]}
+    return 200, result
 
 
 @require_GET
@@ -248,8 +278,13 @@ def api_access(request):
 @api.owned
 def _pair_request(params):
     if params is not None:
-        return radio_lab.run(params, devices.bench_links() if params.get("mode") == "RF" else (),
-                             sample=api.state() if params.get("hybrid") is True else None)
+        sample = None
+        if params.get("hybrid") is True:
+            sample = api.state()
+            cm = sample["distance_cm"]
+            if cm is None or PRX_u8LevelForDistance(cm) != sample["level"]:
+                return 409, {"error": "Wait for a stable proximity level."}
+        return radio_lab.run(params, devices.bench_links() if params.get("mode") == "RF" else (), sample=sample)
     links = list(devices.radio_info().values())
     links.extend(d.get("link") or {} for d in devices.list_devices())
     return 200, radio_lab.inventory(links, devices.bench_links())
@@ -276,3 +311,26 @@ def _radio_test(request):
 @api.owned
 def _control(params):
     return supervision.control(params, devices.bench_links())
+
+
+@require_GET
+def workspace(request, page):
+    return render(request, f"web/{page}.html", _page_context(request, page))
+
+
+@api.owned
+def _network():
+    pair = _pair_request(None)[1]
+    return 200, dict(network.snapshot(), events=timeline.collect(pair, node.NODE_lGetEvents()), pair=pair)
+
+
+def api_network(request):
+    if request.method == "GET":
+        return _json(_network())
+    return _configure_vehicle(request)
+
+
+@require_POST
+@require_token
+def _configure_vehicle(request):
+    return _json(api.owned(network.configure)(_params(request)))

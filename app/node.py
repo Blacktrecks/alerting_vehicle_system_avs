@@ -97,6 +97,7 @@ class NodeRuntime:
         self.vibration = None
         self.pattern = "OFF"
         self.test_id = 0
+        self.started = time.monotonic()
         self.steps = 0
         self._fault_prev = False
         self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
@@ -497,6 +498,7 @@ def NODE_tGetStatus():
             "impacts_total": r.imp.total,
             "last_rx_ms": dict(r.last_rx_ms),
             "steps": r.steps,
+            "uptime": int(time.monotonic() - r.started),
             "running": NODE_bIsRunning(),
         }
 

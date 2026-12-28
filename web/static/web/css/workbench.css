@@ -177,3 +177,16 @@ summary {cursor:pointer; color:var(--accent); padding:10px 0}
 }
 #supervision {margin-bottom:16px}
 #supervision .toolbar,#supervision h2 {margin-bottom:0}
+.rail h3 {margin:14px 12px 6px;font-size:10px}
+.rail .brand {height:60px}
+.rail-item,.rail-item:first-of-type {margin:0;padding:11px 8px;font-size:14px}
+@media(max-width:990px){.rail h3 {display:none}}
+#map,.diagram {height:clamp(310px,51vh,610px);background:#192635;border-radius:8px}
+.diagram {display:grid;place-content:center;text-align:center;gap:18px}
+.diagram strong {font:600 19px var(--mono);color:var(--accent)}
+#map {z-index:0;background-size:42px 42px;background-image:linear-gradient(#293a4d 1px,transparent 1px),linear-gradient(90deg,#293a4d 1px,transparent 1px)}
+#map .marker {border:2px solid white;color:white;text-align:center;background:#12658a;border-radius:50%;font:bold 14px/32px var(--mono)}
+#map .warning {background:#a72c2c}
+#map .leaflet-control a {color:#135576}
+#map svg {width:auto;height:auto}
+.compact .card {padding:12px}
