@@ -18,6 +18,7 @@ Alerts are the signed 14-byte packet sent as raw bytes on the PRIVATE_APP port (
 from __future__ import annotations
 
 import logging
+from collections import deque
 import os
 import queue
 import threading
@@ -50,6 +51,7 @@ class MeshtasticLink(AlertLinkMixin):
                  simulated: bool | None = None, loopback: bool = False, modem: bool = False):
         """``modem=True`` selects the Pi's own radio port from MCD config when no port is given."""
         self.name = name
+        self.host_inbox = deque(maxlen=32)
         self.host = host
         self.portnum = int(portnum)
         self._connection_lock = threading.RLock()
@@ -75,7 +77,7 @@ class MeshtasticLink(AlertLinkMixin):
         self._init_alerts(node_id if node_id is not None else node_id_from_name(name))
 
     # -- connection ----------------------------------------------------------------------------
-    def connect(self, timeout=None):
+    def connect(self, timeout=None, *, background=False):
         if self.simulated:
             return self.transport.is_open() or bool(self.transport.open())
         limit = CONNECT_TIMEOUT if timeout is None else float(timeout)
@@ -92,6 +94,8 @@ class MeshtasticLink(AlertLinkMixin):
             self._cancelled = False
             worker = self._worker = threading.Thread(target=self._open, name="mesh-open", daemon=True)
             worker.start()
+        if background:
+            return False
         worker.join(limit)
         with self._connection_lock:
             if worker is self._worker and self._connecting:
@@ -144,12 +148,14 @@ class MeshtasticLink(AlertLinkMixin):
 
     def retry(self):
         if not self.simulated and not self.is_connected():
-            self.connect()
+            if self._iface is not None:
+                self.disconnect()
+            self.connect(background=True)
 
     def state(self) -> str:
         if self.simulated:
             return self.transport.state()
-        if self._iface is not None:
+        if self.is_connected():
             return "connected"
         return "connecting" if self._connecting else "disconnected"
 
@@ -188,7 +194,8 @@ class MeshtasticLink(AlertLinkMixin):
     def is_connected(self) -> bool:
         if self.simulated:
             return bool(self.transport.is_open())
-        return self._iface is not None
+        iface = self._iface
+        return iface is not None and bool(iface.isConnected.is_set())
 
     # -- receive (library thread -> queue) -------------------------------------------------------
     def _on_receive(self, packet, interface=None):  # pragma: no cover - needs the meshtastic lib
@@ -208,6 +215,9 @@ class MeshtasticLink(AlertLinkMixin):
                      "payload": bytes(payload).hex(), "from": packet.get("fromId"), "ts": _now()}
             if num == TEXT_PORTNUM:
                 event["text"] = decoded.get("text", "")
+            self._last_contact = event["ts"]
+            event.update(id=packet.get("id"), to=packet.get("toId"), via_mqtt=packet.get("viaMqtt"),
+                         rssi=packet.get("rxRssi"), snr=packet.get("rxSnr"), monotonic=time.monotonic())
             self._rx.put_nowait(event)
         except queue.Full:
             log.warning("%s: RX queue full, packet dropped", self.name)
@@ -228,29 +238,25 @@ class MeshtasticLink(AlertLinkMixin):
     def send_text(self, dest: str, text: str) -> int:
         if self.simulated:
             return int(self.transport.send_text(dest, text))
-        if self._iface is None:
-            return 0
-        payload = str(text)
-        try:
-            self._iface.sendText(payload, destinationId=str(dest or "^all"), wantAck=False)
-        except Exception as exc:
-            self._error = str(exc)
-            return 0
-        return len(payload.encode("utf-8", errors="replace"))
+        self._error = "RF blocked: use a verified pair"
+        return 0
 
-    def send_packet(self, dest: str, payload: bytes, portnum: int = ALERT_PORTNUM) -> int:
+    def send_packet(self, dest, payload, portnum=ALERT_PORTNUM):
         if self.simulated:
             return int(self.transport.send_packet(dest, payload, portnum=portnum))
-        if self._iface is None:
-            return 0
-        raw = bytes(payload)
+        self._error = "RF blocked: use a verified pair"
+        return 0
+
+    def transmit_test(self, dest, raw, text):
         try:
-            self._iface.sendData(raw, destinationId=str(dest or "^all"), portNum=int(portnum),
-                                 wantAck=False)
+            if text:
+                packet = self._iface.sendText(raw.decode(), destinationId=dest, wantAck=False)
+            else:
+                packet = self._iface.sendData(raw, destinationId=dest, portNum=ALERT_PORTNUM, wantAck=False)
+            return len(raw), packet.id
         except Exception as exc:
-            self._error = str(exc)
-            return 0
-        return len(raw)
+            self._error = type(exc).__name__
+            return 0, None
 
     def info(self) -> dict[str, Any]:
         if self.simulated:
@@ -264,6 +270,13 @@ class MeshtasticLink(AlertLinkMixin):
                 info["host"], info["port"] = self.host, self.portnum
             else:
                 info["port"] = self.port
+        info["last_contact"] = self._last_contact
+        info["owned"] = self._lease is not None
+        info["usb_present"] = bool(self.port and os.path.exists(self.port))
+        iface = self._iface
+        if iface is not None:
+            from .radio_pair import metadata
+            info["device"] = metadata(iface)
         info["simulated"] = self.simulated
         info["role"] = "meshtastic"
         info["device_type"] = "meshtastic"

@@ -342,7 +342,7 @@ class DeviceRegistry:
         if link is None:
             result = self.probe_device(device)
         else:
-            opened = bool(link.connect())
+            opened = bool(link.connect(timeout=14))
             if opened:
                 self._active_links[device_id] = link
                 result = {"ok": True, "message": "SIMULATED connection" if link.simulated else "Meshtastic connection active"}
@@ -385,7 +385,7 @@ class DeviceRegistry:
             transport_name = str(device.get("transport") or "serial").strip().lower()
             try:
                 if not link.is_connected():
-                    link.connect()
+                    link.connect(timeout=14)
                 sent = link.send_text(node_id, test_text)
                 status_ok = sent > 0
                 if status_ok:

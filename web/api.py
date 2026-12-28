@@ -135,10 +135,10 @@ def pulse(output, duration_ms=None):
     return 200, {"ok": True, "output": output, "duration_ms": duration}
 
 
-@owned
 def outputs_off():
     """Emergency stop: cancel test pulses and force buzzer and LED off."""
-    node.NODE_vClearPulses()
+    if node.NODE_bIsRunning():
+        node.execute(node.NODE_vClearPulses)
     return 200, {"ok": True}
 
 
@@ -335,11 +335,10 @@ def demo_status():
     return 200, demo.status()
 
 
-@owned
 def demo_stop():
     if not demo.state["running"]:
         return _err(400, "the demo is not running")
-    result = demo.stop(node.NODE_tRuntime())
+    result = node.execute(demo.stop, node.NODE_tRuntime())
     return 200, {"result": result}
 
 

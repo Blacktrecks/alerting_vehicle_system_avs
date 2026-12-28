@@ -70,6 +70,9 @@ class OwnershipTests(unittest.TestCase):
             self.assertEqual(opening.call_count, 1)
             link._retry_at = 0
             link.retry()
+            link._worker.join(timeout=1)
+            self.assertFalse(link._worker.is_alive())
+            self.assertTrue(link.is_connected())
             self.assertTrue(link.connect())
             self.assertEqual(opening.call_count, 2)
             link.disconnect()

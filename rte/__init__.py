@@ -96,7 +96,7 @@ def RTE_vInit():
             node = _node_id()
             _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
             _zigbee = ZigbeeLink(name="zigbee", node_id=node)
-            _mesh.connect()
+            _mesh.connect(background=True)
             _zigbee.connect()
             _signals.update(_SIGNAL_DEFAULTS)
             _initialized = True

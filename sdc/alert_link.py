@@ -48,7 +48,8 @@ class AlertLinkMixin:
         """Sign and send an alert. Returns bytes put on the link, 0 on invalid args or no link."""
         with self._alert_lock:
             if not self.is_connected():
-                diag.DIAG_vRecordPacket({"radio": getattr(self, "name", "link"), "direction": "tx",
+                diag.DIAG_vRecordPacket({"provenance": "SIMULATED" if self.simulated else "hardware",
+                     "radio": getattr(self, "name", "link"), "direction": "tx",
                                          "source": "0x%08x" % self._node_id, "dest": "broadcast",
                                          "portnum": None, "size": 0, "result": "no link", "raw_hex": "",
                                          "decoded": {"kind": kind, "level": level, "distance_cm": distance_cm}})
@@ -65,7 +66,8 @@ class AlertLinkMixin:
                 result = "error: %s" % error
             else:
                 result = "ok" if sent > 0 else "not sent"
-            diag.DIAG_vRecordPacket({"radio": getattr(self, "name", "link"), "direction": "tx",
+            diag.DIAG_vRecordPacket({"provenance": "SIMULATED" if self.simulated else "hardware",
+                     "radio": getattr(self, "name", "link"), "direction": "tx",
                                      "source": "0x%08x" % self._node_id, "dest": "broadcast",
                                      "portnum": None, "size": len(payload), "result": result,
                                      "raw_hex": payload.hex(), "decoded": {"seq": seq, "kind": kind,
@@ -102,7 +104,8 @@ class AlertLinkMixin:
         if not events:
             return
         for payload in self._rx_frames(events):
-            entry = {"radio": getattr(self, "name", "link"), "direction": "rx",
+            entry = {"provenance": "SIMULATED" if self.simulated else "hardware",
+                     "radio": getattr(self, "name", "link"), "direction": "rx",
                      "source": ", ".join(sorted({str(e.get("source") or e.get("from")) for e in events})),
                      "dest": "0x%08x" % self._node_id,
                      "portnum": events[0].get("portnum") if events else None,
