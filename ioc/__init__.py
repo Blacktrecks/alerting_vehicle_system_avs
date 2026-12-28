@@ -21,6 +21,12 @@ _IOC_MAP = {
 }
 
 
+def acquire_runtime():
+    from mcd import ownership
+    if not config.forces_simulation():
+        return ownership.acquire("/run/avs-runtime")
+
+
 def IOC_vInit():
     """Initialize the sensors: ultrasonic pins and the edge counters of the vibration inputs."""
     pcs.PCS_vInit()
@@ -31,6 +37,8 @@ def IOC_vInit():
 
 def IOC_vDeinit():
     """Switch the outputs off and release the sensors and the GPIO driver."""
+    if not pcs._initialized:
+        return
     for pin in _IOC_MAP.values():
         pcs.PCS_vSetOutputGpio(pin, 0)
     ultrasonic.US_vDeinit()
@@ -84,6 +92,8 @@ def IOC_tModeState():
     hw_reason = pcs.hw_reason()
     if config.forces_simulation():
         state, reason = "simulated", "mode forces simulation"
+    elif config.gpio_disabled():
+        state, reason = "disabled", "GPIO wiring not enabled"
     elif hw_reason is None:
         state, reason = "real", "lgpio and a GPIO chip are present"
     elif config.forces_hardware():

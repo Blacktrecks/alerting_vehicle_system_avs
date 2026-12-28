@@ -48,9 +48,7 @@ class RemoteVehicle:
 
     def _mesh_link(self):
         if self._mesh is None:
-            self._mesh = MeshtasticLink(port=os.environ.get("SIM_%s_PORT" % self.name) or None,
-                                        host=os.environ.get("SIM_%s_HOST" % self.name) or None,
-                                        name=self.name, node_id=self.node_id)
+            self._mesh = MeshtasticLink(simulated=True, name=self.name, node_id=self.node_id)
         if not self._mesh.is_connected():
             self._mesh.connect()
         return self._mesh
@@ -64,8 +62,7 @@ class RemoteVehicle:
 
     def info(self):
         link = self._mesh
-        simulated = link.simulated if link is not None else not (
-            os.environ.get("SIM_%s_PORT" % self.name) or os.environ.get("SIM_%s_HOST" % self.name))
+        simulated = True
         return {"name": self.name, "board": self.board, "node_id": self.node_id,
                 "simulated": bool(simulated),
                 "connected": bool(link is not None and link.is_connected())}
@@ -91,10 +88,6 @@ class RemoteVehicle:
                 return result
             result["sent_bytes"] = sent
             result["ok"] = True
-            if not link.simulated:
-                result["delivered"] = True       # on the air; the Pi's modem receives it over LoRa
-                result["message"] = "%s sent %s over %s" % (self.name, text, radio)
-                return result
             modem, zigbee = SIM_tGetLinks()
             target = modem if radio == "mesh" else zigbee
             if target is None or not target.simulated:
@@ -104,7 +97,7 @@ class RemoteVehicle:
             raw = bytes(link.transport.sent_packets[-1])
             target.transport.inject_rx(raw)
             result["delivered"] = True
-            result["message"] = "%s (simulated) sent %s over %s" % (self.name, text, radio)
+            result["message"] = "%s (SIMULATED) queued %s over %s" % (self.name, text, radio)
             return result
 
 

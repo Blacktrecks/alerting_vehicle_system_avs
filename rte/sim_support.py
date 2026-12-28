@@ -42,3 +42,8 @@ def SIM_bInjectVibrationEdges(count):
 def SIM_tGetLinks():
     """(meshtastic modem link, zigbee link) of the RTE; either can be None before RTE_vInit."""
     return rte._mesh, rte._zigbee
+
+
+def maintain_links():
+    if rte._mesh:
+        rte._mesh.retry()

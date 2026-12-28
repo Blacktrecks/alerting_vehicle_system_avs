@@ -20,6 +20,7 @@ import os
 import socket
 import threading
 
+from ioc import acquire_runtime
 from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
                  IOC_tGpioChip, IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
                  IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
@@ -77,23 +78,41 @@ def _node_id():
 
 
 # ------------------------------------------------------------------------------ lifecycle
+_lease = None
+
+
 def RTE_vInit():
     """Initialize IOC, SCHED and both radio links; buzzer and LED start off. Calling it twice is safe."""
-    global _initialized, _mesh, _zigbee
+    global _initialized, _mesh, _zigbee, _lease
     with _state_lock:
         if _initialized:
             return
-        IOC_vInit()
-        IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
-        IOC_vSetOutputPort(IOC_CH_LED, 0)
-        SCHED_vStart()
-        node = _node_id()
-        _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
-        _zigbee = ZigbeeLink(name="zigbee", node_id=node)
-        _mesh.connect()
-        _zigbee.connect()
-        _signals.update(_SIGNAL_DEFAULTS)
-        _initialized = True
+        _lease = acquire_runtime()
+        try:
+            IOC_vInit()
+            IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
+            IOC_vSetOutputPort(IOC_CH_LED, 0)
+            SCHED_vStart()
+            node = _node_id()
+            _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
+            _zigbee = ZigbeeLink(name="zigbee", node_id=node)
+            _mesh.connect()
+            _zigbee.connect()
+            _signals.update(_SIGNAL_DEFAULTS)
+            _initialized = True
+        except Exception:
+            for link in (_mesh, _zigbee):
+                if link is not None:
+                    link.disconnect()
+            _mesh = _zigbee = None
+            SCHED_vStop()
+            try:
+                IOC_vDeinit()
+            finally:
+                if _lease:
+                    _lease.close()
+                    _lease = None
+            raise
 
 
 def RTE_vSetMode(mode):
@@ -133,8 +152,10 @@ def RTE_tModeState():
 
 def RTE_vDeinit():
     """Buzzer and LED off, close both radio links, stop the timers, reset all signals."""
-    global _initialized, _mesh, _zigbee
+    global _initialized, _mesh, _zigbee, _lease
     with _state_lock:
+        if not _initialized:
+            return
         try:
             IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
             IOC_vSetOutputPort(IOC_CH_LED, 0)
@@ -155,6 +176,9 @@ def RTE_vDeinit():
                     with _sig_lock:
                         _signals.update(_SIGNAL_DEFAULTS)
                     _initialized = False
+                    if _lease:
+                        _lease.close()
+                        _lease = None
 
 
 # ---------------------------------------------------------------------------- BSW outputs
@@ -228,6 +252,8 @@ def _send_alert(link, u8Kind, u8Level, u16DistanceCm):
     if not (_in_range(u8Kind, RTE_KIND_PROXIMITY, RTE_KIND_IMPACT)
             and _in_range(u8Level, 0, RTE_LEVEL_MAX)
             and _in_range(u16DistanceCm, 0, _U16_MAX)):
+        return 0
+    if not link.simulated and IOC_tModeState()["subsystems"]["sensors"]["state"] != "real":
         return 0
     return int(link.send_alert(u8Kind, u8Level, u16DistanceCm))
 

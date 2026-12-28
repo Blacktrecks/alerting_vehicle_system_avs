@@ -36,7 +36,7 @@ class ZigbeeLink(AlertLinkMixin):
         else:
             cfg = config.usb_config(config.USB_CH_ZIGBEE)
             self.port = cfg["port"]
-            self._config_error = cfg["error"]
+            self._config_error = config.serial_error(config.USB_CH_ZIGBEE)
         if simulated is None:
             exists = bool(self.port) and os.path.exists(self.port)
             simulated = config.use_simulation(exists or self._config_error is not None)
@@ -84,7 +84,7 @@ class ZigbeeLink(AlertLinkMixin):
         info["simulated"] = self.simulated
         info["port"] = self.port
         info["node_id"] = self._node_id
-        if self._config_error and not info.get("error"):
+        if not self.simulated and self._config_error and not info.get("error"):
             info["error"] = self._config_error
         info["stats"] = self.stats()
         return info

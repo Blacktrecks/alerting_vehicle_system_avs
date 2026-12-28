@@ -12,6 +12,7 @@ from web import api
 
 class ModeTests(unittest.TestCase):
     def setUp(self):
+        self.saved_mode = os.environ.get(config.SIM_ENV)
         os.environ[config.SIM_ENV] = "1"
         RTE_vSetMode(None)
         node.ALR_vShutdown()
@@ -24,7 +25,10 @@ class ModeTests(unittest.TestCase):
 
     def tearDown(self):
         RTE_vSetMode(None)
-        os.environ.pop(config.SIM_ENV, None)
+        if self.saved_mode is None:
+            os.environ.pop(config.SIM_ENV, None)
+        else:
+            os.environ[config.SIM_ENV] = self.saved_mode
         if self._was_running:
             node.NODE_vStart()
 

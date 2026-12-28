@@ -235,7 +235,7 @@ def PCS_vInit():
     with _lock:
         if _initialized:
             return
-        _simulated = config.use_simulation(_hw_available())
+        _simulated = config.gpio_disabled() or config.use_simulation(_hw_available())
         if not _simulated:
             if lgpio is None:
                 raise RuntimeError("lgpio is not installed (pip install lgpio)")
@@ -267,7 +267,7 @@ def PCS_bIsSimulated():
     with _lock:
         if _initialized:
             return _simulated
-        return config.use_simulation(_hw_available())
+        return config.gpio_disabled() or config.use_simulation(_hw_available())
 
 
 def PCS_vConfigInput(u8Pin):

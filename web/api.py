@@ -8,6 +8,7 @@ the single runtime thread executes (``app.node``), and simulation hooks go throu
 from __future__ import annotations
 
 import time
+from functools import wraps
 
 from app import demo
 from app import jobs as JOBS
@@ -23,6 +24,20 @@ PULSE_DEFAULT_MS = 500
 PULSE_MAX_MS = 2000
 EVENTS_IN_STATE = 30
 MESH_TEST_TEXT = "TEST-MESH Pi proximity-warning"
+
+
+node.on_shutdown(devices.close)
+node.on_shutdown(vehicles.reset_vehicles)
+
+
+def owned(fn):
+    @wraps(fn)
+    def call(*args, **kwargs):
+        try:
+            return node.execute(fn, *args, **kwargs)
+        except (RuntimeError, TimeoutError):
+            return _err(503, "runtime unavailable")
+    return call
 
 
 def parse_int(value):
@@ -120,6 +135,7 @@ def pulse(output, duration_ms=None):
     return 200, {"ok": True, "output": output, "duration_ms": duration}
 
 
+@owned
 def outputs_off():
     """Emergency stop: cancel test pulses and force buzzer and LED off."""
     node.NODE_vClearPulses()
@@ -133,9 +149,7 @@ def mode_state():
 
 def set_mode(mode, confirm):
     """POST /api/mode/ with {mode, confirm: true} (D4): stop, switch, start again."""
-    node.NODE_vStop()
-    result = node.NODE_tSwitchMode(mode, confirm)
-    node.NODE_vStart()
+    result = node.transition(mode, confirm)
     return (200, result) if result.get("ok") else (409, result)
 
 
@@ -148,14 +162,16 @@ def distance_read():
                  "sensor_fault": status["sensor_fault"]}
 
 
-def mesh_test():
-    sent = RTE_u16SendMeshText(MESH_TEST_TEXT)
+@owned
+def mesh_test(text=MESH_TEST_TEXT):
+    sent = RTE_u16SendMeshText(text)
     if sent <= 0:
         return _err(502, "Meshtastic link is not connected")
     return 200, {"ok": True, "sent_bytes": sent, "simulated": bool(devices.radio_info()["meshtastic"].get("simulated"))}
 
 
 # ------------------------------------------------------------------------ simulation
+@owned
 def sim_distance(value):
     distance = parse_int(value)
     if distance is None or not 0 <= distance <= 1000:
@@ -165,6 +181,7 @@ def sim_distance(value):
     return 200, {"ok": True, "distance_cm": distance}
 
 
+@owned
 def sim_vibration(count):
     edges = parse_int(count)
     if edges is None or not 1 <= edges <= 50:
@@ -174,6 +191,7 @@ def sim_vibration(count):
     return 200, {"ok": True, "edges": edges}
 
 
+@owned
 def sim_remote_alert(vehicle, script, radio="mesh"):
     result = vehicles.send_scripted_alert(str(vehicle), str(script), str(radio))
     if not result["ok"]:
@@ -224,7 +242,7 @@ def _t_vibration():
         return _result("vibration", "FAIL", "runtime is not running")
     before = node.NODE_tGetStatus()["vibration_edges_total"]
     if SIM_bSensorsSimulated():
-        SIM_bInjectVibrationEdges(1)
+        node.execute(SIM_bInjectVibrationEdges, 1)
         ok = _wait(lambda: node.NODE_tGetStatus()["vibration_edges_total"] > before)
         return _result("vibration", "PASS" if ok else "FAIL",
                        "1 simulated edge counted" if ok else "injected edge was not counted")
@@ -236,7 +254,7 @@ def _t_vibration():
 def _t_mesh():
     if not RTE_u8GetMeshStatus():
         return _result("meshtastic", "FAIL", "link not connected")
-    sent = RTE_u16SendMeshText(MESH_TEST_TEXT)
+    sent = node.execute(RTE_u16SendMeshText, MESH_TEST_TEXT)
     simulated = devices.radio_info()["meshtastic"].get("simulated")
     suffix = " (SIMULATED)" if simulated else ""
     return _result("meshtastic", "PASS" if sent > 0 else "FAIL", "%d bytes sent%s" % (max(sent, 0), suffix))
@@ -245,7 +263,9 @@ def _t_mesh():
 def _t_zigbee():
     if not RTE_u8GetZigbeeStatus():
         return _result("zigbee", "FAIL", "link not connected")
-    sent = RTE_u16SendZigbeeAlert(1, 0, 300)
+    if not devices.radio_info()["zigbee"].get("simulated"):
+        return _result("zigbee", "BLOCKED", "serial open only, no verified peer")
+    sent = node.execute(RTE_u16SendZigbeeAlert, 1, 0, 300)
     simulated = devices.radio_info()["zigbee"].get("simulated")
     suffix = " (SIMULATED)" if simulated else ""
     return _result("zigbee", "PASS" if sent > 0 else "FAIL", "%d bytes sent%s" % (max(sent, 0), suffix))
@@ -270,7 +290,8 @@ TESTS = {"buzzer_led": _t_buzzer_led, "ultrasonic": _t_ultrasonic, "vibration": 
 
 
 def tests_list():
-    return 200, {"tests": list(TESTS), "jobs": sorted(JOBS.JOBS)}
+    return 200, {"tests": list(TESTS), "jobs": sorted(JOBS.JOBS),
+                 "results": list(node.NODE_tTestResults().values())}
 
 
 def tests_run(name):
@@ -286,7 +307,7 @@ def tests_run(name):
             return _err(404, "unknown test")
         if not node.NODE_bIsRunning():
             return _err(503, "runtime is not running")
-        immediate = node.NODE_bRequestJob(name)
+        immediate = node.execute(node.NODE_bRequestJob, name)
         if immediate is None:
             return 202, {"results": [{"name": name, "status": "RUNNING",
                                       "detail": "job queued in the runtime thread", "data": {}}]}
@@ -302,7 +323,7 @@ def tests_run(name):
 def demo_start():
     if not node.NODE_bIsRunning():
         return _err(503, "runtime is not running")
-    immediate = node.NODE_bRequestJob("demo")
+    immediate = node.execute(node.NODE_bRequestJob, "demo")
     if immediate is None:
         return 202, {"result": {"name": "demo", "status": "RUNNING",
                                 "detail": "demo queued in the runtime thread", "data": demo.status()}}
@@ -314,6 +335,7 @@ def demo_status():
     return 200, demo.status()
 
 
+@owned
 def demo_stop():
     if not demo.state["running"]:
         return _err(400, "the demo is not running")
@@ -337,6 +359,7 @@ def devices_add_tcp(host, port=None):
     return (200 if result["ok"] else 400), result
 
 
+@owned
 def device_action(device_id, action, confirm=False):
     if action == "connect":
         result = devices.connect(device_id)

@@ -21,6 +21,8 @@ import logging
 import os
 import queue
 import threading
+import time
+from mcd import ownership
 from typing import Any
 
 from mcd import config
@@ -50,13 +52,16 @@ class MeshtasticLink(AlertLinkMixin):
         self.name = name
         self.host = host
         self.portnum = int(portnum)
+        self._connection_lock = threading.RLock()
+        self._worker = self._lease = self._last_contact = None
+        self._attempts = self._retry_at = 0
         self._connecting = False
         self._config_error: str | None = None
         self.port = port
         if not host and not port and modem:
             cfg = config.usb_config(config.USB_CH_MESHTASTIC)
             self.port = cfg["port"]
-            self._config_error = cfg["error"]
+            self._config_error = config.serial_error(config.USB_CH_MESHTASTIC)
         if simulated is None:
             exists = bool(host) or (bool(self.port) and os.path.exists(self.port)) \
                 or self._config_error is not None
@@ -70,55 +75,76 @@ class MeshtasticLink(AlertLinkMixin):
         self._init_alerts(node_id if node_id is not None else node_id_from_name(name))
 
     # -- connection ----------------------------------------------------------------------------
-    def connect(self, timeout: float | None = None) -> bool:
-        """Connect without blocking the caller longer than CONNECT_TIMEOUT seconds.
-
-        The meshtastic interfaces can hang for a long time on a dead radio, so the real work runs
-        in a worker thread; if it is still running after the timeout the link reports "connecting"
-        and the runtime retries later.
-        """
+    def connect(self, timeout=None):
         if self.simulated:
-            return bool(self.transport.open())
-        if self._iface is not None:
-            return True
-        if self._config_error:
-            self._error = self._config_error
-            return False
-        if not self.host and not self.port:
-            self._error = "no serial port or TCP host configured"
-            return False
+            return self.transport.is_open() or bool(self.transport.open())
         limit = CONNECT_TIMEOUT if timeout is None else float(timeout)
-        self._connecting = True
-        worker = threading.Thread(target=self._connect_blocking, daemon=True)
-        worker.start()
+        with self._connection_lock:
+            if self._iface is not None:
+                return True
+            if self._config_error or not (self.port or self.host):
+                self._error = self._config_error or "missing endpoint"
+                return False
+            if self._connecting or time.monotonic() < self._retry_at or self._attempts >= 3:
+                return False
+            self._attempts += 1
+            self._connecting = True
+            self._cancelled = False
+            worker = self._worker = threading.Thread(target=self._open, name="mesh-open", daemon=True)
+            worker.start()
         worker.join(limit)
-        if worker.is_alive():
-            self._error = "connect still running after %.1f s" % limit
-            return False
-        self._connecting = False
-        return self._iface is not None
+        with self._connection_lock:
+            if worker is self._worker and self._connecting:
+                self._cancelled = True
+                self._error = "connection timed out"
+            return self._iface is not None
 
-    def _connect_blocking(self) -> None:
+    def _open(self):
+        lease = iface = None
         try:
-            from meshtastic.serial_interface import SerialInterface  # type: ignore
-            from meshtastic.tcp_interface import TCPInterface  # type: ignore
-            from pubsub import pub  # type: ignore
+            if not self.host:
+                lease = ownership.acquire(self.port)
+            iface = self._connect_blocking()
+            with self._connection_lock:
+                if not self._cancelled and iface is not None:
+                    from pubsub import pub
+                    pub.subscribe(self._on_receive, "meshtastic.receive")
+                    self._subscribed = True
+                    self._iface, self._lease = iface, lease
+                    self._last_contact = _now()
+                    self._error = None
+                    self._attempts = 0
+                    iface = lease = None
         except Exception as exc:
-            self._error = "meshtastic library not installed (%s)" % exc
-            return
+            self._error = type(exc).__name__
+        finally:
+            try:
+                if iface is not None:
+                    iface.close()
+            finally:
+                if lease:
+                    lease.close()
+                with self._connection_lock:
+                    self._connecting = False
+                    if self._attempts:
+                        self._retry_at = time.monotonic() + 2 ** self._attempts
+
+    def _connect_blocking(self):
+        from meshtastic.serial_interface import SerialInterface
+        from meshtastic.tcp_interface import TCPInterface
+        if self.host:
+            return TCPInterface(hostname=self.host, portNumber=self.portnum, timeout=10)
+        iface = SerialInterface(devPath=self.port, connectNow=False, timeout=10)
         try:
-            if not self._subscribed:
-                pub.subscribe(self._on_receive, "meshtastic.receive")
-                self._subscribed = True
-            if self.host:
-                self._iface = TCPInterface(hostname=self.host, portNumber=self.portnum)
-            else:
-                self._iface = SerialInterface(devPath=self.port)
-        except Exception as exc:
-            self._iface = None
-            self._error = str(exc)
-            return
-        self._error = None
+            iface.connect()
+            return iface
+        except Exception:
+            iface.close()
+            raise
+
+    def retry(self):
+        if not self.simulated and not self.is_connected():
+            self.connect()
 
     def state(self) -> str:
         if self.simulated:
@@ -131,12 +157,26 @@ class MeshtasticLink(AlertLinkMixin):
         if self.simulated:
             self.transport.close()
             return
+        with self._connection_lock:
+            self._cancelled = True
+            worker = self._worker
+        if worker:
+            worker.join()
+        with self._connection_lock:
+            self._attempts = self._retry_at = 0
+            self._close()
+
+    def _close(self):
         iface, self._iface = self._iface, None
         if iface is not None:
             try:
                 iface.close()
             except Exception:
                 log.debug("error while closing the meshtastic interface", exc_info=True)
+        if self._lease:
+            self._lease.close()
+            self._lease = None
+        self._rx = queue.Queue(maxsize=_RX_QUEUE_MAX)
         if self._subscribed:
             try:
                 from pubsub import pub  # type: ignore
@@ -152,7 +192,7 @@ class MeshtasticLink(AlertLinkMixin):
 
     # -- receive (library thread -> queue) -------------------------------------------------------
     def _on_receive(self, packet, interface=None):  # pragma: no cover - needs the meshtastic lib
-        if interface is not None and interface is not self._iface:
+        if interface is None or interface is not self._iface:
             return
         try:
             decoded = packet.get("decoded") or {}
@@ -228,7 +268,7 @@ class MeshtasticLink(AlertLinkMixin):
         info["role"] = "meshtastic"
         info["device_type"] = "meshtastic"
         info["node_id"] = self._node_id
-        if self._config_error and not info.get("error"):
+        if not self.simulated and self._config_error and not info.get("error"):
             info["error"] = self._config_error
         info["stats"] = self.stats()
         return info

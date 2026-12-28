@@ -142,7 +142,7 @@ def api_distance_read(request):
 
 @require_POST
 def api_mesh_test(request):
-    return _json(api.mesh_test())
+    return _json(api.mesh_test(_params(request).get("text", api.MESH_TEST_TEXT)))
 
 
 @require_POST

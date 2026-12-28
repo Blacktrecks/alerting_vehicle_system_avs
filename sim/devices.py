@@ -7,6 +7,7 @@ modem or XBee already uses.
 from __future__ import annotations
 
 import threading
+import os
 import time
 from collections import deque
 
@@ -60,7 +61,7 @@ def _own_ports():
     for info in radio_info().values():
         port = info.get("port")
         if port:
-            ports.add(str(port))
+            ports.add(os.path.realpath(str(port)))
     return ports
 
 
@@ -70,7 +71,7 @@ def list_devices():
     devices = []
     for device in _reg().list_devices():
         item = dict(device)
-        item["in_use_by_pi"] = str(device.get("port") or device.get("address") or "") in own
+        item["in_use_by_pi"] = os.path.realpath(str(device.get("port") or device.get("address") or "")) in own
         devices.append(item)
     return devices
 
@@ -102,7 +103,7 @@ def _guard(device_id, action):
     if device is None:
         _log_event(action, device_id, False, "device not found")
         return None, {"ok": False, "message": "device not found"}
-    if str(device.get("port") or device.get("address") or "") in _own_ports():
+    if os.path.realpath(str(device.get("port") or device.get("address") or "")) in _own_ports():
         message = "this port is used by the Pi's own radio"
         _log_event(action, device_id, False, message)
         return None, {"ok": False, "message": message}
@@ -148,3 +149,8 @@ def send_test(device_id):
     result = out["result"]
     _log_event("send-test", device_id, result["ok"], result["message"])
     return {"ok": result["ok"], "message": result["message"], "preview": out.get("preview")}
+
+
+def close():
+    if _registry:
+        _registry.close()

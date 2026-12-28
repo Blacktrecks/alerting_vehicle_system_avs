@@ -220,3 +220,25 @@ PIN_TABLE = [
      "definition": "Heltec WiFi LoRa 32 V3 (LoRa Meshtastic modem), 115200 baud; found through "
                    "/dev/serial/by-id (override: MESHTASTIC_PORT)"},
 ]
+
+
+def serial_error(channel):
+    """Legacy default names are display hints only, never hardware assignments."""
+    cfg = usb_config(channel)
+    if cfg["error"]:
+        return cfg["error"]
+    if cfg["source"] == "default":
+        return "DISABLED: no identified " + cfg["name"]
+    if channel == USB_CH_ZIGBEE and cfg["source"] == "by-id":
+        if not any(h in os.path.basename(cfg["port"]).lower() for h in ("xbee", "digi")):
+            return "DISABLED: confirm adapter with ZIGBEE_PORT"
+    for other in usb_channels():
+        candidate = usb_config(other)
+        if other != channel and candidate["source"] != "default" and (
+                os.path.realpath(candidate["port"]) == os.path.realpath(cfg["port"])):
+            return "conflicting serial assignments"
+    return None
+
+
+def gpio_disabled():
+    return not forces_simulation() and os.getenv("MCD_GPIO_ENABLED", "1" if forces_hardware() else "0") != "1"

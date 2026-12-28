@@ -6,6 +6,9 @@ an unexpected error. Web views read ``NODE_tGetStatus`` / ``NODE_lGetEvents`` an
 """
 
 import threading
+import queue
+from concurrent.futures import Future
+from rte.sim_support import maintain_links
 import time
 from collections import deque
 
@@ -28,6 +31,44 @@ NODE_EVENTS_MAX = 100
 NODE_PULSE_MAX_MS = 2000
 
 _lock = threading.RLock()
+_lifecycle = threading.RLock()
+_commands = queue.Queue()
+_shutdown_hooks = []
+
+
+def on_shutdown(callback):
+    if callback not in _shutdown_hooks:
+        _shutdown_hooks.append(callback)
+
+
+def execute(fn, *args, **kwargs):
+    """Submit one operation to the owner. Stop cannot overtake an accepted request."""
+    if threading.current_thread() is _thread:
+        return fn(*args, **kwargs)
+    with _lifecycle:
+        if not NODE_bIsRunning() or _stop.is_set():
+            raise RuntimeError("runtime stopped")
+        future = Future()
+        _commands.put((future, fn, args, kwargs))
+        try:
+            return future.result(timeout=16)
+        finally:
+            future.cancel()
+
+
+def _dispatch():
+    try:
+        future, fn, args, kwargs = _commands.get_nowait()
+    except queue.Empty:
+        return
+    if future.set_running_or_notify_cancel():
+        try:
+            future.set_result(fn(*args, **kwargs))
+        except Exception as exc:
+            future.set_exception(exc)
+
+
+
 _thread = None
 _stop = threading.Event()
 
@@ -47,6 +88,7 @@ class NodeRuntime:
         self.impact = 0
         self.buzzer = 0
         self.led = 0
+        self.now_ms = _now_ms()
         self.steps = 0
         self._fault_prev = False
         self.last_rx_ms = {}                # radio -> last packet received (ms), for the dashboard age
@@ -59,11 +101,14 @@ class NodeRuntime:
 
     def log(self, text, level="INFO"):
         """One event for the dashboard, and the same line as a real log record (D1)."""
+        if RTE_tModeState()["subsystems"]["sensors"]["state"] == "simulated":
+            text = "SIMULATED " + text
         entry = diag.DIAG_vLog(text, level)
         self.events.append({"time": time.time(), "text": text})
         return entry
 
     def step(self, now_ms):
+        self.now_ms = now_ms
         started = time.monotonic()
         for name, gen in list(self.jobs.items()):
             if JOBS_vAdvance(gen, self, now_ms) is not None:
@@ -147,9 +192,11 @@ def NODE_vStep(now_ms=None):
 def _loop(stop):
     try:
         while not stop.is_set():
+            _dispatch()
             if RTE_u8GetTick100ms():
                 try:
                     NODE_vStep()
+                    maintain_links()
                 except Exception as exc:                  # keep running, but never leave outputs on
                     ALR_vShutdown()
                     _runtime.log("step error: %s" % exc)
@@ -162,28 +209,52 @@ def _loop(stop):
 
 
 def NODE_vStart():
-    """Initialize the RTE and start the single runtime thread (safe to call twice)."""
     global _thread, _runtime
-    with _lock:
-        if _thread is not None and _thread.is_alive():
+    with _lifecycle:
+        if NODE_bIsRunning():
+            if _stop.is_set():
+                raise RuntimeError("previous worker still stopping")
             return
         RTE_vInit()
         _runtime = NodeRuntime()
         _stop.clear()
         _thread = threading.Thread(target=_loop, args=(_stop,), name="node-runtime", daemon=True)
-        _thread.start()
+        try:
+            _thread.start()
+        except Exception:
+            _thread = None
+            RTE_vDeinit()
+            raise
 
 
 def NODE_vStop():
-    """Stop the runtime thread, force buzzer and LED off and deinitialize the RTE."""
     global _thread
-    with _lock:
+    with _lifecycle:
         _stop.set()
-        thread, _thread = _thread, None
-    if thread is not None:
-        thread.join(timeout=2.0)
-    ALR_vShutdown()
-    RTE_vDeinit()
+        if _thread is not None:
+            _thread.join(timeout=3)
+            if _thread.is_alive():
+                raise RuntimeError("runtime did not terminate")
+            _thread = None
+        try:
+            for callback in _shutdown_hooks:
+                callback()
+        finally:
+            RTE_vDeinit()
+
+
+def transition(mode, confirm):
+    with _lifecycle:
+        with _lock:
+            error = _validation(mode, confirm)
+            if error:
+                return error
+            _stop.set()
+        NODE_vStop()
+        result = NODE_tSwitchMode(mode, confirm)
+        if result.get("ok") or result.get("rolled_back"):
+            NODE_vStart()
+        return result
 
 
 def NODE_bIsRunning():
@@ -257,13 +328,7 @@ def NODE_tModeState():
     return state
 
 
-def NODE_tSwitchMode(mode, confirm=False):
-    """Switch Sim/HW/Auto at runtime (D4). Refused while a real alert is active.
-
-    The runtime must be stopped by the caller: the switch applies the new mode and reports the
-    per-subsystem state. If the hardware cannot start, the previous mode is restored and the
-    reason is returned. Not persistent: the boot mode stays ``MCD_SIMULATE``.
-    """
+def _validation(mode, confirm):
     if not confirm:
         return {"ok": False, "error": "confirm must be true"}
     value = str(mode).strip().lower()
@@ -271,6 +336,19 @@ def NODE_tSwitchMode(mode, confirm=False):
         return {"ok": False, "error": "mode must be auto, sim or hw"}
     if NODE_bAlertActive():
         return {"ok": False, "error": "a real alert is active: clear it before switching mode"}
+
+
+def NODE_tSwitchMode(mode, confirm=False):
+    """Switch Sim/HW/Auto at runtime (D4). Refused while a real alert is active.
+
+    The runtime must be stopped by the caller: the switch applies the new mode and reports the
+    per-subsystem state. If the hardware cannot start, the previous mode is restored and the
+    reason is returned. Not persistent: the boot mode stays ``MCD_SIMULATE``.
+    """
+    error = _validation(mode, confirm)
+    if error:
+        return error
+    value = str(mode).strip().lower()
     if NODE_bIsRunning():
         return {"ok": False, "error": "the runtime must be stopped before switching mode"}
     before = RTE_tModeState()
@@ -282,8 +360,9 @@ def NODE_tSwitchMode(mode, confirm=False):
         RTE_vSetMode(before["mode"] if before["source"] == "runtime" else None)
         try:
             RTE_vInit()
-        except Exception:
-            pass
+        except Exception as rollback:
+            return {"ok": False, "error": "initialization and rollback failed: %s" % rollback,
+                    "rolled_back": False}
         state = RTE_tModeState()
         return {"ok": False, "error": "hardware could not start: %s" % reason, "rolled_back": True,
                 "previous": before["mode"], "mode": state["mode"], "source": state["source"],
