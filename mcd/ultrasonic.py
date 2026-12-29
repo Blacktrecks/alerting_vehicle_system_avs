@@ -18,6 +18,7 @@ and the scheduler can delay the loop). Filtering is done by the application (PRX
 Simulation (MCD_SIMULATE=1 or no GPIO): the sensor returns a settable distance (default 300 cm).
 The driver is thread-safe: measurements are serialized with a lock.
 """
+from collections import deque
 import threading
 import time
 
@@ -32,6 +33,7 @@ US_TRIGGER_PULSE_NS = 12_000         # >= 10 us required by the sensor
 US_TIMEOUT_NS = 30_000_000           # 30 ms (echo of 400 cm = 23.3 ms)
 US_MEDIAN_READS = 3                  # hardware: median of this many echo times, to cut CPU jitter
 _US_PER_CM = 58
+_recent_echoes = deque(maxlen=US_MEDIAN_READS)
 
 # Read status (see US_u8GetLastReadStatus): what kind of measurement the last one was.
 US_READ_VALID = 0                    # a real echo inside the range
@@ -54,6 +56,7 @@ def _use_backend(write, read, now_ns, edge=None):
     """Tests only: replace the pin access and force the hardware (non-simulated) code path."""
     global _initialized, _simulated
     with _lock:
+        _recent_echoes.clear()
         _io.update(write=write, read=read, now=now_ns, edge=edge)
         _simulated = False
         _initialized = True
@@ -83,6 +86,7 @@ def US_vDeinit():
         if _initialized and not _simulated:
             _io["write"](config.GPIO_US_TRIG, 0)
         _restore_backend()
+        _recent_echoes.clear()
         _initialized = False
         _simulated = True
         _sim_distance = US_SIM_DEFAULT_CM
@@ -195,9 +199,9 @@ _last_measure_ms = 0.0
 def US_u16ReadDistanceCm():
     """Distance in cm (2-400) or US_DISTANCE_INVALID (no echo / out of range).
 
-    On hardware the echo time is the median of US_MEDIAN_READS measurements, so one jittered
-    reading does not move the result. A measurement that gets no echo stops there: the sensor
-    is not hammered again. In simulation the simulated value is returned as before.
+    Trigger once per 100 ms runtime step so the sensor can recover between pulses.
+    Use the latest valid echo until the rolling median window is full. Invalid
+    readings immediately clear the window. Simulation returns the supplied value.
 
     The read status (US_u8GetLastReadStatus) separates "no target" from a fault: an impossible
     echo (already high, or stuck high until the timeout) or a driver exception is FAULT; no echo
@@ -219,22 +223,21 @@ def US_u16ReadDistanceCm():
                     status = US_READ_VALID
                     echo_us = cm * _US_PER_CM
             else:
-                samples = []
+                echo_us, status = _measure_echo_us()
                 cm = US_DISTANCE_INVALID
-                status = US_READ_NO_TARGET
-                for _ in range(US_MEDIAN_READS):
-                    sample_us, sample_status = _measure_echo_us()
-                    if sample_us is None:
-                        status = sample_status            # NO_TARGET or FAULT, from this sample
-                        break                             # no echo: do not hammer the sensor again
-                    samples.append(sample_us)
-                else:
-                    echo_us = _median(samples)
+                if status == US_READ_VALID:
                     cm = _to_distance_cm(echo_us)
-                    status = US_READ_VALID if cm != US_DISTANCE_INVALID else US_READ_NO_TARGET
+                    if cm == US_DISTANCE_INVALID:
+                        status = US_READ_NO_TARGET
+                    else:
+                        _recent_echoes.append(echo_us)
+                        if len(_recent_echoes) == US_MEDIAN_READS:
+                            cm = _to_distance_cm(_median(_recent_echoes))
         except Exception:
             # A driver error is never "no target": it is a sensor fault.
             cm, status, echo_us = US_DISTANCE_INVALID, US_READ_FAULT, None
+        if status != US_READ_VALID:
+            _recent_echoes.clear()
         _last_valid = cm != US_DISTANCE_INVALID
         _last_status = status
         _last_echo_us = echo_us
