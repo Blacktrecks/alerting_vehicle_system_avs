@@ -43,7 +43,7 @@ Two kinds of RTE function:
    distance, IMP writes the impact flag, ALR writes the levels, and ALR / RPT / the web views read them, so application
    modules never call each other directly.
 
-Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8). Total: 26 functions.
+Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (7), Timing (3), LoRa Meshtastic (4), Zigbee (3), Signals (virtual functional bus) (8), Mode (3). Total: 32 functions.
 
 ## Lifecycle
 
@@ -74,7 +74,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_vSetBuzzer` |
-| Description | Switches the buzzer (GPIO17 through the NPN transistor) on or off. Invalid values are ignored. |
+| Description | Switches the buzzer (GPIO18 module I/O) on or off. Invalid values are ignored. |
 | Parameters | **u8Value** (u8): 0 = off, 1 = on (real int only). Interval: 0-1 |
 | Return value | void |
 | Reentrant | Yes |
@@ -84,7 +84,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_vSetLed` |
-| Description | Switches the LED (GPIO27) on or off. Invalid values are ignored. |
+| Description | Switches the red LED (GPIO20) on or off. Invalid values are ignored. |
 | Parameters | **u8Value** (u8): 0 = off, 1 = on (real int only). Interval: 0-1 |
 | Return value | void |
 | Reentrant | Yes |
@@ -96,7 +96,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_u16GetDistanceCm` |
-| Description | Performs one ultrasonic measurement and returns the distance. Returns RTE_DISTANCE_INVALID when there is no echo or the target is out of range. |
+| Description | Performs one ultrasonic measurement and returns the distance. Returns RTE_DISTANCE_INVALID when there is no echo or the target is out of range ("no target", not a fault; see `RTE_u8GetDistanceReadStatus`). |
 | Parameters | none |
 | Return value | Type: u16. Distance in cm, or 0xFFFF if invalid. Interval: 2-400, 0xFFFF |
 | Reentrant | Yes |
@@ -109,6 +109,36 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Description | Tells whether the last distance measurement was valid. |
 | Parameters | none |
 | Return value | Type: u8. 1 = last measurement valid, 0 = invalid or none yet. Interval: 0-1 |
+| Reentrant | Yes |
+
+### `RTE_u8GetDistanceReadStatus`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_u8GetDistanceReadStatus` |
+| Description | Tells what kind of measurement the last distance read was: a real echo, "no target" (no echo or out of range, the normal open-road case), or a sensor fault (an echo that cannot be real, or a driver error). A fault is only declared by PRX after 3 s of fault readings. |
+| Parameters | none |
+| Return value | Type: u8. 0 = valid, 1 = no target, 2 = fault. Interval: 0-2 |
+| Reentrant | Yes |
+
+### `RTE_tLastMeasurement`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_tLastMeasurement` |
+| Description | Details of the last distance measurement for the diagnostics history: echo high time in us (None when there was no echo) and how long the measurement took, in ms. Read-only, it never changes the alert level. |
+| Parameters | none |
+| Return value | Type: t. dict with `echo_us` (float or None) and `measure_ms` (float) |
+| Reentrant | Yes |
+
+### `RTE_tPinLevels`
+
+| Field | Value |
+|---|---|
+| Name | `RTE_tPinLevels` |
+| Description | Level of every GPIO pin in the pin table, for the cached diagnostics snapshot. Read-only. |
+| Parameters | none |
+| Return value | Type: t. dict signal name -> level (u8); invalid pins read as 0xFF |
 | Reentrant | Yes |
 
 ### `RTE_u16GetVibrationEdges`
@@ -237,6 +267,38 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 | Return value | Type: t. dict {node, kind, level, distance_cm, seq}, or None. Interval: node u32, kind 1-2, level 0-3, distance_cm u16, seq 0-255 |
 | Reentrant | Yes |
 
+## Mode
+
+### `RTE_vSetMode`
+
+| | |
+|---|---|
+| Name | `RTE_vSetMode` |
+| Description | Set the runtime simulation-mode override (D4). Invalid mode is ignored; None clears the override and the environment decides again. The boot mode stays `MCD_SIMULATE`. |
+| Parameters | `mode`: `"auto"`, `"sim"` or `"hw"`, or None |
+| Return value | Type: v (none) |
+| Reentrant | Yes |
+
+### `RTE_tModeState`
+
+| | |
+|---|---|
+| Name | `RTE_tModeState` |
+| Description | Mode, its source (`"runtime"` or `"env"`) and the state of every subsystem: `sensors`, `meshtastic`, `zigbee`, each with `state` (`real`, `simulated` or `offline`) and a `reason`. In hardware mode nothing falls back to simulation silently. |
+| Parameters | none |
+| Return value | Type: t (dict). `{"mode", "source", "subsystems": {name: {"state", "reason"}}}` |
+| Reentrant | Yes |
+
+### `RTE_tGpioChip`
+
+| | |
+|---|---|
+| Name | `RTE_tGpioChip` |
+| Description | GPIO chip facts for the system snapshot (D6): chips found under `/dev`, the one in use, its label, and whether hardware is available with the reason. Passed through from IOC because `web` may not import the MCD layer. |
+| Parameters | none |
+| Return value | Type: t (dict). `{"found", "in_use", "label", "available", "reason"}` |
+| Reentrant | Yes |
+
 ## Signals (virtual functional bus)
 
 ### `RTE_vWriteDistanceCm`
@@ -325,7 +387,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (4), Timing (3), LoR
 |---|---|
 | Implement the RTE functions for communication between application modules | Signals group: `RTE_vWriteDistanceCm` / `RTE_u16ReadDistanceCm`, `RTE_vWriteAlertLevel` / `RTE_u8ReadAlertLevel`, `RTE_vWriteRemoteAlertLevel` / `RTE_u8ReadRemoteAlertLevel`, `RTE_vWriteImpact` / `RTE_u8ReadImpact` (`rte/__init__.py`, lock-protected store) |
 | Implement the RTE functions for access to the BSW | Lifecycle, BSW outputs, BSW inputs, Timing, LoRa Meshtastic and Zigbee groups, implemented on top of `ioc`, `sdc` and `sched` only |
-| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 26 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
+| Naming `RTE_vSetX` / `RTE_u8GetX` / `RTE_u16GetX`, prefixes v / u8 / u16 / b / t | All 32 functions; checked by `DocumentationTests.test_naming_convention` in `rte/test.py` |
 | Binary values and return values in the interval 0-1 | `RTE_vSetBuzzer`, `RTE_vSetLed`, `RTE_vWriteImpact`, status, tick and state getters; tests use the bad values 2, -1, 0.6, True, None, "1" |
 | Invalid parameters are ignored | Every setter / writer / send function; tests `test_invalid_*` and `test_invalid_arguments_return_zero_and_send_nothing` |
 | Every function documented with a table (name, description, parameters, return value, reentrancy) | This file, one table per function; `DocumentationTests` checks that the documented set equals the public functions in code |

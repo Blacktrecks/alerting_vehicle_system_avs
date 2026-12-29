@@ -6,6 +6,9 @@ import json
 import os
 import re
 import socket
+import threading
+from functools import wraps
+from mcd import ownership
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +68,7 @@ def classify_port(device: str, description: str = "", hwid: str = "", by_id: str
 
 def _by_id_names() -> dict[str, str]:
     """Map the real device path to its /dev/serial/by-id name."""
-    return {item["realpath"]: item["id"] for item in mcd_config.list_serial_devices()}
+    return {item["realpath"]: item["path"] for item in mcd_config.list_serial_devices()}
 
 
 def scan_serial_ports() -> list[dict[str, Any]]:
@@ -117,10 +120,19 @@ def scan_serial_ports() -> list[dict[str, Any]]:
     return discovered
 
 
+def serialized(method):
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self._mutex:
+            return method(self, *args, **kwargs)
+    return call
+
+
 class DeviceRegistry:
     """Manage and persist a small list of configured devices."""
 
     def __init__(self, path: str | Path | None = None):
+        self._mutex = threading.RLock()
         if path is None:
             project_root = Path(__file__).resolve().parent.parent
             self.path = project_root / "data" / "devices.json"
@@ -145,8 +157,17 @@ class DeviceRegistry:
     def _save(self, devices: list[dict[str, Any]]) -> None:
         self.path.write_text(json.dumps(devices, indent=2), encoding="utf-8")
 
+    @serialized
     def list_devices(self) -> list[dict[str, Any]]:
-        return self._load()
+        records = self._load()
+        for device in records:
+            link = self._active_links.get(device["id"])
+            if link:
+                device["link"] = link.info()
+                device["state"] = "SIMULATED" if link.simulated else link.state()
+            elif device["state"] == "connected" and device["transport"] != "sim":
+                device["state"] = "disconnected"
+        return records
 
     def get_device(self, device_id: str) -> dict[str, Any] | None:
         for device in self._load():
@@ -154,6 +175,7 @@ class DeviceRegistry:
                 return device
         return None
 
+    @serialized
     def add_device(self, device: dict[str, Any]) -> dict[str, Any]:
         devices = self._load()
         record = dict(device)
@@ -161,15 +183,22 @@ class DeviceRegistry:
         record.setdefault("transport", "sim")
         record.setdefault("role", "Simulated vehicle")
         record.setdefault("state", "connected")
+        if any(d["id"] == record["id"] for d in devices):
+            self.remove_device(record["id"])
+            devices = self._load()
         devices.append(record)
         self._save(devices)
         return record
 
+    @serialized
     def remove_device(self, device_id: str) -> bool:
         devices = self._load()
         filtered = [d for d in devices if d.get("id") != device_id]
         if len(filtered) == len(devices):
             return False
+        link = self._active_links.pop(device_id, None)
+        if link:
+            link.disconnect()
         self._save(filtered)
         return True
 
@@ -210,8 +239,8 @@ class DeviceRegistry:
         except Exception as exc:
             raise RuntimeError("pyserial is not installed") from exc
         # Open+close validates that the serial port exists and is not busy.
-        handle = serial.Serial(port=port, baudrate=115200, timeout=1)
-        handle.close()
+        with ownership.acquire(port), serial.Serial(port=port, exclusive=True, baudrate=115200, timeout=1):
+            pass
 
     def _tcp_probe(self, device: dict[str, Any]) -> None:
         host, port = self._parse_tcp_endpoint(device)
@@ -220,7 +249,7 @@ class DeviceRegistry:
 
     def _build_link(self, device: dict[str, Any]):
         transport = str(device.get("transport") or "sim").strip().lower()
-        address = str(device.get("address") or device.get("port") or "").strip()
+        address = str(device.get("by_id") or device.get("address") or device.get("port") or "").strip()
         if transport in {"sim", "simulated"}:
             return None
         if transport in {"serial", "usb", "meshtastic", "lora"} and (address.startswith("/dev/") or "tty" in address.lower()):
@@ -293,6 +322,8 @@ class DeviceRegistry:
         transport = str(device.get("transport") or "sim").strip().lower()
         if transport in {"sim", "simulated"}:
             return {"ok": True, "message": "Simulated device: OK"}
+        if mcd_config.forces_simulation():
+            return {"ok": False, "message": "SIMULATED: physical probes blocked"}
         try:
             if transport in {"serial", "usb"}:
                 self._serial_probe(device)
@@ -304,26 +335,40 @@ class DeviceRegistry:
         except Exception as exc:
             return {"ok": False, "message": str(exc)}
 
+    @serialized
+    def close(self):
+        for link in self._active_links.values():
+            link.disconnect()
+        self._active_links.clear()
+
+    @serialized
     def connect_device(self, device_id: str) -> dict[str, Any]:
         device = self.get_device(device_id)
         if device is None:
             raise KeyError("device not found")
-        link = self._build_link(device)
+        if device.get("transport") == "serial" and device.get("type") != "meshtastic":
+            return {"device": device, "result": {"ok": False, "message": "Unidentified Meshtastic port"}}
+        link = self._active_links.get(device_id) or self._build_link(device)
         if link is None:
             result = self.probe_device(device)
         else:
-            opened = bool(link.connect())
-            if opened:
+            opened = link.connect(background=True)
+            if link.state() == "connecting":
                 self._active_links[device_id] = link
-                result = {"ok": True, "message": "Meshtastic connection active"}
+                result = {"ok": True, "message": "Connection pending"}
+            elif opened or link.is_connected():
+                self._active_links[device_id] = link
+                result = {"ok": True, "message": "SIMULATED connection" if link.simulated else "Meshtastic connection active"}
             else:
-                result = self.probe_device(device)
+                link.disconnect()
+                result = {"ok": False, "message": link.info().get("error") or "connection failed"}
         device["last_action"] = "connect"
         device["last_message"] = result["message"]
-        device["state"] = "connected" if result["ok"] else "error"
+        device["state"] = (link.state() if link else "connected") if result["ok"] else "error"
         self._save_device(device)
         return {"device": device, "result": result}
 
+    @serialized
     def disconnect_device(self, device_id: str) -> dict[str, Any]:
         device = self.get_device(device_id)
         if device is None:
@@ -340,6 +385,7 @@ class DeviceRegistry:
         self._save_device(device)
         return {"device": device, "result": {"ok": True, "message": device["last_message"]}}
 
+    @serialized
     def send_test(self, device_id: str) -> dict[str, Any]:
         device = self.get_device(device_id)
         if device is None:
@@ -348,22 +394,26 @@ class DeviceRegistry:
         node_id = self._resolve_node_id(device)
         test_text = self._test_payload(device)
         link = self._active_links.get(device_id) or self._build_link(device)
+        if link is not None and not link.simulated:
+            return {"device": device, "result": {"ok": False, "message": "Use the verified pair RF diagnostic"}}
         if link is not None:
             transport_name = str(device.get("transport") or "serial").strip().lower()
             try:
                 if not link.is_connected():
-                    link.connect()
+                    link.connect(timeout=14)
                 sent = link.send_text(node_id, test_text)
-                status_ok = sent > 0 or link.is_connected()
+                status_ok = sent > 0
                 if status_ok:
-                    message = f"Test sent to {node_id} through {transport_name}: {sent} bytes (Meshtastic)."
+                    message = ("SIMULATED " if link.simulated else "") + f"Local test sent to {node_id} through {transport_name}: {sent} bytes (Meshtastic)."
                 else:
                     message = f"Test failed through {transport_name}: no payload was confirmed."
                 result = {"ok": status_ok, "message": message}
-                if link.is_connected() and device_id not in self._active_links:
-                    link.disconnect()
+
             except Exception as exc:  # pragma: no cover - hardware/network volatility
                 result = {"ok": False, "message": f"Test failed through {transport_name}: {exc}"}
+            finally:
+                if device_id not in self._active_links:
+                    link.disconnect()
         else:
             result = self.probe_device(device)
             if result["ok"]:
@@ -377,6 +427,7 @@ class DeviceRegistry:
         self._save_device(device)
         return {"device": device, "result": result, "preview": {"node": node_id, "payload": test_text}}
 
+    @serialized
     def scan(self) -> list[dict[str, Any]]:
         devices = self._load()
         by_address = {
@@ -411,7 +462,7 @@ class DeviceRegistry:
                     "address": device,
                     "port": device,
                     "role": role,
-                    "state": (existing or {}).get("state") or "connected",
+                    "state": (existing or {}).get("state") or "discovered",
                     "description": description,
                     "hwid": hwid,
                     "by_id": str(port.get("by_id") or ""),
@@ -422,6 +473,8 @@ class DeviceRegistry:
                 }
                 detected.append(record)
             if detected:
-                self._save(detected)
+                ids = {item["id"] for item in detected}
+                saved = [item for item in devices if item["id"] not in ids]
+                self._save(detected + saved)
                 return detected
-        return devices
+        return []

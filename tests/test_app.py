@@ -3,9 +3,13 @@ import os
 import unittest
 from unittest import mock
 
+import diag
 import rte
 from app import alr, imp, node, prx, rpt
+from app.names import APP_node_name
+from sdc import node_id_from_name
 from mcd import config, pcs, tim, ultrasonic, usb
+from mcd.test import FakeSensor
 
 INVALID = rte.RTE_DISTANCE_INVALID
 
@@ -52,33 +56,98 @@ class ProximityTests(unittest.TestCase):
         feed(p, 100, 3)
         self.assertEqual(feed(p, 80, 3, t0=1000)[0], 2)
 
-    def test_invalid_reading_keeps_level_then_falls_back_with_fault(self):
+    def test_no_target_debounces_to_level_0_and_is_not_a_fault(self):
         p = prx.PRX()
         feed(p, 20, 3)
         self.assertEqual(p.level, 3)
-        p.update(INVALID, 1000)
-        self.assertEqual((p.level, p.fault), (3, False))
-        p.update(INVALID, 1999)
-        self.assertEqual((p.level, p.fault), (3, False))
-        p.update(INVALID, 2000)
-        self.assertEqual((p.level, p.fault), (0, True))
+        p.update(INVALID, 1000, prx.RTE_READ_NO_TARGET)
+        self.assertEqual((p.level, p.fault, p.no_target), (3, False, True))
+        p.update(INVALID, 1100, prx.RTE_READ_NO_TARGET)
+        p.update(INVALID, 1200, prx.RTE_READ_NO_TARGET)
+        self.assertEqual((p.level, p.fault, p.no_target), (0, False, True))
 
-    def test_valid_reading_clears_fault(self):
-        p = prx.PRX()
-        p.update(INVALID, 0)
-        p.update(INVALID, 1000)
-        self.assertTrue(p.fault)
-        p.update(200, 1100)
-        self.assertFalse(p.fault)
-
-    def test_short_invalid_gap_does_not_reset_the_hold_timer_forever(self):
+    def test_fault_needs_three_seconds_of_fault_readings(self):
         p = prx.PRX()
         feed(p, 20, 3)
-        p.update(INVALID, 0)
-        p.update(100, 100)                                           # a valid sample restarts the hold time
-        p.update(INVALID, 200)
-        p.update(INVALID, 1100)
+        p.update(INVALID, 0, prx.RTE_READ_FAULT)
+        self.assertEqual((p.level, p.fault, p.no_target), (3, False, False))
+        p.update(INVALID, 2900, prx.RTE_READ_FAULT)
         self.assertFalse(p.fault)
+        p.update(INVALID, 3000, prx.RTE_READ_FAULT)
+        self.assertEqual((p.level, p.fault), (3, True))
+        p.update(200, 3100, prx.RTE_READ_VALID)
+        self.assertFalse(p.fault)
+        self.assertFalse(p.no_target)
+
+    def test_a_no_target_reading_does_not_confirm_a_fault(self):
+        p = prx.PRX()
+        p.update(INVALID, 0, prx.RTE_READ_FAULT)
+        p.update(INVALID, 2900, prx.RTE_READ_FAULT)
+        p.update(INVALID, 3000, prx.RTE_READ_NO_TARGET)             # not a fault: the timer restarts
+        self.assertFalse(p.fault)
+        p.update(INVALID, 6000, prx.RTE_READ_FAULT)
+        self.assertFalse(p.fault)
+        p.update(INVALID, 9000, prx.RTE_READ_FAULT)                 # three seconds of fault readings
+        self.assertTrue(p.fault)
+
+    def test_trend_is_display_only(self):
+        p = prx.PRX()
+        for i, d in enumerate((120, 100, 85, 70)):
+            p.update(d, 100 + i * 100)
+        self.assertEqual(p.trend["state"], "closing")
+        self.assertLess(p.trend["cm_per_s"], 0)
+        # The trend must not move the level: three samples at 70 cm confirm level 1, nothing more.
+        self.assertEqual(p.level, 1)
+
+    def test_trend_states_and_window(self):
+        self.assertEqual(prx.PRX_trend([(t, 100) for t in (0, 100, 200)], 200),
+                         {"state": "steady", "cm_per_s": 0.0})
+        closing = prx.PRX_trend([(0, 100), (500, 90), (1000, 80)], 1000)
+        self.assertEqual(closing["state"], "closing")
+        self.assertAlmostEqual(closing["cm_per_s"], -20.0)
+        receding = prx.PRX_trend([(0, 100), (500, 110), (1000, 120)], 1000)
+        self.assertEqual(receding["state"], "receding")
+        # Only the last 1 s counts: a sample older than the window does not make it closing.
+        self.assertEqual(prx.PRX_trend([(0, 10), (100, 10), (900, 100), (1000, 100)], 1000),
+                         {"state": "receding", "cm_per_s": 98.8})   # window = the last two samples
+        self.assertEqual(prx.PRX_trend([(0, 10), (100, 10), (1000, 10)], 1000),
+                         {"state": "steady", "cm_per_s": 0.0})      # window = the last two samples
+        # Fewer than two samples: no trend yet.
+        self.assertEqual(prx.PRX_trend([(1000, 60)], 1000), {"state": "steady", "cm_per_s": 0.0})
+
+    def test_no_target_and_fault_samples_are_not_in_the_trend(self):
+        p = prx.PRX()
+        for i, d in enumerate((100, 95, 90, INVALID, 90, 88)):
+            p.update(d, 1000 + i * 100)
+        self.assertEqual(len(p.samples), 5)          # the invalid sample is not kept
+        self.assertEqual(p.trend["state"], "closing")
+        p.update(INVALID, 1600, prx.RTE_READ_FAULT)
+        self.assertEqual(len(p.samples), 5)
+
+
+class NameTests(unittest.TestCase):
+    def test_known_ids_show_their_names(self):
+        self.assertEqual(APP_node_name(node_id_from_name("vehicle-V2")), "V2")
+        self.assertEqual(APP_node_name(node_id_from_name("vehicle-V3")), "V3")
+
+    def test_an_unknown_id_shows_as_hex(self):
+        self.assertEqual(APP_node_name(0x1234ABCD), "node 0x1234abcd")
+
+    def test_simulation_environment_ids_are_known(self):
+        with mock.patch.dict(os.environ, {"SIM_V2_NODE_ID": "0x11223344"}):
+            self.assertEqual(APP_node_name(0x11223344), "V2")
+
+    def test_remote_alert_entries_carry_the_readable_name(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": node_id_from_name("vehicle-V3"), "kind": 1, "level": 2,
+                        "distance_cm": 40, "seq": 1}, "mesh")
+        self.assertEqual(m.last_remote["name"], "V3")
+
+    def test_names_do_not_change_the_level_or_the_outputs(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 0x1234ABCD, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
+        self.assertEqual(m.remote_level(1000), 2)
+        self.assertEqual(m.update(1000, 0, 0, INVALID)["led"], 1)
 
 
 class ImpactTests(unittest.TestCase):
@@ -147,9 +216,11 @@ class AlertPatternTests(unittest.TestCase):
     def test_level_3_is_continuous(self):
         self.assertTrue(all(a["buzzer"] == 1 and a["led"] == 1 for _, a in self.run_pattern(3, 3000)))
 
-    def test_led_follows_the_buzzer_pattern_for_local_levels(self):
-        for _, a in self.run_pattern(2, 1000):
-            self.assertEqual(a["buzzer"], a["led"])
+    def test_red_led_stays_off_during_caution_and_warning_beeps(self):
+        for level in (1, 2):
+            for t, a in self.run_pattern(level, 2000):
+                self.assertEqual(a["led"], 0)
+                self.assertEqual(a["buzzer"], int(t % (1000 if level == 1 else 500) < 200))
 
     def test_pattern_restarts_when_the_level_changes(self):
         m = alr.AlertManager()
@@ -173,19 +244,60 @@ class AlertPatternTests(unittest.TestCase):
         m.update(0, 0, 1, 50)
         self.assertEqual(m.update(2000, 0, 1, 50)["buzzer"], 0)
 
-    def test_remote_alert_is_two_short_beeps_and_five_seconds_of_led(self):
+    def test_remote_alert_beeps_once_and_holds_2_5_times_the_sender_period(self):
         m = alr.AlertManager()
         m.on_remote(1000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
         beeps = [m.update(1000 + t, 0, 0, INVALID)["buzzer"] for t in range(0, 1000, 50)]
-        self.assertEqual(beeps[:3], [1, 1, 1])                       # 0-150 ms on
+        self.assertEqual(beeps[:3], [1, 1, 1])                       # first beep: 0-150 ms on
         self.assertEqual(beeps[3:6], [0, 0, 0])
-        self.assertEqual(beeps[6:9], [1, 1, 1])                      # second beep 300-450 ms
+        self.assertEqual(beeps[6:9], [1, 1, 1])                      # second beep: 300-450 ms on
         self.assertEqual(beeps[9:], [0] * 11)
-        self.assertEqual(m.update(5999, 0, 0, INVALID)["led"], 1)
-        self.assertEqual(m.update(6000, 0, 0, INVALID)["led"], 0)
-        self.assertEqual(m.remote_level(5999), 2)
-        self.assertEqual(m.remote_level(6000), 0)
+        # mesh sender period is 5 s -> hold until 1000 + 12.5 s = 13500 ms
+        self.assertEqual(m.update(13499, 0, 0, INVALID)["led"], 1)
+        self.assertEqual(m.update(13500, 0, 0, INVALID)["led"], 0)
+        self.assertEqual(m.remote_level(13499), 2)
+        self.assertEqual(m.remote_level(13500), 0)
         self.assertEqual(m.last_remote["radio"], "mesh")
+
+    def test_a_repeated_packet_does_not_beep_again(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "zigbee")
+        self.assertEqual(m.update(0, 0, 0, INVALID)["buzzer"], 1)
+        m.on_remote(1500, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 2}, "zigbee")
+        self.assertEqual(m.update(1500, 0, 0, INVALID)["buzzer"], 0)   # same alert: no new beep
+        self.assertEqual(len(m.remote_alerts), 1)
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 3}, "zigbee")
+        self.assertEqual(len(m.remote_alerts), 2)                      # after 2 s it is a new alert
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 3}, "zigbee")
+        self.assertEqual(len(m.remote_alerts), 2)                      # after 2 s it is a new alert
+
+    def test_an_escalation_beeps_again(self):
+        m = alr.AlertManager()
+        m.on_remote(0, {"node": 7, "kind": 1, "level": 1, "distance_cm": 90, "seq": 1}, "zigbee")
+        self.assertEqual(m.update(0, 0, 0, INVALID)["buzzer"], 1)
+        m.on_remote(4000, {"node": 7, "kind": 1, "level": 3, "distance_cm": 20, "seq": 2}, "zigbee")
+        self.assertEqual(m.update(4000, 0, 0, INVALID)["buzzer"], 1)   # higher level -> new beep
+        m.on_remote(6000, {"node": 7, "kind": 2, "level": 3, "distance_cm": 0, "seq": 3}, "zigbee")
+        self.assertEqual(m.update(6000, 0, 0, INVALID)["buzzer"], 1)   # impact kind -> new beep
+        self.assertEqual(len(m.remote_alerts), 3)
+
+    def test_the_same_alert_on_both_radios_within_two_seconds_counts_once(self):
+        m = alr.AlertManager()
+        alert = {"node": 7, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}
+        m.on_remote(1000, alert, "mesh")
+        m.on_remote(1500, dict(alert, seq=2), "zigbee")
+        self.assertEqual(len(m.remote_alerts), 1)
+        self.assertEqual(m.remote_alerts[0]["radio"], "mesh")
+
+    def test_the_last_five_remote_alerts_are_kept(self):
+        m = alr.AlertManager()
+        for i in range(7):
+            m.on_remote(i * 3000, {"node": 7, "kind": 1, "level": i % 4, "distance_cm": 100, "seq": i}, "mesh")
+        self.assertEqual(len(m.remote_alerts), 5)
+        self.assertEqual([a["level"] for a in m.remote_alerts], [2, 1, 0, 3, 2])   # newest first
+        m.update(21000, 0, 0, INVALID)
+        self.assertEqual(m.remote_alerts[0]["age_s"], 3.0)             # newest alert arrived at 18000
+        self.assertEqual(m.remote_alerts[-1]["age_s"], 15.0)
 
     def test_remote_clear_message_does_not_beep(self):
         m = alr.AlertManager()
@@ -299,6 +411,26 @@ class _NodeTestCase(unittest.TestCase):
 
 
 class NodeStepTests(_NodeTestCase):
+    def test_dashboard_and_pins_follow_danger_and_recovery(self):
+        now = 0
+        for distance, level in ((300, 0), (110, 1), (60, 2), (20, 3), (300, 0)):
+            ultrasonic.US_vSimSetDistanceCm(distance)
+            for _ in range(15):
+                node.NODE_vStep(now)
+                now += 100
+                status = node.NODE_tGetStatus()
+                danger = int(status["level"] == 3)
+                green = pcs.PCS_u8GetGpio(config.GPIO_GREEN_LED)
+                self.assertEqual((green, self.pins()[1]), (1 - danger, danger))
+                self.assertEqual((status["green_led"], status["buzzer"], status["led"]),
+                                 (green, *self.pins()))
+                if danger:
+                    self.assertEqual(self.pins(), (1, 1))
+            self.assertEqual(status["level"], level)
+        node.NODE_vStop()
+        self.assertEqual(pcs.PCS_u8GetGpio(config.GPIO_GREEN_LED), 0)
+        self.assertEqual(node.NODE_tGetStatus()["green_led"], 0)
+
     def test_distance_drives_level_and_outputs_through_the_rte(self):
         ultrasonic.US_vSimSetDistanceCm(20)
         for t in range(0, 400, 100):
@@ -335,18 +467,32 @@ class NodeStepTests(_NodeTestCase):
         self.assertEqual(tx["zigbee"], 6)                            # level 2 from t=200 ms, then every 1 s
         self.assertEqual(tx["mesh"], 2)
 
-    def test_no_echo_falls_back_to_level_0_with_sensor_fault(self):
+    def test_no_echo_falls_back_to_level_0_without_a_fault(self):
         ultrasonic.US_vSimSetDistanceCm(20)
         for t in range(0, 300, 100):
             node.NODE_vStep(t)
         self.assertEqual(node.NODE_tGetStatus()["level"], 3)
-        ultrasonic.US_vSimSetDistanceCm(500)                         # out of range -> invalid
-        for t in range(300, 1500, 100):
+        ultrasonic.US_vSimSetDistanceCm(None)                        # no echo = no target
+        for t in range(300, 600, 100):
             node.NODE_vStep(t)
         status = node.NODE_tGetStatus()
-        self.assertEqual((status["level"], status["sensor_fault"], status["distance_cm"]), (0, True, None))
+        self.assertEqual((status["level"], status["sensor_fault"]), (0, False))
         self.assertEqual(self.pins(), (0, 0))
-        self.assertEqual(node._runtime.rpt.snapshot()["sensor_faults"], 1)
+        self.assertEqual(node._runtime.rpt.snapshot()["sensor_faults"], 0)
+
+    def test_stuck_echo_is_a_fault_after_three_seconds(self):
+        sensor = FakeSensor(echo_us="stuck")
+        ultrasonic._use_backend(sensor.write, sensor.read, sensor.now)
+        try:
+            p = prx.PRX()
+            for t in range(0, 3100, 100):
+                prx.PRX_vStep(p, t)
+            self.assertTrue(p.fault)
+            self.assertFalse(p.no_target)
+            self.assertEqual(p.level, 0)
+        finally:
+            ultrasonic._restore_backend()
+            ultrasonic.US_vSimSetDistanceCm(300)
 
     def test_remote_alert_from_either_radio_is_handled(self):
         for radio, name in (("zigbee", "RTE_tGetZigbeeAlert"), ("mesh", "RTE_tGetMeshAlert")):
@@ -370,6 +516,19 @@ class NodeStepTests(_NodeTestCase):
         self.assertEqual(status["last_remote_alert"]["node"], 5)
         self.assertEqual(node._runtime.rpt.snapshot()["rx"]["zigbee"], 1)
         self.assertTrue(any("remote alert" in e["text"] for e in node.NODE_lGetEvents()))
+
+    def test_events_are_real_log_records_with_the_project_level(self):
+        """D1: NODE events go to the log ring (id, time, level, logger, message), not only to a list."""
+        diag.setup_logging()
+        ultrasonic.US_vSimSetDistanceCm(20)
+        for t in range(0, 400, 100):          # three consecutive samples are needed to raise the level
+            node.NODE_vStep(t)
+        rows = diag.DIAG_lEvents()
+        self.assertTrue(rows)
+        self.assertEqual(set(rows[0]), {"id", "time", "level", "logger", "message"})
+        self.assertEqual(rows[0]["message"], "SIMULATED level 0 -> 3")      # the level change is a WARNING event
+        self.assertEqual(rows[0]["level"], "WARNING")
+        self.assertTrue(any(e["text"] == "SIMULATED level 0 -> 3" for e in node.NODE_lGetEvents()))
 
     def test_report_is_published_on_the_60s_tick(self):
         clock = [0.0]
@@ -466,13 +625,14 @@ class PulseAndStatusTests(_NodeTestCase):
         node.NODE_vClearPulses()
         self.assertEqual(self.pins(), (0, 0))
 
-    def test_remote_alert_stops_counting_as_active_after_five_seconds(self):
+    def test_remote_alert_stops_counting_as_active_after_the_hold(self):
         m = alr.AlertManager()
-        m.on_remote(0, {"node": 1, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "mesh")
+        m.on_remote(0, {"node": 1, "kind": 1, "level": 2, "distance_cm": 40, "seq": 1}, "zigbee")
         m.update(100, 0, 0, 300)
         self.assertTrue(m.active)
-        m.update(5000, 0, 0, 300)
+        m.update(2500, 0, 0, 300)          # zigbee hold = 2.5 s
         self.assertFalse(m.active)
+        self.assertEqual(len(m.remote_alerts), 1)   # the history outlives the alert
 
     def test_status_reports_edges_and_live_counters(self):
         pcs.PCS_vSimInjectEdges(config.GPIO_VIB[0], 2)

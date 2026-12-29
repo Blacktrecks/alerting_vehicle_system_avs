@@ -7,6 +7,7 @@
 """
 import os
 import re
+from pathlib import Path
 import tempfile
 import time
 import unittest
@@ -18,7 +19,7 @@ from mcd import config, pcs, tim, ultrasonic, usb
 from sdc.registry import DeviceRegistry
 from sim import devices, vehicles
 from web import api
-from web.runtime import should_start_runtime
+from web.runtime import load_runserver_profile, should_start_runtime
 
 try:
     import django  # noqa: F401
@@ -30,9 +31,11 @@ except ImportError:                                           # pragma: no cover
     SimpleTestCase = unittest.TestCase
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-STATE_KEYS = {"time", "running", "distance_cm", "sensor_fault", "level", "buzzer", "led", "impact",
-              "remote_level", "last_remote_alert", "mesh", "zigbee", "simulation", "counters",
-              "vibration_edges_total", "impacts_total", "report", "events"}
+STATE_KEYS = {"time", "running", "distance_cm", "sensor_fault", "no_target", "trend", "level", "buzzer",
+              "led", "green_led", "impact", "remote_level", "last_remote_alert", "remote_alerts", "mesh", "zigbee",
+              "simulation", "counters", "vibration_edges_total", "impacts_total", "report", "events",
+              "server_time", "sensor_status", "sample_age_ms", "vibration_state", "impact_min_edges",
+              "alert_pattern", "output_source"}
 _ENV = {"MCD_SIMULATE": "1", "MESH_HMAC_KEY": "web-test-key", "MESH_NODE_ID": "0x01020304"}
 _CLEAR = ("ZIGBEE_PORT", "MESHTASTIC_PORT", "MCD_ZIGBEE_PORT", "MCD_MESHTASTIC_PORT", "MCD_SERIAL_BY_ID_DIR",
           "SIM_V2_PORT", "SIM_V2_HOST", "SIM_V3_PORT", "SIM_V3_HOST")
@@ -122,6 +125,7 @@ class StateTests(_SimCase):
         self.assertEqual(api.state()["distance_cm"], 100)
         self.set_distance_and_wait_level(25, 3)
         self.assertEqual(api.state()["buzzer"], 1)
+        self.assertEqual((api.state()["green_led"], api.state()["led"]), (0, 1))
 
     def test_distance_read_returns_the_latest_measurement(self):
         api.sim_distance(77)
@@ -213,6 +217,50 @@ class SimulationApiTests(_SimCase):
         self.assertEqual((s["last_remote_alert"]["level"], s["last_remote_alert"]["distance_cm"]), (2, 40))
         self.assertGreater(s["remote_level"], 0)
         self.assertEqual(s["counters"]["rx"]["mesh"] + s["counters"]["rx"]["zigbee"], 2)
+
+    def test_new_state_fields(self):
+        self.set_distance_and_wait_level(40, 2)   # 40 cm is level 2; the trend never changes it
+        s = api.state()
+        # no_target: False for a valid distance, True when there is no echo (not a fault).
+        self.assertFalse(s["no_target"])
+        self.assertFalse(s["sensor_fault"])
+        self.assertEqual(set(s["trend"]), {"state", "cm_per_s"})
+        api.sim_distance(0)
+        self.assertTrue(wait_until(lambda: api.state()["distance_cm"] is None))
+        s = api.state()
+        self.assertTrue(s["no_target"])
+        self.assertFalse(s["sensor_fault"])
+        # server_time and the radio ages.
+        self.assertIsInstance(s["server_time"], float)
+        self.assertLessEqual(s["server_time"] - s["time"], 1.0)
+        for radio in ("mesh", "zigbee"):
+            self.assertIn("last_rx_age_s", s[radio])
+            # Nothing received on this radio yet: the age is None, not a number.
+            self.assertIsNone(s[radio]["last_rx_age_s"])
+        # remote_alerts: up to 5 entries, newest first, with the readable name.
+        for radio in ("mesh", "zigbee"):
+            api.sim_remote_alert("V2", "warning", radio)
+        self.assertTrue(wait_until(lambda: len(api.state()["remote_alerts"]) == 1))
+        # The same (node, kind, level) within 2 s over both radios counts as one alert:
+        # the entry keeps the radio it arrived on first.
+        alerts = api.state()["remote_alerts"]
+        self.assertLessEqual(set(alerts[0]), {"name", "node", "kind", "level", "distance_cm", "radio", "age_s", "seq"})
+        self.assertEqual({a["radio"] for a in alerts}, {"zigbee"})
+        self.assertEqual(alerts[0]["name"], "V2")
+        for script in ("danger", "impact", "clear"):   # different kind or level: five distinct alerts
+            api.sim_remote_alert("V3", script, "mesh")
+            self.assertTrue(wait_until(lambda: len(api.state()["remote_alerts"]) >= 2))
+        for script in ("warning", "caution", "danger", "impact", "clear", "warning"):
+            api.sim_remote_alert("V4", script, "zigbee")
+            self.assertTrue(wait_until(lambda: len(api.state()["remote_alerts"]) >= 2))
+        alerts = api.state()["remote_alerts"]
+        self.assertLessEqual(len(alerts), 5)
+        self.assertEqual(alerts[0]["name"], "V3")   # newest first
+        self.assertTrue(all(a["age_s"] is not None for a in alerts))
+        # A packet received on the mesh now gives its age.
+        api.sim_remote_alert("V2", "warning", "mesh")
+        self.assertTrue(wait_until(lambda: api.state()["mesh"]["last_rx_age_s"] is not None))
+        self.assertLessEqual(api.state()["mesh"]["last_rx_age_s"], 5.0)
 
     def test_remote_impact_from_v3(self):
         self.assertEqual(api.sim_remote_alert("V3", "impact", "mesh")[0], 200)
@@ -309,6 +357,23 @@ class DeviceApiTests(_SimCase):
 
 
 class RuntimeStartTests(unittest.TestCase):
+    def test_local_runserver_gpio_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / ".env"
+            args = ["manage.py", "runserver"]
+            env = {}
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {})
+            path.write_text("MCD_GPIO_ENABLED=1 # local Pi\nDJANGO_DEBUG=1\n", encoding="utf-8")
+            load_runserver_profile(["manage.py", "test"], env, path)
+            self.assertEqual(env, {})
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {"MCD_GPIO_ENABLED": "1"})
+            path.write_text("MCD_GPIO_ENABLED=1\nMCD_SIMULATE=1\n", encoding="utf-8")
+            env = {"MCD_GPIO_ENABLED": "0"}
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {"MCD_GPIO_ENABLED": "0", "MCD_SIMULATE": "1"})
+
     def test_start_rules(self):
         self.assertFalse(should_start_runtime(["manage.py", "test"], {}))
         self.assertFalse(should_start_runtime(["manage.py", "check"], {}))
@@ -336,8 +401,8 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_templates_and_static_files_exist(self):
         names = [os.path.basename(p) for p in self.files()]
-        for expected in ("base.html", "dashboard.html", "devices.html", "simulation.html", "tests.html",
-                         "app.css", "app.js"):
+        for expected in ("base.html", "dashboard.html", "radio.html", "hardware.html", "logs.html",
+                         "system_page.html", "app.css", "app.js", "state_priority.js"):
             self.assertIn(expected, names)
 
     def test_no_romanian_words_or_diacritics(self):
@@ -356,7 +421,7 @@ class EnglishOnlyTests(unittest.TestCase):
 
     def test_base_template_has_the_simulation_badge(self):
         with open(os.path.join(ROOT, "web/templates/web/base.html"), encoding="utf-8") as handle:
-            self.assertIn("SIMULATION", handle.read())
+            self.assertIn("SIMULATED", handle.read())
 
 
 @unittest.skipUnless(HAVE_DJANGO, "needs Django (run with manage.py test)")
@@ -381,7 +446,7 @@ class DjangoViewTests(SimpleTestCase):
             response = self.client.get(reverse("web:" + name))
             self.assertEqual(response.status_code, 200, name)
             self.assertContains(response, "Proximity and Impact Warning")
-            self.assertContains(response, "SIMULATION")
+            self.assertContains(response, "SIMULATED")
             self.assertContains(response, "csrf-token")
 
     def test_state_json_schema(self):

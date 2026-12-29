@@ -7,7 +7,7 @@ Invalid arguments -> ValueError; closed port / I/O error -> USBError.
 import os
 import threading
 
-from . import config
+from . import config, ownership
 
 try:
     import serial
@@ -41,8 +41,9 @@ def USB_vOpen(channel):
     with _lock:
         if channel in _channels:
             return
-        if cfg["error"] and config.simulation_mode() not in ("1", "true", "yes", "on"):
-            raise USBError(cfg["error"])       # ambiguous ports: the environment variable is required
+        error = config.serial_error(channel, cfg)
+        if error and not config.forces_simulation():
+            raise USBError(error)       # ambiguous ports: the environment variable is required
         hw = serial is not None and os.path.exists(cfg["port"])
         if config.use_simulation(hw):
             _channels[channel] = {"sim": True, "ser": None,
@@ -50,11 +51,15 @@ def USB_vOpen(channel):
             return
         if serial is None:
             raise USBError("pyserial is not installed (pip install pyserial)")
+        lease = None
         try:
-            ser = serial.Serial(cfg["port"], cfg["baud"], timeout=0, write_timeout=1.0)
-        except (OSError, serial.SerialException) as exc:
+            lease = ownership.acquire(cfg["port"])
+            ser = serial.Serial(cfg["port"], cfg["baud"], timeout=0, write_timeout=1.0, exclusive=True)
+        except Exception as exc:
+            if lease:
+                lease.close()
             raise USBError("cannot open %s: %s" % (cfg["port"], exc)) from exc
-        _channels[channel] = {"sim": False, "ser": ser, "rx": None, "tx": None}
+        _channels[channel] = {"sim": False, "ser": ser, "lease": lease, "rx": None, "tx": None}
 
 
 def USB_vClose(channel):
@@ -62,7 +67,10 @@ def USB_vClose(channel):
     with _lock:
         ch = _channels.pop(channel, None)
         if ch and ch["ser"] is not None:
-            ch["ser"].close()
+            try:
+                ch["ser"].close()
+            finally:
+                ch["lease"].close()
 
 
 def USB_vCloseAll():

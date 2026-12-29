@@ -6,18 +6,47 @@ import os
 #                exist, otherwise simulation (running on a PC);
 #                "1": forced simulation; "0": forced hardware (error if missing).
 SIM_ENV = "MCD_SIMULATE"
+VALID_MODES = ("auto", "sim", "hw")
+_SIM_VALUES = ("1", "true", "yes", "on", "sim")
+_HW_VALUES = ("0", "false", "no", "off", "hw")
+_mode_override = None
+
+
+def set_mode_override(mode):
+    """Runtime mode override (D4); None clears it. os.environ is never mutated."""
+    global _mode_override
+    if mode is None:
+        _mode_override = None
+        return None
+    value = str(mode).strip().lower()
+    if value not in VALID_MODES:
+        raise ValueError("invalid mode: %r" % (mode,))
+    _mode_override = value
+    return value
+
+
+def mode_source():
+    """Where the mode comes from now: "runtime" or "env"."""
+    return "runtime" if _mode_override else "env"
 
 
 def simulation_mode():
-    return os.environ.get(SIM_ENV, "auto").strip().lower()
+    return _mode_override or os.environ.get(SIM_ENV, "auto").strip().lower()
+
+
+def forces_simulation():
+    return simulation_mode() in _SIM_VALUES
+
+
+def forces_hardware():
+    return simulation_mode() in _HW_VALUES
 
 
 def use_simulation(hw_available):
     """Decide whether a driver runs in simulation."""
-    mode = simulation_mode()
-    if mode in ("1", "true", "yes", "on"):
+    if forces_simulation():
         return True
-    if mode in ("0", "false", "no", "off"):
+    if forces_hardware():
         return False
     return not hw_available
 
@@ -26,12 +55,13 @@ def use_simulation(hw_available):
 PCS_PIN_MIN = 0
 PCS_PIN_MAX = 27          # valid range from L3 (BCM numbering)
 
-GPIO_BUZZER = 17          # buzzer through an NPN transistor
-GPIO_LED = 27             # LED with a 330 ohm resistor
+GPIO_BUZZER = 18          # active-high 3.3 V buzzer module
+GPIO_LED = 20             # red LED, 220 ohm resistor
+GPIO_GREEN_LED = 21       # green LED, 220 ohm resistor
 GPIO_US_TRIG = 23         # HC-SR04 TRIG (3.3 V output is enough to trigger it)
 GPIO_US_ECHO = 24         # HC-SR04 ECHO (5 V signal: needs a 1 kOhm + 2 kOhm divider)
 GPIO_VIB = (22, 25)       # digital vibration sensors (SW-420 type); the second is optional
-OUTPUT_PINS = (GPIO_BUZZER, GPIO_LED)
+OUTPUT_PINS = (GPIO_BUZZER, GPIO_LED, GPIO_GREEN_LED)
 
 VIB2_ENV = "MCD_VIB2"     # "0" = the optional second vibration sensor is not fitted
 
@@ -41,6 +71,14 @@ def vibration_pins():
     if os.environ.get(VIB2_ENV, "1").strip().lower() in ("0", "false", "no", "off"):
         return GPIO_VIB[:1]
     return tuple(GPIO_VIB)
+
+
+def pin_number(label):
+    """BCM GPIO number of a PIN_TABLE label such as "GPIO18 (pin 12)"; None for a non-GPIO row."""
+    text = str(label)
+    if not text.startswith("GPIO"):
+        return None
+    return int(text[4:].split(" ")[0])
 
 
 # --------------------------------------------------------------------- USB
@@ -155,27 +193,56 @@ def usb_config(channel):
 # Format required by L4: Pin | Signal type | Signal name | Definition
 # Types: DOP = digital output, DIP = digital input, COM = communication,
 #        PWR = power supply
+def gpio_assignments():
+    return dict(BUZZER=GPIO_BUZZER, LED=GPIO_LED, GREEN_LED=GPIO_GREEN_LED, US_TRIG=GPIO_US_TRIG,
+                US_ECHO=GPIO_US_ECHO, VIB1=GPIO_VIB[0], VIB2=GPIO_VIB[1])
+
+
+def validate_gpio():
+    pins = gpio_assignments()
+    used = {}
+    for name, pin in pins.items():
+        if type(pin) is not int or not PCS_PIN_MIN <= pin <= PCS_PIN_MAX:
+            raise ValueError(f"invalid BCM pin for {name}")
+        if pin in used:
+            raise ValueError(f"duplicate BCM {pin} for {used[pin]} and {name}")
+        used[pin] = name
+    if pins != {row["signal_name"]: row["bcm"] for row in PIN_TABLE if "bcm" in row}:
+        raise ValueError("GPIO mapping disagrees with header inventory")
+
+
+_HEADER = {18: 12, 20: 38, 21: 40, 23: 16, 24: 18, 22: 15, 25: 22}
+
+
+def _pin(name, direction):
+    bcm = gpio_assignments()[name]
+    header = _HEADER[bcm]
+    return dict(signal_name=name, signal_type=direction, bcm=bcm, header=header,
+                pin=f"GPIO{bcm} (pin {header})", default=0 if direction == "DOP" else None)
+
+
 PIN_TABLE = [
-    {"pin": "GPIO17 (pin 11)", "signal_type": "DOP", "signal_name": "BUZZER",
-     "definition": "Audible alert: 1 kOhm resistor to NPN transistor base, "
-                   "active buzzer between 5 V and collector, protection diode"},
-    {"pin": "GPIO27 (pin 13)", "signal_type": "DOP", "signal_name": "LED",
-     "definition": "Visual alert: LED with a 330 Ohm resistor to GND"},
-    {"pin": "GPIO23 (pin 16)", "signal_type": "DOP", "signal_name": "US_TRIG",
+    {**_pin("BUZZER", "DOP"),
+     "definition": "Audible alert: active-high 3.3 V buzzer module I/O"},
+    {**_pin("LED", "DOP"),
+     "definition": "Red alert LED with a 220 Ohm resistor to GND"},
+    {**_pin("GREEN_LED", "DOP"),
+     "definition": "Green status LED with a 220 Ohm resistor to GND"},
+    {**_pin("US_TRIG", "DOP"),
      "definition": "Ultrasonic sensor TRIG: 10 us trigger pulse"},
-    {"pin": "GPIO24 (pin 18)", "signal_type": "DIP", "signal_name": "US_ECHO",
+    {**_pin("US_ECHO", "DIP"),
      "definition": "Ultrasonic sensor ECHO (5 V signal): 1 kOhm in series, then 2 kOhm to GND "
                    "(voltage divider), so the Pi pin sees about 3.3 V; high time = distance"},
-    {"pin": "GPIO22 (pin 15)", "signal_type": "DIP", "signal_name": "VIB1",
+    {**_pin("VIB1", "DIP"),
      "definition": "Vibration sensor 1 (digital output, e.g. SW-420): impact pulses, counted as edges"},
-    {"pin": "GPIO25 (pin 22)", "signal_type": "DIP", "signal_name": "VIB2",
+    {**_pin("VIB2", "DIP"),
      "definition": "Optional vibration sensor 2 (digital output): impact pulses, counted as edges"},
     {"pin": "5V (pin 2)", "signal_type": "PWR", "signal_name": "5V",
-     "definition": "Supply of the ultrasonic sensor VCC and of the buzzer"},
+     "definition": "Supply of the ultrasonic sensor VCC"},
     {"pin": "3V3 (pin 1)", "signal_type": "PWR", "signal_name": "3V3",
-     "definition": "Supply of the vibration sensor modules (3.3 V logic levels)"},
-    {"pin": "GND (pin 6)", "signal_type": "PWR", "signal_name": "GND",
-     "definition": "Common ground (Pi, LED, buzzer transistor, sensors)"},
+     "definition": "Supply of the buzzer and vibration sensor modules (3.3 V logic levels)"},
+    {"pin": "GND (pins 6, 14, 39)", "signal_type": "PWR", "signal_name": "GND",
+     "definition": "Ultrasonic pin 6, buzzer pin 14, both LEDs pin 39"},
     {"pin": "USB (powered hub)", "signal_type": "COM", "signal_name": "ZIGBEE",
      "definition": "XBee3 Zigbee on a USB adapter, 9600 baud; found through /dev/serial/by-id "
                    "(override: ZIGBEE_PORT)"},
@@ -183,3 +250,33 @@ PIN_TABLE = [
      "definition": "Heltec WiFi LoRa 32 V3 (LoRa Meshtastic modem), 115200 baud; found through "
                    "/dev/serial/by-id (override: MESHTASTIC_PORT)"},
 ]
+
+
+def serial_error(channel, cfg=None):
+    """Legacy default names are display hints only, never hardware assignments."""
+    cfg = cfg or usb_config(channel)
+    if cfg["error"]:
+        return cfg["error"]
+    if cfg["source"] == "default":
+        return "DISABLED: no identified " + cfg["name"]
+    if channel == USB_CH_ZIGBEE and cfg["source"] == "by-id":
+        if not any(h in os.path.basename(cfg["port"]).lower() for h in ("xbee", "digi")):
+            return "DISABLED: confirm adapter with ZIGBEE_PORT"
+    for other in usb_channels():
+        candidate = usb_config(other)
+        if other != channel and candidate["source"] != "default" and (
+                os.path.realpath(candidate["port"]) == os.path.realpath(cfg["port"])):
+            return "conflicting serial assignments"
+    return None
+
+
+def simulate_gpio():
+    return forces_simulation() or os.getenv("MCD_GPIO_ENABLED") == "sim"
+
+
+def gpio_disabled():
+    return not simulate_gpio() and os.getenv("MCD_GPIO_ENABLED", os.getenv("MCD_HW_TESTS", "0")) != "1"
+
+
+def simulate_radios():
+    return os.getenv("MCD_RADIO_SIMULATE") == "1"

@@ -363,8 +363,64 @@ class UltrasonicTests(_DriverTestCase):
         self.assertFalse(ultrasonic.US_bLastReadValid())
         self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), 300)
 
-    def _hw(self, sensor):
-        ultrasonic._use_backend(sensor.write, sensor.read, sensor.now)
+    def _hw(self, sensor, edge=None):
+        ultrasonic._use_backend(sensor.write, sensor.read, sensor.now, edge)
+
+    def test_median_of_three_removes_a_jittered_reading(self):
+        # Polling path (no kernel edge): the third echo is jittered by +58 us (= 1 cm),
+        # the first two are exact. The median must give the true distance.
+        class JitterSensor(FakeSensor):
+            def __init__(self, echo_us, jitters):
+                super().__init__(echo_us=echo_us)
+                self.jitters = list(jitters)
+
+            def read(self, pin):
+                if pin != config.GPIO_US_ECHO or self.trig_fall is None:
+                    return 0
+                start = self.trig_fall + self.delay_us * 1000
+                extra = self.jitters[self.measurements - 1]
+                end = start + (self.echo_us + extra) * 1000
+                if self.t >= end:
+                    self._busy = False
+                return 1 if start <= self.t < end else 0
+
+        sensor = JitterSensor(100 * 58, (0, 0, 58))
+        self._hw(sensor)
+        for tick in range(1, 4):
+            sensor.t = tick * 100_000_000
+            self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), 100)
+            self.assertEqual(sensor.measurements, tick)
+
+    def test_one_trigger_per_step_and_no_stale_range_after_missing_echo(self):
+        sensor = FakeSensor(echo_us=168 * 58)
+        self._hw(sensor)
+        for tick, (cm, expected) in enumerate(((168, 168), (168, 168), (None, 0xFFFF),
+                                               (20, 20), (20, 20), (168, 20), (168, 168)), 1):
+            sensor.t = tick * 100_000_000
+            sensor.echo_us = None if cm is None else cm * 58
+            self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), expected)
+            self.assertEqual(sensor.measurements, tick)
+            self.assertEqual(ultrasonic.US_bLastReadValid(), cm is not None)
+
+
+    def test_kernel_edge_timestamps_are_used_when_available(self):
+        # A fake kernel edge wait: exact timestamps, no polling jitter.
+        sensor = FakeSensor(echo_us=100 * 58)
+        calls = []
+
+        def edge(pin, timeout_ns):
+            calls.append((pin, timeout_ns))
+            # Kernel timestamps: rising edge after the sensor delay, falling edge echo_us later.
+            return (sensor.delay_us * 1000 if len(calls) % 2 == 1 else (sensor.delay_us + sensor.echo_us) * 1000)
+
+        self._hw(sensor, edge=edge)
+        for _ in range(ultrasonic.US_MEDIAN_READS):
+            self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), 100)
+        # Median of US_MEDIAN_READS measurements, two edge waits per measurement.
+        expected = 2 * ultrasonic.US_MEDIAN_READS
+        self.assertEqual(len(calls), expected)
+        self.assertEqual([c[0] for c in calls], [config.GPIO_US_ECHO] * expected)
+        self.assertEqual([c[1] for c in calls], [ultrasonic.US_TIMEOUT_NS] * expected)
 
     def test_measurement_on_pins_converts_echo_time(self):
         for cm in (2, 30, 80, 150, 399, 400):
@@ -381,6 +437,38 @@ class UltrasonicTests(_DriverTestCase):
         self.assertGreaterEqual(sensor.trig_width_ns, 10_000)
         self.assertLess(sensor.trig_width_ns, 100_000)
         self.assertEqual(sensor.trig, 0)
+
+    def test_no_echo_is_no_target_status(self):
+        sensor = FakeSensor(echo_us=None)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_NO_TARGET)
+        self.assertGreaterEqual(sensor.t, 30_000 * 1000)     # waited the full 30 ms
+
+    def test_echo_high_before_the_trigger_is_a_fault_status(self):
+        # The fake sensor only answers after a trigger, so check the pre-trigger rule directly
+        # with a clock that advances (a frozen clock would loop forever in the trigger pulse).
+        clock = [0]
+        ultrasonic._use_backend(lambda pin, value: None,
+                                lambda pin: 1 if pin == config.GPIO_US_ECHO else 0,
+                                lambda: clock.__setitem__(0, clock[0] + 1000) or clock[0])
+        try:
+            self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+            self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_FAULT)
+        finally:
+            ultrasonic._restore_backend()
+
+    def test_stuck_echo_until_the_timeout_is_a_fault_status(self):
+        sensor = FakeSensor(echo_us="stuck", delay_us=0)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), ultrasonic.US_DISTANCE_INVALID)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_FAULT)
+
+    def test_a_real_echo_is_valid_status(self):
+        sensor = FakeSensor(echo_us=100 * 58)
+        self._hw(sensor)
+        self.assertEqual(ultrasonic.US_u16ReadDistanceCm(), 100)
+        self.assertEqual(ultrasonic.US_u8GetLastReadStatus(), ultrasonic.US_READ_VALID)
 
     def test_echo_too_short_or_too_long_is_invalid(self):
         for echo_us in (58, 20, 401 * 58, 450 * 58):        # 1 cm, 0.3 cm, 401 cm, 450 cm
@@ -408,7 +496,7 @@ class UltrasonicTests(_DriverTestCase):
         results = []
 
         def worker():
-            for _ in range(5):
+            for _ in range(5 * ultrasonic.US_MEDIAN_READS):
                 results.append(ultrasonic.US_u16ReadDistanceCm())
 
         threads = [threading.Thread(target=worker) for _ in range(8)]
@@ -416,8 +504,8 @@ class UltrasonicTests(_DriverTestCase):
             t.start()
         for t in threads:
             t.join()
-        self.assertEqual(results, [100] * 40)
-        self.assertEqual(sensor.measurements, 40)
+        self.assertEqual(results, [100] * 40 * ultrasonic.US_MEDIAN_READS)
+        self.assertEqual(sensor.measurements, 40 * ultrasonic.US_MEDIAN_READS)
         self.assertFalse(sensor.overlap)
 
     def test_threads_in_simulation_get_consistent_values(self):
@@ -813,6 +901,79 @@ class PcsChipSelectionTests(unittest.TestCase):
             else:
                 os.environ["MCD_GPIOCHIP"] = old
 
+    def test_parse_chip_label_tuple_order_status_lines_name_label(self):
+        # Layout (status, lines, name, label): the label is the LAST string, not the first.
+        value = (0, 32, "pinctrl-rp1", "pinctrl-rp1")
+        self.assertEqual(pcs._parse_chip_label(value), "pinctrl-rp1")
+        value = (4, "gpiochip4", "pinctrl-rp1")
+        self.assertEqual(pcs._parse_chip_label(value), "pinctrl-rp1")
+        # A tuple where name and label differ must return the LABEL.
+        value = (0, 32, "gpiochip0", "pinctrl-bcm2711")
+        self.assertEqual(pcs._parse_chip_label(value), "pinctrl-bcm2711")
+
+    def test_resolve_gpiochip_with_tuple_labels_pi5(self):
+        old = os.environ.get("MCD_GPIOCHIP")
+        os.environ.pop("MCD_GPIOCHIP", None)
+        original_glob = pcs.glob.glob
+        original_exists = os.path.exists
+        original_open = builtins.open
+        original_lgpio = pcs.lgpio
+        try:
+            pcs.glob.glob = lambda pattern: ["/dev/gpiochip0", "/dev/gpiochip4"]
+            os.path.exists = lambda path: False  # force the lgpio path
+
+            def fake_open(path, mode="r", *args, **kwargs):
+                raise FileNotFoundError(path)
+
+            builtins.open = fake_open
+            # Tuple order (status, lines, name, label): chip 0 is not the target.
+            pcs.lgpio = type("FakeLgpio", (), {
+                "gpio_get_chip_info": lambda self, chip: (0, 32, "gpiochip%d" % chip, "pinctrl-bcm2835") if chip != 4 else (0, 32, "gpiochip4", "pinctrl-rp1"),
+                "gpiochip_open": lambda self, chip: chip,
+                "gpiochip_close": lambda self, chip: None,
+            })()
+            self.assertEqual(pcs._resolve_gpiochip(), 4)
+        finally:
+            pcs.glob.glob = original_glob
+            os.path.exists = original_exists
+            builtins.open = original_open
+            pcs.lgpio = original_lgpio
+            if old is None:
+                os.environ.pop("MCD_GPIOCHIP", None)
+            else:
+                os.environ["MCD_GPIOCHIP"] = old
+
+    def test_resolve_gpiochip_with_dict_labels_pi4(self):
+        old = os.environ.get("MCD_GPIOCHIP")
+        os.environ.pop("MCD_GPIOCHIP", None)
+        original_glob = pcs.glob.glob
+        original_exists = os.path.exists
+        original_open = builtins.open
+        original_lgpio = pcs.lgpio
+        try:
+            pcs.glob.glob = lambda pattern: ["/dev/gpiochip0", "/dev/gpiochip1"]
+            os.path.exists = lambda path: False
+
+            def fake_open(path, mode="r", *args, **kwargs):
+                raise FileNotFoundError(path)
+
+            builtins.open = fake_open
+            pcs.lgpio = type("FakeLgpio", (), {
+                "gpio_get_chip_info": lambda self, chip: {"name": "gpiochip%d" % chip, "label": "pinctrl-bcm2711" if chip == 1 else "pinctrl-bcm2835"},
+                "gpiochip_open": lambda self, chip: chip,
+                "gpiochip_close": lambda self, chip: None,
+            })()
+            self.assertEqual(pcs._resolve_gpiochip(), 1)
+        finally:
+            pcs.glob.glob = original_glob
+            os.path.exists = original_exists
+            builtins.open = original_open
+            pcs.lgpio = original_lgpio
+            if old is None:
+                os.environ.pop("MCD_GPIOCHIP", None)
+            else:
+                os.environ["MCD_GPIOCHIP"] = old
+
     def test_detect_gpiochip_by_label_when_available(self):
         old = os.environ.get("MCD_GPIOCHIP")
         os.environ.pop("MCD_GPIOCHIP", None)
@@ -852,10 +1013,12 @@ class HardwareSmokeTest(_DriverTestCase):
     MODE = "0"
 
     def test_buzzer_and_led_pulse(self):
-        for pin in (config.GPIO_LED, config.GPIO_BUZZER):
-            pcs.PCS_vSetOutputGpio(pin, 1)
-            tim.TIM_vDelayMs(150)
-            pcs.PCS_vSetOutputGpio(pin, 0)
+        for pin in (config.GPIO_GREEN_LED, config.GPIO_LED, config.GPIO_BUZZER):
+            try:
+                pcs.PCS_vSetOutputGpio(pin, 1)
+                tim.TIM_vDelayMs(150)
+            finally:
+                pcs.PCS_vSetOutputGpio(pin, 0)
         self.assertFalse(pcs.PCS_bIsSimulated())
 
     def test_ultrasonic_single_read(self):

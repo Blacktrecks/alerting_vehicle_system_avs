@@ -16,6 +16,7 @@ a serial link is a byte stream and chunks can be split or preceded by garbage.
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 from mcd import config
@@ -30,16 +31,17 @@ class ZigbeeLink(AlertLinkMixin):
     def __init__(self, *, port: str | None = None, name: str = "zigbee", node_id: int | None = None,
                  simulated: bool | None = None, loopback: bool = False):
         self.name = name
+        self._retry_at = self._attempts = 0
         self._config_error: str | None = None
         if port:
             self.port = port
         else:
             cfg = config.usb_config(config.USB_CH_ZIGBEE)
             self.port = cfg["port"]
-            self._config_error = cfg["error"]
+            self._config_error = config.serial_error(config.USB_CH_ZIGBEE, cfg)
         if simulated is None:
             exists = bool(self.port) and os.path.exists(self.port)
-            simulated = config.use_simulation(exists or self._config_error is not None)
+            simulated = config.simulate_radios() or config.use_simulation(exists or self._config_error is not None)
         self.simulated = bool(simulated)
         if self.simulated:
             self.transport = SimulatedTransport(name=name, loopback=loopback)
@@ -51,9 +53,22 @@ class ZigbeeLink(AlertLinkMixin):
     def connect(self) -> bool:
         if not self.simulated and self._config_error:
             return False
-        return bool(self.transport.open())
+        if self.is_connected():
+            return True
+        if self.transport.open():
+            self._attempts = 0
+            return True
+        self._attempts += 1
+        self._retry_at = time.monotonic() + 2 ** min(3, self._attempts)
+        return False
+
+    def retry(self):
+        if (not self.simulated and not self._config_error and self._attempts < 3
+                and time.monotonic() >= self._retry_at and not self.is_connected()):
+            self.connect()
 
     def disconnect(self) -> None:
+        self._attempts = self._retry_at = 0
         self.transport.close()
         self._decoder.reset()
 
@@ -65,22 +80,29 @@ class ZigbeeLink(AlertLinkMixin):
         return bool(self.transport.is_open())
 
     def send_text(self, dest: str, text: str) -> int:
-        return int(self.transport.send_text(dest, text))
+        return int(self.transport.send_text(dest, text)) if self.simulated else 0
 
     def send_packet(self, dest: str, payload: bytes, portnum: int = 256) -> int:
-        return int(self.transport.send_packet(dest, payload, portnum=portnum))
+        return int(self.transport.send_packet(dest, payload, portnum=portnum)) if self.simulated else 0
 
     def poll(self) -> list[dict[str, Any]]:
         return list(self.transport.poll())
 
+    def state(self) -> str:
+        return self.transport.state()
+
     def info(self) -> dict[str, Any]:
         info = self.transport.info()
         info.setdefault("role", "zigbee")
+        info["state"] = self.state()
         info["device_type"] = "zigbee"
         info["simulated"] = self.simulated
         info["port"] = self.port
+        info["owned"] = not self.simulated and self.is_connected()
+        info["usb_present"] = bool(self.port and os.path.exists(self.port))
+        info["peer_status"] = "SIMULATED" if self.simulated else "UNKNOWN"
         info["node_id"] = self._node_id
-        if self._config_error and not info.get("error"):
+        if not self.simulated and self._config_error and not info.get("error"):
             info["error"] = self._config_error
         info["stats"] = self.stats()
         return info
@@ -88,7 +110,7 @@ class ZigbeeLink(AlertLinkMixin):
     # -- AlertLinkMixin hooks ---------------------------------------------------------------
     def _send_wire(self, payload: bytes) -> int:
         frame = frame_encode(payload)
-        return int(self.transport.send_packet("zigbee", frame))
+        return self.send_packet("zigbee", frame)
 
     def _rx_frames(self, events: list[dict]) -> list[bytes]:
         frames: list[bytes] = []

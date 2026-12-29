@@ -20,13 +20,19 @@ import os
 import socket
 import threading
 
-from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_u8GetDistanceStatus,
+from ioc import acquire_runtime
+from ioc import (IOC_CH_BUZZER, IOC_CH_GREEN_LED, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
+                 IOC_tGpioChip, IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
+                 IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
                  IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
-                 IOC_vDeinit, IOC_vInit, IOC_vSetOutputPort)
+                 IOC_vDeinit, IOC_vInit, IOC_vSetMode, IOC_vSetOutputPort)
 from sched import (SCHED_bTick1s, SCHED_bTick60s, SCHED_bTick100ms, SCHED_vStart, SCHED_vStop)
 from sdc import MeshtasticLink, ZigbeeLink, node_id_from_name
 
 RTE_DISTANCE_INVALID = IOC_DISTANCE_INVALID      # 0xFFFF: no echo / out of range
+RTE_READ_VALID = 0                               # last read status (see RTE_u8GetDistanceReadStatus)
+RTE_READ_NO_TARGET = 1                           # no echo / out of range: normal, not a fault
+RTE_READ_FAULT = 2                               # impossible echo or driver error
 RTE_KIND_PROXIMITY = 1
 RTE_KIND_IMPACT = 2
 RTE_LEVEL_MAX = 3
@@ -72,32 +78,89 @@ def _node_id():
 
 
 # ------------------------------------------------------------------------------ lifecycle
+_lease = None
+
+
 def RTE_vInit():
     """Initialize IOC, SCHED and both radio links; buzzer and LED start off. Calling it twice is safe."""
-    global _initialized, _mesh, _zigbee
+    global _initialized, _mesh, _zigbee, _lease
     with _state_lock:
         if _initialized:
             return
-        IOC_vInit()
-        IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
-        IOC_vSetOutputPort(IOC_CH_LED, 0)
-        SCHED_vStart()
-        node = _node_id()
-        _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
-        _zigbee = ZigbeeLink(name="zigbee", node_id=node)
-        _mesh.connect()
-        _zigbee.connect()
-        _signals.update(_SIGNAL_DEFAULTS)
-        _initialized = True
+        _lease = acquire_runtime()
+        try:
+            IOC_vInit()
+            IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
+            IOC_vSetOutputPort(IOC_CH_LED, 0)
+            IOC_vSetOutputPort(IOC_CH_GREEN_LED, 0)
+            SCHED_vStart()
+            node = _node_id()
+            _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
+            _zigbee = ZigbeeLink(name="zigbee", node_id=node)
+            _mesh.connect(background=True)
+            _zigbee.connect()
+            _signals.update(_SIGNAL_DEFAULTS)
+            _initialized = True
+        except Exception:
+            for link in (_mesh, _zigbee):
+                if link is not None:
+                    link.disconnect()
+            _mesh = _zigbee = None
+            SCHED_vStop()
+            try:
+                IOC_vDeinit()
+            finally:
+                if _lease:
+                    _lease.close()
+                    _lease = None
+            raise
+
+
+def RTE_vSetMode(mode):
+    """Set the runtime simulation-mode override (D4). Invalid mode is ignored; None clears it."""
+    IOC_vSetMode(mode)
+
+
+def _link_mode_state(link):
+    """State of one radio link for D4: real, simulated or offline, with the reason."""
+    if link is None:
+        return {"state": "offline", "reason": "link not initialized"}
+    info = link.info()
+    error = info.get("error")
+    if info.get("simulated"):
+        reason = error or ("mode forces simulation" if IOC_mode_forces_simulation()
+                           else "hardware not available (auto)")
+        return {"state": "simulated", "reason": reason}
+    if info.get("connected") or info.get("state") == "connected":
+        return {"state": "real", "reason": "device on %s" % (info.get("port") or info.get("host"))}
+    return {"state": "offline", "reason": error or "no device found"}
+
+
+def RTE_tGpioChip():
+    """GPIO chip facts for /api/system/ (D6); web may not import ioc or mcd."""
+    return IOC_tGpioChip()
+
+
+def RTE_tModeState():
+    """Mode, its source and the per-subsystem state for the dashboard (D4)."""
+    base = IOC_tModeState()
+    with _state_lock:
+        subsystems = dict(base["subsystems"])
+        for key, link in (("meshtastic", _mesh), ("zigbee", _zigbee)):
+            subsystems[key] = _link_mode_state(link)
+    return {"mode": base["mode"], "source": base["source"], "subsystems": subsystems}
 
 
 def RTE_vDeinit():
     """Buzzer and LED off, close both radio links, stop the timers, reset all signals."""
-    global _initialized, _mesh, _zigbee
+    global _initialized, _mesh, _zigbee, _lease
     with _state_lock:
+        if not _initialized:
+            return
         try:
             IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
             IOC_vSetOutputPort(IOC_CH_LED, 0)
+            IOC_vSetOutputPort(IOC_CH_GREEN_LED, 0)
         finally:
             links, _mesh, _zigbee = (_mesh, _zigbee), None, None
             try:
@@ -115,17 +178,20 @@ def RTE_vDeinit():
                     with _sig_lock:
                         _signals.update(_SIGNAL_DEFAULTS)
                     _initialized = False
+                    if _lease:
+                        _lease.close()
+                        _lease = None
 
 
 # ---------------------------------------------------------------------------- BSW outputs
 def RTE_vSetBuzzer(u8Value):
-    """Buzzer (GPIO17) on/off. 0 = off, 1 = on; anything else is ignored."""
+    """Buzzer (GPIO18) on/off. 0 = off, 1 = on; anything else is ignored."""
     if _is_binary(u8Value):
         IOC_vSetOutputPort(IOC_CH_BUZZER, u8Value)
 
 
 def RTE_vSetLed(u8Value):
-    """LED (GPIO27) on/off. 0 = off, 1 = on; anything else is ignored."""
+    """Red LED (GPIO20) on/off. 0 = off, 1 = on; anything else is ignored."""
     if _is_binary(u8Value):
         IOC_vSetOutputPort(IOC_CH_LED, u8Value)
 
@@ -139,6 +205,16 @@ def RTE_u16GetDistanceCm():
 def RTE_u8GetDistanceSensorStatus():
     """1 if the last distance measurement was valid, else 0."""
     return IOC_u8GetDistanceStatus()
+
+
+def RTE_u8GetDistanceReadStatus():
+    """Kind of the last distance measurement: RTE_READ_VALID, RTE_READ_NO_TARGET or RTE_READ_FAULT.
+
+    NO_TARGET (no echo, out of range) is the normal open-road case and is not a fault; FAULT is
+    an echo that cannot be real (already high before the trigger, stuck high until the timeout)
+    or a driver error.
+    """
+    return IOC_u8GetDistanceReadStatus()
 
 
 def RTE_u16GetVibrationEdges():
@@ -178,6 +254,8 @@ def _send_alert(link, u8Kind, u8Level, u16DistanceCm):
     if not (_in_range(u8Kind, RTE_KIND_PROXIMITY, RTE_KIND_IMPACT)
             and _in_range(u8Level, 0, RTE_LEVEL_MAX)
             and _in_range(u16DistanceCm, 0, _U16_MAX)):
+        return 0
+    if not link.simulated and IOC_tModeState()["subsystems"]["sensors"]["state"] != "real":
         return 0
     return int(link.send_alert(u8Kind, u8Level, u16DistanceCm))
 
@@ -228,6 +306,16 @@ def RTE_tGetZigbeeAlert():
 
 
 # ------------------------------------------------------- signals (virtual functional bus)
+def RTE_tLastMeasurement():
+    """Echo high time in us and measurement time in ms of the last distance read (D3 history)."""
+    return IOC_tLastMeasurement()
+
+
+def RTE_tPinLevels():
+    """Level of every GPIO pin of the pin table, for the cached diagnostics snapshot (D3)."""
+    return IOC_tPinLevels()
+
+
 def _write_signal(name, value):
     with _sig_lock:
         _signals[name] = value

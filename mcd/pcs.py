@@ -21,6 +21,7 @@ PCS_PIN_ON = 1
 PCS_PIN_INVALID = 0xFF       # value returned for an invalid pin
 
 _lock = threading.RLock()
+active_chip = active_label = None
 _initialized = False
 _simulated = True
 _handle = None
@@ -35,8 +36,22 @@ _edge_lock = threading.Lock()
 _edges = {}                  # pin -> {"count", "last_ns", "mode", "cb", "thread", "stop"}
 
 
+def hw_reason():
+    """Why the real GPIO driver cannot run here, or None when it can (D4)."""
+    if lgpio is None:
+        return "lgpio not installed"
+    if not glob.glob("/dev/gpiochip*"):
+        return "no GPIO chip found"
+    return None
+
+
+def hw_available():
+    """True when the real GPIO driver can run here (D4 reports the reason per subsystem)."""
+    return hw_reason() is None
+
+
 def _hw_available():
-    return lgpio is not None and bool(glob.glob("/dev/gpiochip*"))
+    return hw_available()
 
 
 def _is_valid_pin(pin):
@@ -52,7 +67,13 @@ TARGET_GPIO_LABELS = {"pinctrl-rp1", "pinctrl-bcm2711"}
 
 
 def _parse_chip_label(value):
-    """Extract a chip label from the various structures returned by lgpio."""
+    """Extract a chip label from the various structures returned by lgpio.
+
+    lggpio.gpio_get_chip_info may return a dict, an object with ``label``/``name``, or a plain
+    tuple. For a tuple the position is not fixed across versions: known layouts are
+    (status, lines, name, label) and (base, name, label); so for a tuple of strings the LAST
+    string is taken as the label, never the first one.
+    """
     if value is None:
         return None
     if isinstance(value, dict):
@@ -63,6 +84,11 @@ def _parse_chip_label(value):
                 return parsed
         return None
     if isinstance(value, (list, tuple)):
+        strings = [entry for entry in value if isinstance(entry, str)]
+        if strings and all(len(entry) > 1 for entry in strings):
+            # Known tuple layouts put the label last: (status, lines, name, label) or
+            # (base, name, label). Taking the first string would return the chip NAME.
+            return strings[-1].strip().lower()
         for entry in value:
             parsed = _parse_chip_label(entry)
             if parsed is not None:
@@ -82,11 +108,24 @@ def _parse_chip_label(value):
 
 
 def _read_chip_label(chip_id):
-    """Try to read the chip label from lgpio or from sysfs."""
+    """Try to read the chip label from sysfs first, then from lgpio.
+
+    The handle returned by gpiochip_open is always closed. If no label can be read, returns None.
+    """
+    label_path = "/sys/class/gpio/gpiochip%d/label" % chip_id
+    try:
+        if os.path.exists(label_path):
+            with open(label_path, "r", encoding="utf-8") as handle:
+                label = handle.read().strip().lower()
+                if label:
+                    return label
+    except OSError:
+        pass
+
     if lgpio is not None:
         for attempt in (
             lambda cid: lgpio.gpio_get_chip_info(cid),
-            lambda cid: (lambda handle: lgpio.gpio_get_chip_info(handle))(lgpio.gpiochip_open(cid)),
+            lambda cid: _chip_info_from_open_handle(cid),
         ):
             try:
                 label = _parse_chip_label(attempt(chip_id))
@@ -95,14 +134,19 @@ def _read_chip_label(chip_id):
             except Exception:
                 continue
 
-    label_path = "/sys/class/gpio/gpiochip%d/label" % chip_id
-    try:
-        if os.path.exists(label_path):
-            with open(label_path, "r", encoding="utf-8") as handle:
-                return handle.read().strip().lower()
-    except OSError:
-        pass
     return None
+
+
+def _chip_info_from_open_handle(chip_id):
+    """Read chip info through an opened handle and close the handle."""
+    handle = lgpio.gpiochip_open(chip_id)
+    try:
+        return lgpio.gpio_get_chip_info(handle)
+    finally:
+        try:
+            lgpio.gpiochip_close(handle)
+        except Exception:
+            pass
 
 
 def _resolve_gpiochip():
@@ -164,7 +208,11 @@ def _open_chip():
             continue
         seen.add(chip)
         try:
-            return lgpio.gpiochip_open(chip)
+            global active_chip, active_label
+            handle = lgpio.gpiochip_open(chip)
+            active_chip = chip
+            active_label = _read_chip_label(chip)
+            return handle
         except Exception as exc:     # lgpio.error
             last = exc
     raise RuntimeError("cannot open gpiochip: %s" % (last,))
@@ -192,10 +240,12 @@ def PCS_vInit():
     with _lock:
         if _initialized:
             return
-        _simulated = config.use_simulation(_hw_available())
+        config.validate_gpio()
+        _simulated = config.gpio_disabled() or config.simulate_gpio() or config.use_simulation(_hw_available())
         if not _simulated:
-            if lgpio is None:
-                raise RuntimeError("lgpio is not installed (pip install lgpio)")
+            reason = hw_reason()
+            if reason:
+                raise RuntimeError(reason)
             _handle = _open_chip()
         _initialized = True
         for pin in config.OUTPUT_PINS:
@@ -213,6 +263,8 @@ def PCS_vDeinit():
                     lgpio.gpio_write(_handle, pin, PCS_PIN_OFF)
                 lgpio.gpio_free(_handle, pin)
             lgpio.gpiochip_close(_handle)
+        global active_chip, active_label
+        active_chip = active_label = None
         _initialized = False
         _simulated = True
         _handle = None
@@ -224,7 +276,7 @@ def PCS_bIsSimulated():
     with _lock:
         if _initialized:
             return _simulated
-        return config.use_simulation(_hw_available())
+        return config.gpio_disabled() or config.simulate_gpio() or config.use_simulation(_hw_available())
 
 
 def PCS_vConfigInput(u8Pin):

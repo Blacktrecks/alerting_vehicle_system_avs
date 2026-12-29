@@ -1,6 +1,7 @@
 """Decides in which process the single NODE runtime thread starts (Django independent)."""
 
 import os
+from pathlib import Path
 
 
 def should_start_runtime(argv, environ):
@@ -17,3 +18,18 @@ def should_start_runtime(argv, environ):
             return False
         return environ.get("RUN_MAIN") == "true" or "--noreload" in argv
     return True
+
+
+def load_runserver_profile(argv, environ, path=Path(__file__).resolve().parents[1] / ".env"):
+    """Read local hardware flags only for runserver. Explicit process settings win."""
+    if argv[1:2] != ["runserver"]:
+        return
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return
+    for line in lines:
+        key, _, value = line.partition("#")[0].partition("=")
+        key = key.strip()
+        if key in {"MCD_GPIO_ENABLED", "MCD_SIMULATE", "MCD_RADIO_SIMULATE"}:
+            environ.setdefault(key, value.strip())

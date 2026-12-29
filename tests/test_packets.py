@@ -1,13 +1,17 @@
 """Tests for the SDC layer: signed alert packet, replay window, Zigbee framing and both links."""
 import os
 import tempfile
+import time
 import unittest
+from unittest import mock
 
+import diag
 from mcd import config
 from sdc import (ALERT_LEN, BadSignatureError, FrameDecoder, MeshtasticLink, PacketError, ReplayGuard,
-                 ZigbeeLink, decode_alert, encode_alert, frame_encode, node_id_from_name, validate_replay)
+                 RESYNC_AFTER_REJECTS, ZigbeeLink, decode_alert, encode_alert, frame_encode, node_id_from_name, validate_replay)
 from sdc import packets
 from sdc.registry import classify_port
+from sdc.transport_tcp import TCPTransport
 
 NODE = 0x11223344
 
@@ -120,6 +124,38 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue(guard.accept(1, 11))
         guard.reset()
         self.assertTrue(guard.accept(1, 5))
+
+    def test_guard_resyncs_after_sender_reboot(self):
+        # Sender saw seq 100, reboots and restarts at 0: the first RESYNC_AFTER_REJECTS
+        # packets are rejected, then the guard resyncs and accepts.
+        guard = ReplayGuard()
+        self.assertTrue(guard.accept(1, 100))
+        for seq in range(RESYNC_AFTER_REJECTS - 1):
+            self.assertFalse(guard.accept(1, seq), "seq %d should be rejected" % seq)
+        self.assertFalse(guard.resynced)
+        # The RESYNC_AFTER_REJECTS-th consecutive rejected packet is accepted and resyncs the guard.
+        self.assertTrue(guard.accept(1, RESYNC_AFTER_REJECTS - 1), "resync must accept")
+        self.assertTrue(guard.resynced)
+        self.assertTrue(guard.accept(1, RESYNC_AFTER_REJECTS))
+        # Normal replay protection still works after the resync.
+        self.assertFalse(guard.accept(1, RESYNC_AFTER_REJECTS))
+
+    def test_guard_resync_needs_consecutive_increases(self):
+        guard = ReplayGuard()
+        self.assertTrue(guard.accept(1, 100))
+        # Rejected packets that do not increase by 1 must not trigger the resync.
+        for seq in (50, 60, 70):
+            self.assertFalse(guard.accept(1, seq))
+        self.assertFalse(guard.resynced)
+        # A single older packet from another node is still a replay (first packet accepted).
+        self.assertTrue(guard.accept(2, 3))
+        self.assertFalse(guard.accept(2, 2))
+        # The same node needs RESYNC_AFTER_REJECTS consecutive increasing rejects before resync.
+        guard.reset()
+        self.assertTrue(guard.accept(1, 100))
+        self.assertFalse(guard.accept(1, 71))
+        self.assertFalse(guard.accept(1, 72))
+        self.assertTrue(guard.accept(1, 73))
 
 
 class FramingTests(_EnvCase):
@@ -294,6 +330,79 @@ class _LinkTests:
         self.assertEqual(link.stats()["tx"], 0)
 
 
+class PacketRingTests(_EnvCase):
+    """D2: every TX and RX goes to the bounded packet ring, with the result of the send or the decode."""
+
+    def setUp(self):
+        super().setUp()
+        diag.DIAG_vReset()
+
+    def test_tx_is_recorded_with_the_send_result(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        link.send_alert(1, 2, 80)
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["radio"], rows[0]["direction"], rows[0]["result"]),
+                         ("mesh-test", "tx", "ok"))
+        self.assertEqual(rows[0]["decoded"]["level"], 2)
+
+    def test_not_connected_is_recorded_as_no_link(self):
+        link = MeshtasticLink(name="mesh-test")                 # send_alert returns 0 before the wire
+        self.assertEqual(link.send_alert(1, 1, 10), 0)
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["direction"], rows[0]["result"]), ("tx", "no link"))
+
+    def test_write_error_is_recorded_with_the_reason(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        with mock.patch.object(link, "_send_wire", side_effect=OSError("device gone")):
+            self.assertEqual(link.send_alert(1, 1, 10), 0)
+        row = diag.DIAG_lPackets()[0]
+        self.assertEqual(row["direction"], "tx")
+        self.assertIn("device gone", row["result"])
+
+    def test_bad_signature_and_replay_are_recorded_with_the_reason(self):
+        link = ZigbeeLink(name="zig-test")
+        link.connect()
+        raw = encode_alert(1, 1, 2, 40, NODE)
+        tampered = bytearray(raw)
+        tampered[-1] ^= 0xFF
+        link.transport.inject_rx(frame_encode(bytes(tampered)))
+        link.recv_alert()
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(rows[0]["direction"], "rx")
+        self.assertIn("signature", rows[0]["result"])
+        link.transport.inject_rx(frame_encode(raw))            # the guard only tracks accepted packets
+        link.recv_alert()
+        self.assertEqual(diag.DIAG_lPackets()[0]["result"], "ok")
+        link.transport.inject_rx(frame_encode(raw))            # the same packet again
+        link.recv_alert()
+        rows = diag.DIAG_lPackets()                           # newest first: [replay, ok, bad signature]
+        self.assertEqual(rows[0]["result"], "replay")
+        self.assertNotIn("decoded", rows[0])                 # nothing was accepted
+        self.assertEqual(rows[2]["result"], "invalid HMAC signature")
+
+    def test_ring_is_bounded_to_500_packets(self):
+        link = ZigbeeLink(name="zig-test")
+        link.connect()
+        for seq in range(1, diag.RING_MAX["packets"] + 30):
+            link.transport.inject_rx(frame_encode(encode_alert(seq & 0xFF, 1, 1, 50, NODE)))
+            link.recv_alert()
+        rows = diag.DIAG_lPackets()
+        self.assertEqual(len(rows), diag.RING_MAX["packets"])
+        self.assertEqual(diag.ring_stats()["packets"], diag.RING_MAX["packets"])
+
+    def test_ids_and_times_are_filled_by_the_ring(self):
+        link = MeshtasticLink(name="mesh-test", loopback=True)
+        link.connect()
+        link.send_alert(1, 1, 20)
+        row = diag.DIAG_lPackets()[0]
+        self.assertIsInstance(row["id"], int)
+        self.assertTrue(row["time"])
+
+
 class MeshtasticLinkTests(_LinkTests, _EnvCase):
     def make(self, **kw):
         return MeshtasticLink(name="mesh-test", **kw)
@@ -304,6 +413,35 @@ class MeshtasticLinkTests(_LinkTests, _EnvCase):
         self.assertEqual(link.send_text("^all", "hello"), 5)
         self.assertIsNone(link.recv_alert())
         self.assertEqual(link.stats()["rx_bad_format"], 0)
+
+    def test_connect_is_bounded_and_reports_connecting(self):
+        # A radio that hangs must not block the caller: connect returns after CONNECT_TIMEOUT
+        # with state "connecting", so the request path stays alive.
+        link = MeshtasticLink(host="10.99.99.99", simulated=False)
+
+        def slow_blocking():
+            time.sleep(2)
+
+        link._connect_blocking = slow_blocking
+        started = time.monotonic()
+        self.assertFalse(link.connect())
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertEqual(link.state(), "connecting")
+        # The bounded TCP connect uses the transport timeout instead of a long default.
+        tcp = TCPTransport(host="127.0.0.1", port=1)
+        self.assertAlmostEqual(tcp.timeout, 0.5)
+
+    def test_zigbee_state_reports_connecting(self):
+        link = ZigbeeLink(port="/dev/ttyUSB9", simulated=False)
+
+        def slow_open():
+            link.transport._connecting = True
+            return False
+
+        link.transport.open = slow_open
+        self.assertFalse(link.connect())
+        self.assertEqual(link.state(), "connecting")
+        self.assertEqual(link.info()["state"], "connecting")
 
     def test_several_instances_are_independent(self):
         a, b = self.make(loopback=True), MeshtasticLink(name="other", loopback=True)

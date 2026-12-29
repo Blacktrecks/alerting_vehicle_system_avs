@@ -1,13 +1,7 @@
-"""Scripted remote vehicles V2 (Heltec e-ink) and V3 (Seeed XIAO).
+"""SIMULATED vehicles sign and enqueue packets only on simulated transports.
 
-The two extra Meshtastic boards act as other vehicles: they send signed alert packets to the Pi so the
-whole chain (radio -> RTE -> ALR -> buzzer/LED -> dashboard) can be shown without extra vehicles.
-
-* Real board: set ``SIM_V2_PORT`` / ``SIM_V2_HOST`` (and ``SIM_V3_*``) to a serial port or TCP host;
-  the alert then travels over real LoRa to the Pi's own modem.
-* No board (simulation): the packet is produced by the same sdc code and handed directly to the
-  Pi's simulated receive queue. It never touches a radio, and the result says ``simulated: true``.
-* Zigbee scripts only work while the Pi's Zigbee link is simulated (no XBee for the extra vehicles).
+Use the separate verified pair diagnostic for physical nodes. Legacy SIM_*_PORT and
+SIM_*_HOST overrides cannot route scripted scenarios to real devices.
 """
 
 from __future__ import annotations
@@ -36,6 +30,8 @@ RADIOS = ("mesh", "zigbee")
 class RemoteVehicle:
     def __init__(self, name):
         self.name = name
+        self.available = True
+        self.last = None
         self.board = VEHICLES[name]["board"]
         raw = os.environ.get("SIM_%s_NODE_ID" % name, "").strip()
         try:
@@ -48,9 +44,7 @@ class RemoteVehicle:
 
     def _mesh_link(self):
         if self._mesh is None:
-            self._mesh = MeshtasticLink(port=os.environ.get("SIM_%s_PORT" % self.name) or None,
-                                        host=os.environ.get("SIM_%s_HOST" % self.name) or None,
-                                        name=self.name, node_id=self.node_id)
+            self._mesh = MeshtasticLink(simulated=True, name=self.name, node_id=self.node_id)
         if not self._mesh.is_connected():
             self._mesh.connect()
         return self._mesh
@@ -64,16 +58,18 @@ class RemoteVehicle:
 
     def info(self):
         link = self._mesh
-        simulated = link.simulated if link is not None else not (
-            os.environ.get("SIM_%s_PORT" % self.name) or os.environ.get("SIM_%s_HOST" % self.name))
+        simulated = True
         return {"name": self.name, "board": self.board, "node_id": self.node_id,
                 "simulated": bool(simulated),
                 "connected": bool(link is not None and link.is_connected())}
 
-    def send(self, script, radio="mesh"):
+    def send(self, script, radio="mesh", *, cm=None):
         """Send the scripted alert. Returns a result dict (never raises for bad input)."""
         result = {"vehicle": self.name, "script": script, "radio": radio, "ok": False,
                   "sent_bytes": 0, "delivered": False, "simulated": True, "message": ""}
+        if not self.available:
+            result["message"] = "SIMULATED link unavailable"
+            return result
         if script not in SCRIPTS:
             result["message"] = "unknown script"
             return result
@@ -81,6 +77,9 @@ class RemoteVehicle:
             result["message"] = "unknown radio"
             return result
         kind, level, distance, text = SCRIPTS[script]
+        if cm is not None:
+            distance = cm
+            text = f"{script} at {distance} cm"
         with self._lock:
             link = self._mesh_link() if radio == "mesh" else self._zigbee_link()
             result["simulated"] = bool(link.simulated)
@@ -91,10 +90,6 @@ class RemoteVehicle:
                 return result
             result["sent_bytes"] = sent
             result["ok"] = True
-            if not link.simulated:
-                result["delivered"] = True       # on the air; the Pi's modem receives it over LoRa
-                result["message"] = "%s sent %s over %s" % (self.name, text, radio)
-                return result
             modem, zigbee = SIM_tGetLinks()
             target = modem if radio == "mesh" else zigbee
             if target is None or not target.simulated:
@@ -103,8 +98,10 @@ class RemoteVehicle:
                 return result
             raw = bytes(link.transport.sent_packets[-1])
             target.transport.inject_rx(raw)
+            from time import time
+            self.last = dict(time=time(), kind=script, distance_cm=distance, level=level, radio=radio)
             result["delivered"] = True
-            result["message"] = "%s (simulated) sent %s over %s" % (self.name, text, radio)
+            result["message"] = "%s (SIMULATED) queued %s over %s" % (self.name, text, radio)
             return result
 
 
@@ -125,13 +122,13 @@ def list_vehicles():
     return [get_vehicle(name).info() for name in VEHICLES]
 
 
-def send_scripted_alert(vehicle, script, radio="mesh"):
+def send_scripted_alert(vehicle, script, radio="mesh", *, cm=None):
     """Make remote vehicle ``vehicle`` (V2 or V3) send ``script`` over ``radio`` ("mesh" or "zigbee")."""
     v = get_vehicle(vehicle)
     if v is None:
         return {"vehicle": vehicle, "script": script, "radio": radio, "ok": False,
                 "sent_bytes": 0, "delivered": False, "simulated": True, "message": "unknown vehicle"}
-    return v.send(script, radio)
+    return v.send(script, radio, cm=cm)
 
 
 def reset_vehicles():
