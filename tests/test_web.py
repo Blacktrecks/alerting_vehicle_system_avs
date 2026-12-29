@@ -7,6 +7,7 @@
 """
 import os
 import re
+from pathlib import Path
 import tempfile
 import time
 import unittest
@@ -18,7 +19,7 @@ from mcd import config, pcs, tim, ultrasonic, usb
 from sdc.registry import DeviceRegistry
 from sim import devices, vehicles
 from web import api
-from web.runtime import should_start_runtime
+from web.runtime import load_runserver_profile, should_start_runtime
 
 try:
     import django  # noqa: F401
@@ -356,6 +357,23 @@ class DeviceApiTests(_SimCase):
 
 
 class RuntimeStartTests(unittest.TestCase):
+    def test_local_runserver_gpio_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / ".env"
+            args = ["manage.py", "runserver"]
+            env = {}
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {})
+            path.write_text("MCD_GPIO_ENABLED=1 # local Pi\nDJANGO_DEBUG=1\n", encoding="utf-8")
+            load_runserver_profile(["manage.py", "test"], env, path)
+            self.assertEqual(env, {})
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {"MCD_GPIO_ENABLED": "1"})
+            path.write_text("MCD_GPIO_ENABLED=1\nMCD_SIMULATE=1\n", encoding="utf-8")
+            env = {"MCD_GPIO_ENABLED": "0"}
+            load_runserver_profile(args, env, path)
+            self.assertEqual(env, {"MCD_GPIO_ENABLED": "0", "MCD_SIMULATE": "1"})
+
     def test_start_rules(self):
         self.assertFalse(should_start_runtime(["manage.py", "test"], {}))
         self.assertFalse(should_start_runtime(["manage.py", "check"], {}))
