@@ -15,14 +15,14 @@ class IocOutputTests(_DriverTestCase):
     def test_buzzer_and_led_chain_reaches_the_gpio_pins(self):
         self.assertEqual(pcs.PCS_u8GetGpio(config.GPIO_BUZZER), 0)
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(17), 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 0)
+        self.assertEqual(pcs.PCS_u8GetGpio(18), 1)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 0)
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_LED, 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 1)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 1)
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, 0)
-        self.assertEqual((pcs.PCS_u8GetGpio(17), pcs.PCS_u8GetGpio(27)), (0, 1))
+        self.assertEqual((pcs.PCS_u8GetGpio(18), pcs.PCS_u8GetGpio(20)), (0, 1))
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_LED, 0)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 0)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 0)
 
     def test_invalid_values_are_ignored(self):
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, 1)
@@ -30,14 +30,14 @@ class IocOutputTests(_DriverTestCase):
         for bad in (2, -1, 0.6, 1.0, True, False, None, "1", [1]):
             ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, bad)
             ioc.IOC_vSetOutputPort(ioc.IOC_CH_LED, bad)
-        self.assertEqual((pcs.PCS_u8GetGpio(17), pcs.PCS_u8GetGpio(27)), (1, 1))
+        self.assertEqual((pcs.PCS_u8GetGpio(18), pcs.PCS_u8GetGpio(20)), (1, 1))
 
     def test_unknown_or_input_channels_are_ignored(self):
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, 1)
         for bad in (0xFFFF, 0, -1, None, "1", [], ioc.IOC_CH_DISTANCE, ioc.IOC_CH_VIBRATION):
             ioc.IOC_vSetOutputPort(bad, 0)
-        self.assertEqual(pcs.PCS_u8GetGpio(17), 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 0)
+        self.assertEqual(pcs.PCS_u8GetGpio(18), 1)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 0)
 
 
 class IocDistanceTests(_DriverTestCase):
@@ -101,7 +101,7 @@ class IocLifecycleTests(_DriverTestCase):
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_BUZZER, 1)
         ioc.IOC_vSetOutputPort(ioc.IOC_CH_LED, 1)
         ioc.IOC_vDeinit()
-        self.assertEqual((pcs.PCS_u8GetGpio(17), pcs.PCS_u8GetGpio(27)), (0, 0))
+        self.assertEqual((pcs.PCS_u8GetGpio(18), pcs.PCS_u8GetGpio(20)), (0, 0))
 
     def test_init_twice_is_safe_and_keeps_counters(self):
         ioc.IOC_vInit()

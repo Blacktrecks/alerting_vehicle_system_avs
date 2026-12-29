@@ -31,7 +31,7 @@ except ImportError:                                           # pragma: no cover
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 STATE_KEYS = {"time", "running", "distance_cm", "sensor_fault", "no_target", "trend", "level", "buzzer",
-              "led", "impact", "remote_level", "last_remote_alert", "remote_alerts", "mesh", "zigbee",
+              "led", "green_led", "impact", "remote_level", "last_remote_alert", "remote_alerts", "mesh", "zigbee",
               "simulation", "counters", "vibration_edges_total", "impacts_total", "report", "events",
               "server_time", "sensor_status", "sample_age_ms", "vibration_state", "impact_min_edges",
               "alert_pattern", "output_source"}
@@ -124,6 +124,7 @@ class StateTests(_SimCase):
         self.assertEqual(api.state()["distance_cm"], 100)
         self.set_distance_and_wait_level(25, 3)
         self.assertEqual(api.state()["buzzer"], 1)
+        self.assertEqual((api.state()["green_led"], api.state()["led"]), (0, 1))
 
     def test_distance_read_returns_the_latest_measurement(self):
         api.sim_distance(77)

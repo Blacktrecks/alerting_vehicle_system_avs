@@ -1,6 +1,7 @@
 """ALR: alert manager. Buzzer and LED patterns (no PWM), radio alerts, remote alert handling.
 
-Patterns: level 1 = 200 ms on / 800 ms off, level 2 = 200 / 300, level 3 = continuous.
+Green stays on at proximity levels 0-2. Red indicates danger, impacts and remote alerts.
+Buzzer patterns: level 1 = 200 ms on / 800 ms off, level 2 = 200 / 300, level 3 = continuous.
 Impact = 2 s continuous buzzer + rapid LED flashing. A remote alert = two short beeps and the LED on
 for its hold time (2.5 x the sender period of the radio it arrived on: zigbee 2.5 s, mesh/LoRa 12.5 s).
 A beep sounds only for a NEW alert or an ESCALATION (higher level, or kind impact), not for every packet.
@@ -12,6 +13,7 @@ alerts are kept. Radio alerts are sent while level >= 2 or an impact is active, 
 Buzzer and LED are ALWAYS forced off by ``ALR_vShutdown``.
 """
 
+from rte.outputs import set_green_led
 from rte import (RTE_KIND_IMPACT, RTE_KIND_PROXIMITY, RTE_tGetMeshAlert, RTE_tGetZigbeeAlert,
                  RTE_u16SendMeshAlert, RTE_u16SendZigbeeAlert, RTE_vSetBuzzer, RTE_vSetLed,
                  RTE_vWriteRemoteAlertLevel)
@@ -122,7 +124,7 @@ class AlertManager:
         if impact_on:
             buzzer, led = 1, int(impact_led)
         elif level:
-            buzzer = led = local
+            buzzer, led = local, int(level >= 3)
         else:
             buzzer, led = self._remote_beep(now_ms), int(now_ms < self._remote_hold_until)
 
@@ -149,7 +151,10 @@ def ALR_vShutdown():
     try:
         RTE_vSetBuzzer(0)
     finally:
-        RTE_vSetLed(0)
+        try:
+            RTE_vSetLed(0)
+        finally:
+            set_green_led(0)
 
 
 def ALR_vStep(manager, now_ms, level, impact, distance_cm, on_rx=None, on_tx=None, buzzer_min=0, led_min=0):
@@ -175,8 +180,14 @@ def ALR_vStep(manager, now_ms, level, impact, distance_cm, on_rx=None, on_tx=Non
     if not manager.active:
         actions["buzzer"] = int(bool(buzzer_min))
         actions["led"] = int(bool(led_min))
-    RTE_vSetBuzzer(actions["buzzer"])
+    # Switch off the previous colour first. Keep green dark between impact flashes.
+    actions["green_led"] = int(not actions["led"] and not impact)
+    if not actions["green_led"]:
+        set_green_led(0)
     RTE_vSetLed(actions["led"])
+    RTE_vSetBuzzer(actions["buzzer"])
+    if actions["green_led"]:
+        set_green_led(1)
     for radio, kind, send_level, distance in actions["send"]:
         sent = _SENDERS[radio](kind, send_level, distance)
         if sent > 0 and on_tx:

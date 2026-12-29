@@ -92,6 +92,7 @@ class NodeRuntime:
         self.impact = 0
         self.buzzer = 0
         self.led = 0
+        self.green_led = 0
         self.now_ms = _now_ms()
         self.sample_ms = None
         self.vibration = None
@@ -172,10 +173,11 @@ class NodeRuntime:
                             buzzer_min=1 if "buzzer" in self.pulses else 0,
                             led_min=1 if "led" in self.pulses else 0)
         self.buzzer, self.led = actions["buzzer"], actions["led"]
+        self.green_led = actions["green_led"]
         if self.alr.active:
             self.pulses.clear()
         if gpio_disabled():
-            self.buzzer = self.led = 0
+            self.buzzer = self.led = self.green_led = 0
             self.pattern = "DISABLED"
         elif self.impact:
             self.pattern = "IMPACT"
@@ -284,7 +286,12 @@ def NODE_vStop():
             for callback in _shutdown_hooks:
                 callback()
         finally:
-            RTE_vDeinit()
+            try:
+                RTE_vDeinit()
+            finally:
+                with _lock:
+                    _runtime.green_led = _runtime.led = _runtime.buzzer = 0
+                    _runtime.pattern = "OFF"
 
 
 def transition(mode, confirm):
@@ -370,7 +377,7 @@ def NODE_vClearPulses():
     with _lock:
         _runtime.pulses.clear()
         ALR_vShutdown()
-        _runtime.led = _runtime.buzzer = 0
+        _runtime.green_led = _runtime.led = _runtime.buzzer = 0
         _runtime.pattern = "OFF"
         cancel_outputs(_runtime)
 
@@ -492,6 +499,7 @@ def NODE_tGetStatus():
             "level": r.level,
             "buzzer": r.buzzer,
             "led": r.led,
+            "green_led": r.green_led,
             "impact": r.impact,
             "sensor_fault": r.prx.fault,
             "no_target": r.prx.no_target,

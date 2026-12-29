@@ -1000,10 +1000,12 @@ class HardwareSmokeTest(_DriverTestCase):
     MODE = "0"
 
     def test_buzzer_and_led_pulse(self):
-        for pin in (config.GPIO_LED, config.GPIO_BUZZER):
-            pcs.PCS_vSetOutputGpio(pin, 1)
-            tim.TIM_vDelayMs(150)
-            pcs.PCS_vSetOutputGpio(pin, 0)
+        for pin in (config.GPIO_GREEN_LED, config.GPIO_LED, config.GPIO_BUZZER):
+            try:
+                pcs.PCS_vSetOutputGpio(pin, 1)
+                tim.TIM_vDelayMs(150)
+            finally:
+                pcs.PCS_vSetOutputGpio(pin, 0)
         self.assertFalse(pcs.PCS_bIsSimulated())
 
     def test_ultrasonic_single_read(self):

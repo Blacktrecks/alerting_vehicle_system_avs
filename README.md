@@ -64,7 +64,7 @@ flowchart LR
 | --- | --- |
 | Pi 5, Pi 4 development target | One runtime owns hardware. Browser clients request actions |
 | HC-SR04 type, SW-420 type ×1 or ×2 | Proposed TRIG/ECHO BCM23/24 and digital BCM22/25. Confirm actual models before power |
-| Active buzzer and LED | Proposed BCM17 through transistor and BCM27 through 330 Ω |
+| Active buzzer and LEDs | BCM18 buzzer I/O, BCM20 red and BCM21 green with separate 220 Ω resistors |
 | Two LoRa Meshtastic boards | B is the trial modem and A an independent USB session. A Heltec V3 is a design option absent from the observed pair |
 | Optional Zigbee | One XBee3 design, 9600 baud, transparent USB adapter. No physical peer available |
 

@@ -216,9 +216,11 @@ class AlertPatternTests(unittest.TestCase):
     def test_level_3_is_continuous(self):
         self.assertTrue(all(a["buzzer"] == 1 and a["led"] == 1 for _, a in self.run_pattern(3, 3000)))
 
-    def test_led_follows_the_buzzer_pattern_for_local_levels(self):
-        for _, a in self.run_pattern(2, 1000):
-            self.assertEqual(a["buzzer"], a["led"])
+    def test_red_led_stays_off_during_caution_and_warning_beeps(self):
+        for level in (1, 2):
+            for t, a in self.run_pattern(level, 2000):
+                self.assertEqual(a["led"], 0)
+                self.assertEqual(a["buzzer"], int(t % (1000 if level == 1 else 500) < 200))
 
     def test_pattern_restarts_when_the_level_changes(self):
         m = alr.AlertManager()
@@ -409,6 +411,26 @@ class _NodeTestCase(unittest.TestCase):
 
 
 class NodeStepTests(_NodeTestCase):
+    def test_dashboard_and_pins_follow_danger_and_recovery(self):
+        now = 0
+        for distance, level in ((300, 0), (110, 1), (60, 2), (20, 3), (300, 0)):
+            ultrasonic.US_vSimSetDistanceCm(distance)
+            for _ in range(15):
+                node.NODE_vStep(now)
+                now += 100
+                status = node.NODE_tGetStatus()
+                danger = int(status["level"] == 3)
+                green = pcs.PCS_u8GetGpio(config.GPIO_GREEN_LED)
+                self.assertEqual((green, self.pins()[1]), (1 - danger, danger))
+                self.assertEqual((status["green_led"], status["buzzer"], status["led"]),
+                                 (green, *self.pins()))
+                if danger:
+                    self.assertEqual(self.pins(), (1, 1))
+            self.assertEqual(status["level"], level)
+        node.NODE_vStop()
+        self.assertEqual(pcs.PCS_u8GetGpio(config.GPIO_GREEN_LED), 0)
+        self.assertEqual(node.NODE_tGetStatus()["green_led"], 0)
+
     def test_distance_drives_level_and_outputs_through_the_rte(self):
         ultrasonic.US_vSimSetDistanceCm(20)
         for t in range(0, 400, 100):

@@ -112,6 +112,7 @@ def state(*, instruments=False):
         "level": status["level"],
         "buzzer": status["buzzer"],
         "led": status["led"],
+        "green_led": status["green_led"],
         "impact": status["impact"],
         "remote_level": RTE_u8ReadRemoteAlertLevel(),
         "last_remote_alert": remote,

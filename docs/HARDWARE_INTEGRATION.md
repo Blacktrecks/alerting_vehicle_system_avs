@@ -37,7 +37,7 @@ flowchart LR
   T["SCHED · 100 ms"] --> R
   R --> N["Node worker · PRX and IMP"]
   N --> A["ALR"] --> R
-  R --> I --> M --> O["TRIG, buzzer and one LED"]
+  R --> I --> M --> O["TRIG, buzzer and two LEDs"]
   R <--> D["SDC · radio links"]
   N --> H["Signal snapshot and history"] --> W["Dashboard and Hardware Lab"]
   W --> Q["Commands and pulse requests"] --> N
@@ -92,14 +92,14 @@ See [state rules](ALERT_STATE_MACHINES.md) for rate limits. The existing [radio 
 
 ## Component checks
 
-**PHYSICAL HARDWARE NOT VERIFIED.** Obtain model numbers and datasheets for the actual ultrasonic sensor, active buzzer, transistor and vibration boards before physical activation. Confirm the LED rating and polarity. Photograph the unpowered assembly and compare each net with the [header table and connection diagram](GPIO_PIN_MAPPING.md). Module labels and electrical measurements take precedence over assumed pin order. Stop on any mismatch.
+**PHYSICAL HARDWARE NOT VERIFIED.** Obtain model numbers and datasheets for the actual ultrasonic sensor, active buzzer module and vibration boards before physical activation. Confirm the LED rating and polarity. Photograph the unpowered assembly and compare each net with the [header table and connection diagram](GPIO_PIN_MAPPING.md). Module labels and electrical measurements take precedence over assumed pin order. Stop on any mismatch.
 
 After electrical sign-off, compare `gpiodetect` with `python -c 'from mcd import pcs; print(pcs._resolve_gpiochip())'`. On Pi 5 require the pinctrl-rp1 number. Resolve a mismatch via MCD_GPIOCHIP before starting. Check `MCD_VIB2` against the fitted assembly. Use [profile C](RUN_PROFILES.md) for supervised Hardware Lab checks. Maintain a means to isolate power. Live acquisition can start warnings immediately.
 
 | Component and purpose | Individual procedure and expected observation | Stop and inspect if unexpected |
 | --- | --- | --- |
-| LED · visual warning | With a clear target beyond 150 cm, select LED pulse for 300 ms. Observe one lamp illuminate and extinguish. Check the buzzer stays off | BCM27 → 330 Ω → LED anode, cathode → common ground. Verify orientation and series resistance |
-| Active buzzer · audible warning | Request Buzzer pulse for 300 ms while clear. Confirm one tone and silence on expiry. Compare both outputs with commands and cancel with outputs off | BCM17 → 1 kΩ → base, emitter → ground, collector → load return. Verify supply, diode, off bias and driver current against ratings. Passive transducers require a different design |
+| LEDs · visual warning | With a clear target beyond 150 cm, green stays on. Select Red LED pulse for 300 ms. Red should replace green briefly while the buzzer stays off | BCM20 red, BCM21 green, separate 220 Ω resistors, both cathodes to ground on pin 39 |
+| Active buzzer · audible warning | Request Buzzer pulse for 300 ms while clear. Confirm one tone and silence on expiry. Compare both outputs with commands and cancel with outputs off | BCM18 → I/O, pin 1 → VCC, pin 14 → ground. Verify active-high operation |
 | VIB1 · impact | Tap only the first module. Observe digital changes and increasing vibration_edges_total. Three rising edges in 300 ms should trigger IMPACT for 2 s followed by rearming at 3 s from declaration | Verify 3.3 V DO to BCM22, ground, idle polarity, threshold adjustment and mounting. Avoid analog output |
 | VIB2 · optional coverage | With MCD_VIB2=1 tap only the second module after lockout. Inspect its pin separately and confirm combined count increases. Repeat with VIB1 still | Check DO to BCM25 and supply. Disable when absent. Shared counts alone cannot identify the source |
 | Ultrasonic · proximity | Check TRIG at BCM23 and the protected return at BCM24. Use Read distance at 50 and 100 cm. Expect VALID readings near the reference, then an unavailable reading for a missing echo | Verify supply, trigger threshold, target alignment, echo timing and level conversion. A stuck high return can yield FAULT |

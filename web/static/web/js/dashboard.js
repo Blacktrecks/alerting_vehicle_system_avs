@@ -30,7 +30,7 @@ if (byId("banner")) {
       "Local sensor disabled" : "Local · " +
       (s.sensor_status === "NO_TARGET" ? "NO DATA · No echo" : (s.sensor_status || "NO DATA").replaceAll("_"," ")) +
       " · " + s.output_source + (s.sample_age_ms == null ? "" : " · " + s.sample_age_ms + " ms") + (hybrid ? " · HYBRID" : "") + (s.impact && s.level ? " · Level " + s.level : ""));
-    for (const id of ["impact","led","buzzer","remote"]) {
+    for (const id of ["impact","green_led","led","buzzer","remote"]) {
       const active = s.running && (id === "remote" ? s.remote_level : s[id]);
       put(id, !s.running ? "—" : id === "remote" ? (active ? "L" + active + (remoteSim ? " · SIMULATED" : s.last_remote_alert?.receiver ? " · LoRa" : "") : "Remote idle") :
           active ? "On" : "Off");

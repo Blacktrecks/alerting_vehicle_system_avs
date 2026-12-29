@@ -145,21 +145,21 @@ class LifecycleTests(_RteTestCase):
 
 # ---------------------------------------------------------------------- buzzer and LED
 class BuzzerLedTests(_RteTestCase):
-    def test_buzzer_on_off_drives_gpio17(self):
+    def test_buzzer_on_off_drives_gpio18(self):
         rte.RTE_vInit()
         rte.RTE_vSetBuzzer(1)
-        self.assertEqual(pcs.PCS_u8GetGpio(17), 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 0)                # the LED is not affected
+        self.assertEqual(pcs.PCS_u8GetGpio(18), 1)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 0)                # the LED is not affected
         rte.RTE_vSetBuzzer(0)
-        self.assertEqual(pcs.PCS_u8GetGpio(17), 0)
+        self.assertEqual(pcs.PCS_u8GetGpio(18), 0)
 
-    def test_led_on_off_drives_gpio27(self):
+    def test_led_on_off_drives_gpio20(self):
         rte.RTE_vInit()
         rte.RTE_vSetLed(1)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 1)
-        self.assertEqual(pcs.PCS_u8GetGpio(17), 0)                # the buzzer is not affected
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 1)
+        self.assertEqual(pcs.PCS_u8GetGpio(18), 0)                # the buzzer is not affected
         rte.RTE_vSetLed(0)
-        self.assertEqual(pcs.PCS_u8GetGpio(27), 0)
+        self.assertEqual(pcs.PCS_u8GetGpio(20), 0)
 
     def test_invalid_buzzer_values_leave_the_pin_unchanged(self):
         rte.RTE_vInit()
@@ -167,7 +167,7 @@ class BuzzerLedTests(_RteTestCase):
             rte.RTE_vSetBuzzer(start)
             for bad in BAD_BINARY:
                 rte.RTE_vSetBuzzer(bad)
-                self.assertEqual(pcs.PCS_u8GetGpio(17), start, "start=%r bad=%r" % (start, bad))
+                self.assertEqual(pcs.PCS_u8GetGpio(18), start, "start=%r bad=%r" % (start, bad))
 
     def test_invalid_led_values_leave_the_pin_unchanged(self):
         rte.RTE_vInit()
@@ -175,7 +175,7 @@ class BuzzerLedTests(_RteTestCase):
             rte.RTE_vSetLed(start)
             for bad in BAD_BINARY:
                 rte.RTE_vSetLed(bad)
-                self.assertEqual(pcs.PCS_u8GetGpio(27), start, "start=%r bad=%r" % (start, bad))
+                self.assertEqual(pcs.PCS_u8GetGpio(20), start, "start=%r bad=%r" % (start, bad))
 
     def test_setters_return_none(self):
         rte.RTE_vInit()

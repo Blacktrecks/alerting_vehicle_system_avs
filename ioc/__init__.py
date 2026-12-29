@@ -10,6 +10,7 @@ from mcd import ultrasonic
 
 IOC_CH_BUZZER = 0x0001
 IOC_CH_LED = 0x0002
+IOC_CH_GREEN_LED = 0x0003
 IOC_CH_DISTANCE = 0x0010       # input channel: ultrasonic sensor
 IOC_CH_VIBRATION = 0x0020      # input channel: vibration sensors
 
@@ -18,6 +19,7 @@ IOC_DISTANCE_INVALID = ultrasonic.US_DISTANCE_INVALID
 _IOC_MAP = {
     IOC_CH_BUZZER: config.GPIO_BUZZER,
     IOC_CH_LED: config.GPIO_LED,
+    IOC_CH_GREEN_LED: config.GPIO_GREEN_LED,
 }
 
 

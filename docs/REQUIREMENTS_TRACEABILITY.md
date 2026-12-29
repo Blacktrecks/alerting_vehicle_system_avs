@@ -24,8 +24,9 @@ flowchart LR
   Pi[Pi 5] -->|BCM23| US[HC-SR04]
   US -->|ECHO through divider| Echo[BCM24] --> Pi
   V[SW-420] -->|BCM22 and optional 25| Pi
-  Pi -->|BCM17| NPN --> Buzzer
-  Pi -->|BCM27 and resistor| LED
+  Pi -->|BCM18| Buzzer
+  Pi -->|BCM20 and resistor| RedLED
+  Pi -->|BCM21 and resistor| GreenLED
   Pi <--> X[USB XBee3]
   Pi <--> A[USB XIAO]
   Pi <--> B[USB Wireless Paper]

@@ -74,7 +74,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (7), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_vSetBuzzer` |
-| Description | Switches the buzzer (GPIO17 through the NPN transistor) on or off. Invalid values are ignored. |
+| Description | Switches the buzzer (GPIO18 module I/O) on or off. Invalid values are ignored. |
 | Parameters | **u8Value** (u8): 0 = off, 1 = on (real int only). Interval: 0-1 |
 | Return value | void |
 | Reentrant | Yes |
@@ -84,7 +84,7 @@ Function groups: Lifecycle (2), BSW outputs (2), BSW inputs (7), Timing (3), LoR
 | Field | Value |
 |---|---|
 | Name | `RTE_vSetLed` |
-| Description | Switches the LED (GPIO27) on or off. Invalid values are ignored. |
+| Description | Switches the red LED (GPIO20) on or off. Invalid values are ignored. |
 | Parameters | **u8Value** (u8): 0 = off, 1 = on (real int only). Interval: 0-1 |
 | Return value | void |
 | Reentrant | Yes |

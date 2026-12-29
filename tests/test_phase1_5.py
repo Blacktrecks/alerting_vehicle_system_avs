@@ -26,7 +26,8 @@ class ReadinessTests(unittest.TestCase):
             self.assertNotIn(call(25), read.call_args_list)
         rows = {r["signal_name"]: r for r in ioc.pin_table()}
         self.assertFalse(rows["VIB2"]["enabled"])
-        self.assertEqual(rows["LED"]["bcm"], 27)
+        for name, bcm, header in (("LED", 20, 38), ("GREEN_LED", 21, 40), ("BUZZER", 18, 12)):
+            self.assertEqual((rows[name]["bcm"], rows[name]["header"]), (bcm, header))
 
     def test_falling_edge_and_timeout_units(self):
         backend = Mock(RISING_EDGE=1, FALLING_EDGE=2)

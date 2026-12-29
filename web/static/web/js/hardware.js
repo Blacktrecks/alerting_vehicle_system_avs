@@ -7,7 +7,7 @@ onState(s => {
   put("edges", enabled ? s.vibration_edges_total + " edges" : null);
   put("threshold", enabled ? "Impact " + (s.impact ? "active" : "idle") + " · " +
       s.impact_min_edges + " edges in 300 ms" : "Input unavailable");
-  put("pattern", enabled ? s.alert_pattern + " · LED " + (s.led ? "on" : "off") +
+  put("pattern", enabled ? s.alert_pattern + " · Green LED " + (s.green_led ? "on" : "off") + " · Red LED " + (s.led ? "on" : "off") +
     " · Buzzer " + (s.buzzer ? "on" : "off") : null);
   byId("read").disabled = !enabled;
 });

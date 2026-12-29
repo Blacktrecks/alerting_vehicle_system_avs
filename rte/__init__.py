@@ -21,7 +21,7 @@ import socket
 import threading
 
 from ioc import acquire_runtime
-from ioc import (IOC_CH_BUZZER, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
+from ioc import (IOC_CH_BUZZER, IOC_CH_GREEN_LED, IOC_CH_LED, IOC_DISTANCE_INVALID, IOC_mode_forces_simulation,
                  IOC_tGpioChip, IOC_tLastMeasurement, IOC_tModeState, IOC_tPinLevels,
                  IOC_u8GetDistanceReadStatus, IOC_u8GetDistanceStatus,
                  IOC_u8GetVibrationState, IOC_u16GetDistanceCm, IOC_u16GetVibrationEdges,
@@ -92,6 +92,7 @@ def RTE_vInit():
             IOC_vInit()
             IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
             IOC_vSetOutputPort(IOC_CH_LED, 0)
+            IOC_vSetOutputPort(IOC_CH_GREEN_LED, 0)
             SCHED_vStart()
             node = _node_id()
             _mesh = MeshtasticLink(modem=True, name="modem", node_id=node)
@@ -159,6 +160,7 @@ def RTE_vDeinit():
         try:
             IOC_vSetOutputPort(IOC_CH_BUZZER, 0)
             IOC_vSetOutputPort(IOC_CH_LED, 0)
+            IOC_vSetOutputPort(IOC_CH_GREEN_LED, 0)
         finally:
             links, _mesh, _zigbee = (_mesh, _zigbee), None, None
             try:
@@ -183,13 +185,13 @@ def RTE_vDeinit():
 
 # ---------------------------------------------------------------------------- BSW outputs
 def RTE_vSetBuzzer(u8Value):
-    """Buzzer (GPIO17) on/off. 0 = off, 1 = on; anything else is ignored."""
+    """Buzzer (GPIO18) on/off. 0 = off, 1 = on; anything else is ignored."""
     if _is_binary(u8Value):
         IOC_vSetOutputPort(IOC_CH_BUZZER, u8Value)
 
 
 def RTE_vSetLed(u8Value):
-    """LED (GPIO27) on/off. 0 = off, 1 = on; anything else is ignored."""
+    """Red LED (GPIO20) on/off. 0 = off, 1 = on; anything else is ignored."""
     if _is_binary(u8Value):
         IOC_vSetOutputPort(IOC_CH_LED, u8Value)
 

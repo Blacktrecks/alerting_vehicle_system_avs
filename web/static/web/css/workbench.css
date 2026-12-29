@@ -110,7 +110,8 @@ dd {margin:0; font-size:14px}
 .vehicle {width:100%; height:100%; max-height:64dvh}
 .bands {stroke:var(--line)}
 [data-level="0"] .bands :first-child,[data-level="1"] .bands :nth-child(-n+2),[data-level="2"] .bands :nth-child(-n+3),[data-level="3"] .bands path {stroke:var(--signal)}
-.telemetry {display:grid; grid-template-columns:repeat(4,1fr); background:var(--surface); padding:22px 0; border-top:1px solid var(--line)}
+.telemetry #green_led.lit {color:#58e59b}
+.telemetry {display:grid; grid-template-columns:repeat(5,1fr); background:var(--surface); padding:22px 0; border-top:1px solid var(--line)}
 .telemetry span {justify-content:center; color:var(--muted); gap:6px; font-size:clamp(14px,1.7vw,20px)}
 .telemetry span+span {border-left:1px solid var(--line)}
 .telemetry b:not(.lit) {color:var(--text)}

@@ -55,12 +55,13 @@ def use_simulation(hw_available):
 PCS_PIN_MIN = 0
 PCS_PIN_MAX = 27          # valid range from L3 (BCM numbering)
 
-GPIO_BUZZER = 17          # buzzer through an NPN transistor
-GPIO_LED = 27             # LED with a 330 ohm resistor
+GPIO_BUZZER = 18          # active-high 3.3 V buzzer module
+GPIO_LED = 20             # red LED, 220 ohm resistor
+GPIO_GREEN_LED = 21       # green LED, 220 ohm resistor
 GPIO_US_TRIG = 23         # HC-SR04 TRIG (3.3 V output is enough to trigger it)
 GPIO_US_ECHO = 24         # HC-SR04 ECHO (5 V signal: needs a 1 kOhm + 2 kOhm divider)
 GPIO_VIB = (22, 25)       # digital vibration sensors (SW-420 type); the second is optional
-OUTPUT_PINS = (GPIO_BUZZER, GPIO_LED)
+OUTPUT_PINS = (GPIO_BUZZER, GPIO_LED, GPIO_GREEN_LED)
 
 VIB2_ENV = "MCD_VIB2"     # "0" = the optional second vibration sensor is not fitted
 
@@ -73,7 +74,7 @@ def vibration_pins():
 
 
 def pin_number(label):
-    """BCM GPIO number of a PIN_TABLE label such as "GPIO17 (pin 11)"; None for a non-GPIO row."""
+    """BCM GPIO number of a PIN_TABLE label such as "GPIO18 (pin 12)"; None for a non-GPIO row."""
     text = str(label)
     if not text.startswith("GPIO"):
         return None
@@ -193,7 +194,7 @@ def usb_config(channel):
 # Types: DOP = digital output, DIP = digital input, COM = communication,
 #        PWR = power supply
 def gpio_assignments():
-    return dict(BUZZER=GPIO_BUZZER, LED=GPIO_LED, US_TRIG=GPIO_US_TRIG,
+    return dict(BUZZER=GPIO_BUZZER, LED=GPIO_LED, GREEN_LED=GPIO_GREEN_LED, US_TRIG=GPIO_US_TRIG,
                 US_ECHO=GPIO_US_ECHO, VIB1=GPIO_VIB[0], VIB2=GPIO_VIB[1])
 
 
@@ -210,7 +211,7 @@ def validate_gpio():
         raise ValueError("GPIO mapping disagrees with header inventory")
 
 
-_HEADER = {17: 11, 27: 13, 23: 16, 24: 18, 22: 15, 25: 22}
+_HEADER = {18: 12, 20: 38, 21: 40, 23: 16, 24: 18, 22: 15, 25: 22}
 
 
 def _pin(name, direction):
@@ -222,10 +223,11 @@ def _pin(name, direction):
 
 PIN_TABLE = [
     {**_pin("BUZZER", "DOP"),
-     "definition": "Audible alert: 1 kOhm resistor to NPN transistor base, "
-                   "active buzzer between 5 V and collector, protection diode"},
+     "definition": "Audible alert: active-high 3.3 V buzzer module I/O"},
     {**_pin("LED", "DOP"),
-     "definition": "Visual alert: LED with a 330 Ohm resistor to GND"},
+     "definition": "Red alert LED with a 220 Ohm resistor to GND"},
+    {**_pin("GREEN_LED", "DOP"),
+     "definition": "Green status LED with a 220 Ohm resistor to GND"},
     {**_pin("US_TRIG", "DOP"),
      "definition": "Ultrasonic sensor TRIG: 10 us trigger pulse"},
     {**_pin("US_ECHO", "DIP"),
@@ -236,11 +238,11 @@ PIN_TABLE = [
     {**_pin("VIB2", "DIP"),
      "definition": "Optional vibration sensor 2 (digital output): impact pulses, counted as edges"},
     {"pin": "5V (pin 2)", "signal_type": "PWR", "signal_name": "5V",
-     "definition": "Supply of the ultrasonic sensor VCC and of the buzzer"},
+     "definition": "Supply of the ultrasonic sensor VCC"},
     {"pin": "3V3 (pin 1)", "signal_type": "PWR", "signal_name": "3V3",
-     "definition": "Supply of the vibration sensor modules (3.3 V logic levels)"},
-    {"pin": "GND (pin 6)", "signal_type": "PWR", "signal_name": "GND",
-     "definition": "Common ground (Pi, LED, buzzer transistor, sensors)"},
+     "definition": "Supply of the buzzer and vibration sensor modules (3.3 V logic levels)"},
+    {"pin": "GND (pins 6, 14, 39)", "signal_type": "PWR", "signal_name": "GND",
+     "definition": "Ultrasonic pin 6, buzzer pin 14, both LEDs pin 39"},
     {"pin": "USB (powered hub)", "signal_type": "COM", "signal_name": "ZIGBEE",
      "definition": "XBee3 Zigbee on a USB adapter, 9600 baud; found through /dev/serial/by-id "
                    "(override: ZIGBEE_PORT)"},

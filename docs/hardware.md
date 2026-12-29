@@ -11,9 +11,8 @@ This is all the hardware the project uses. There is no GPS and no accelerometer.
 | 1 | Raspberry Pi 4 (development) or Pi 5 (target) | Raspberry Pi OS, user in `dialout` and `gpio` groups |
 | 1 | Ultrasonic sensor HC-SR04 (or compatible, 5 V) | TRIG, ECHO, VCC, GND |
 | 1 | Resistors 1 kOhm and 2 kOhm | ECHO voltage divider |
-| 1 | Active buzzer, 5 V | on/off only (no PWM) |
-| 1 | NPN transistor (2N2222 or BC337), 1 kOhm base resistor, small diode (1N4148) across the buzzer | buzzer driver |
-| 1 | LED and 330 Ohm resistor | visual alert |
+| 1 | Active buzzer module, 3.3 V | on/off only (no PWM) |
+| 2 | LEDs, each with a separate 220 Ohm resistor | green status and red alert |
 | 1-2 | Vibration sensor module, digital output (for example SW-420) | impact detection; the second one is optional |
 | 1 | XBee3 Zigbee module + USB adapter | 9600 baud, transparent mode |
 | 1 | Heltec WiFi LoRa 32 V3 | the Pi's own LoRa Meshtastic modem, USB |
@@ -25,15 +24,16 @@ This is all the hardware the project uses. There is no GPS and no accelerometer.
 
 | Pin | Signal type | Signal name | Definition |
 | --- | --- | --- | --- |
-| GPIO17 (pin 11) | DOP | BUZZER | 1 kOhm to NPN base; active buzzer between 5 V and collector; protection diode |
-| GPIO27 (pin 13) | DOP | LED | LED with a 330 Ohm resistor to GND |
+| GPIO18 (pin 12) | DOP | BUZZER | Active buzzer module I/O (active high) |
+| GPIO20 (pin 38) | DOP | LED | Red LED with a 220 Ohm resistor to GND |
+| GPIO21 (pin 40) | DOP | GREEN_LED | Green LED with a 220 Ohm resistor to GND |
 | GPIO23 (pin 16) | DOP | US_TRIG | ultrasonic TRIG, 10 us trigger pulse |
 | GPIO24 (pin 18) | DIP | US_ECHO | ultrasonic ECHO through the voltage divider; high time = distance |
 | GPIO22 (pin 15) | DIP | VIB1 | vibration sensor 1, impact pulses counted as edges |
 | GPIO25 (pin 22) | DIP | VIB2 | optional vibration sensor 2 |
-| 5V (pin 2) | PWR | 5V | ultrasonic VCC and buzzer supply |
-| 3V3 (pin 1) | PWR | 3V3 | vibration modules (3.3 V logic) |
-| GND (pin 6) | PWR | GND | common ground |
+| 5V (pin 2) | PWR | 5V | ultrasonic VCC |
+| 3V3 (pin 1) | PWR | 3V3 | buzzer VCC and vibration modules (3.3 V logic) |
+| GND (pins 6, 14, 39) | PWR | GND | ultrasonic on 6, buzzer on 14, both LEDs on 39 |
 | USB (powered hub) | COM | ZIGBEE | XBee3 adapter, 9600 baud |
 | USB (powered hub) | COM | MESHTASTIC | Heltec V3, 115200 baud |
 
@@ -44,8 +44,9 @@ The same table is defined in code as `PIN_TABLE` in `mcd/config.py`.
 ```mermaid
 flowchart LR
     subgraph PI["Raspberry Pi"]
-        G17["GPIO17"]
-        G27["GPIO27"]
+        G18["GPIO18"]
+        G20["GPIO20"]
+        G21["GPIO21"]
         G23["GPIO23"]
         G24["GPIO24"]
         G22["GPIO22"]
@@ -55,11 +56,10 @@ flowchart LR
         GND["GND"]
         USB["USB hub"]
     end
-    G17 -->|1k| Q["NPN base"]
-    V5 --> BZ["Buzzer +"]
-    BZ --> QC["NPN collector"]
-    QE["NPN emitter"] --> GND
-    G27 -->|330R| LED["LED"] --> GND
+    G18 --> BZ["Buzzer I/O"]
+    V33 --> BZ --> GND
+    G20 -->|220R| LED["Red LED"] --> GND
+    G21 -->|220R| GREEN["Green LED"] --> GND
     G23 --> TRIG["HC-SR04 TRIG"]
     ECHO["HC-SR04 ECHO"] -->|1k| G24
     G24 -->|2k| GND
@@ -95,10 +95,10 @@ sensor usually looks the same — no target. To check the hardware, put a wall o
 distance appear; a fault is only reported when the echo line cannot give a real measurement (already high before the
 trigger, or stuck high until the timeout) or the driver raises an error, and only after 3 s of such readings.
 
-### Buzzer driver
+### Output wiring
 
-GPIO17 drives the base of an NPN transistor through 1 kOhm. The active buzzer sits between 5 V and the collector; the
-emitter goes to GND. Put a small diode across the buzzer (cathode to 5 V) to absorb switching spikes. The buzzer is on/off only.
+Connect each LED long leg through its own 220 Ohm resistor to its GPIO. Both short legs go to pin 39.
+The application assumes an active-high buzzer module. Connect VCC to pin 1, I/O to pin 12 and GND to pin 14.
 
 ### Vibration sensors
 
